@@ -1,0 +1,18 @@
+{
+  "measured_at": "2026-11-28T18:57:08+00:00",
+  "machine": "Windows AMD64, Python 3.14.0",
+  "scope": "in-process FastAPI test client; excludes network and Cloud Run container start",
+  "targets": {
+    "warm_p95_seconds": 1.0,
+    "first_request_seconds": 5.0
+  },
+  "startup_seconds": 8.34,
+  "first_request_seconds": 0.231,
+  "warm": {
+    "requests": 40,
+    "median_seconds": 0.072,
+    "p95_seconds": 0.136,
+    "max_seconds": 0.149
+  },
+  "meets_target": true
+}
