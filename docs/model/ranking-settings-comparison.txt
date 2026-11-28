@@ -1,0 +1,29 @@
+=== 2024-25: 870 matchups, 30 teams ===
+Share of matchups where each play type is #1
+               old PPP  new PPP  new edge
+PRRollMan        0.690    0.657     0.190
+Spotup           0.274    0.341     0.099
+OffScreen        0.008    0.001     0.138
+Postup           0.029    0.000     0.139
+PRBallHandler    0.000    0.000     0.195
+Isolation        0.000    0.000     0.155
+Handoff          0.000    0.000     0.084
+Top pick changed (old vs new, PPP order): 0.111
+Same top-3 set: 0.705
+Mean Spearman, old vs new order: 0.947
+Distinct #1 picks per team: old 1.97, new 1.93, new by edge 4.57
+
+=== 2025-26: 870 matchups, 30 teams ===
+Share of matchups where each play type is #1
+               old PPP  new PPP  new edge
+PRRollMan        0.944    0.994     0.232
+Spotup           0.053    0.006     0.106
+Postup           0.003    0.000     0.121
+OffScreen        0.000    0.000     0.164
+PRBallHandler    0.000    0.000     0.152
+Isolation        0.000    0.000     0.125
+Handoff          0.000    0.000     0.100
+Top pick changed (old vs new, PPP order): 0.051
+Same top-3 set: 0.680
+Mean Spearman, old vs new order: 0.942
+Distinct #1 picks per team: old 1.23, new 1.03, new by edge 4.47
