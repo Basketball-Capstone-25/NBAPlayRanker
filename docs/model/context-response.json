@@ -1,0 +1,55 @@
+{
+  "season": "2025-26",
+  "matchups": 125,
+  "compared_with": "Q2 6:00, tied (neutral)",
+  "share_of_matchups": [
+    {
+      "situation": "Q2 6:00, tied (neutral)",
+      "top_pick_changed": 0.0,
+      "top3_changed": 0.0,
+      "order_changed": 0.0,
+      "context_mult_min": 1.0,
+      "context_mult_max": 1.006
+    },
+    {
+      "situation": "Q4 0:30, down 3",
+      "top_pick_changed": 0.072,
+      "top3_changed": 0.768,
+      "order_changed": 1.0,
+      "context_mult_min": 0.831,
+      "context_mult_max": 0.991
+    },
+    {
+      "situation": "Q4 0:30, down 1",
+      "top_pick_changed": 0.032,
+      "top3_changed": 0.408,
+      "order_changed": 0.984,
+      "context_mult_min": 0.836,
+      "context_mult_max": 0.933
+    },
+    {
+      "situation": "Q4 2:00, up 5",
+      "top_pick_changed": 0.024,
+      "top3_changed": 0.136,
+      "order_changed": 0.424,
+      "context_mult_min": 0.967,
+      "context_mult_max": 0.981
+    },
+    {
+      "situation": "Q4 4:00, down 10",
+      "top_pick_changed": 0.032,
+      "top3_changed": 0.184,
+      "order_changed": 0.688,
+      "context_mult_min": 0.967,
+      "context_mult_max": 0.998
+    },
+    {
+      "situation": "OT 0:20, tied",
+      "top_pick_changed": 0.032,
+      "top3_changed": 0.368,
+      "order_changed": 0.96,
+      "context_mult_min": 0.844,
+      "context_mult_max": 0.919
+    }
+  ]
+}
