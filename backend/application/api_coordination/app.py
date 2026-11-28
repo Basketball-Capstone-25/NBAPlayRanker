@@ -627,12 +627,12 @@ def rank_context_ml(
         "CONTEXT_LABEL",
         "RATIONALE",
         "CONTEXT_ADJ",
-        "BONUS_QUICK",
-        "BONUS_SCORE",
-        "PENALTY_PROTECT",
-        "LATE_GAME_FACTOR",
-        "TRAILING_FACTOR",
-        "LEADING_FACTOR",
+        # SCRUM-988: Stage 2 of the stacked model.
+        "CONTEXT_MULT",
+        "CONTEXT_MODELLED",
+        "THREES_PER_POSS",
+        "CONDITIONS_APPLIED",
+        "CONDITIONS_NOTED",
         "SHOT_ZONE",
     ]
     # SCRUM-795: each ranked play carries its best shot zone for the Context ML list.

@@ -21,8 +21,8 @@ def fixed_matchup(strict_auth_by_default, monkeypatch):
         "PLAY_TYPE": ["Spotup", "Postup", "Cut"],
         "PLAY_FAMILY": ["spot_up", "post_up", "cut"],
         "PPP_ML_BLEND": [1.0, 1.0, 1.0], "PPP_BASELINE": [1.0, 1.0, 1.0],
-        "EFFECTIVE_W_OFF": [0.7, 0.7, 0.7], "EFFECTIVE_W_DEF": [0.3, 0.3, 0.3],
-        "EFG_PCT_OFF": [0.5, 0.5, 0.5], "TOV_POSS_PCT_OFF": [0.1, 0.1, 0.1],
+        "EFG_PCT_OFF": [0.55, 0.45, 0.6], "TOV_POSS_PCT_OFF": [0.1, 0.1, 0.1],
+        "FGA": [160, 120, 100], "FGM": [70, 54, 60], "POSS_OFF": [200, 150, 120],
     }))
 
 
@@ -44,22 +44,28 @@ def test_first_and_second_requests_use_the_same_parsed_context():
     assert first.json()["margin"] == -5
     assert first.json()["period"] == 4
     assert first.json()["time_remaining_period_sec"] == 28
-    assert all("Used score margin -5, period 4 and 28 seconds" in row["RATIONALE"] for row in first.json()["rankings"])
+    assert all("Q4 0:28, down 5" in row["RATIONALE"] for row in first.json()["rankings"])
 
 
-@pytest.mark.parametrize("coaching, play, detail", [
-    ({"need3": True}, "Spotup", "need=need3"),
-    ({"vs_switching": True}, "Cut", "defense=switch"),
-])
-def test_supported_conditions_change_actual_scores(coaching, play, detail):
+def test_need_a_three_ranks_by_the_models_chance_of_a_made_three():
+    """SCRUM-988: the condition is answered by the shot model, not by a hand-set bonus."""
     situation = {"margin": -3, "period": 4, "time_remaining": 28}
     normal = request_rank(situation).json()
-    changed = request_rank(situation, coaching)
-    assert changed.status_code == 200
-    before = {row["PLAY_TYPE"]: row for row in normal["rankings"]}
-    after = {row["PLAY_TYPE"]: row for row in changed.json()["rankings"]}
-    assert after[play]["PPP_CONTEXT"] > before[play]["PPP_CONTEXT"]
-    assert detail in after[play]["RATIONALE"]
+    changed = request_rank(situation, {"need3": True}).json()
+    threes = [row["THREES_PER_POSS"] for row in changed["rankings"]]
+    assert threes == sorted(threes, reverse=True)
+    assert changed["rankings"][0]["PLAY_TYPE"] == "Spotup"
+    assert changed["rankings"][0]["CONDITIONS_APPLIED"]
+    before = {row["PLAY_TYPE"]: row["PPP_CONTEXT"] for row in normal["rankings"]}
+    assert all(row["PPP_CONTEXT"] == pytest.approx(before[row["PLAY_TYPE"]]) for row in changed["rankings"])
+
+
+def test_conditions_the_data_cannot_answer_are_noted_only():
+    situation = {"margin": -3, "period": 4, "time_remaining": 28}
+    normal = request_rank(situation).json()
+    changed = request_rank(situation, {"vs_switching": True}).json()
+    assert [r["PLAY_TYPE"] for r in changed["rankings"]] == [r["PLAY_TYPE"] for r in normal["rankings"]]
+    assert all("vs_switching" in r["CONDITIONS_NOTED"] for r in changed["rankings"])
 
 
 def test_ot_survives_parser_to_ranker_and_rejects_an_invalid_clock():
