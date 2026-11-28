@@ -27,6 +27,10 @@ PLAYER_OR_TEAM <- "P"  # "P" = players, "T" = teams
 # season is one edit there. Already-downloaded chunks are reused below.
 COVERAGE_FILE <- file.path("data", "expected_coverage.json")
 SEASONS <- jsonlite::fromJSON(COVERAGE_FILE)$seasons
+# SYNERGY_SEASONS (comma-separated) limits the pull, e.g. to the season in
+# progress for the weekly refresh (SCRUM-990).
+only <- Sys.getenv("SYNERGY_SEASONS", "")
+if (nzchar(only)) SEASONS <- trimws(strsplit(only, ",")[[1]])
 if (length(SEASONS) == 0) stop("No seasons listed in ", COVERAGE_FILE)
 cat("Seasons:", paste(SEASONS, collapse = ", "), "\n")
 
@@ -45,13 +49,15 @@ SLEEP_MAX <- 1.2
 
 # paths relative to the backend folder
 DATA_DIR  <- "data"
-CHUNK_DIR <- file.path(DATA_DIR, "synergy_chunks")
+CHUNK_DIR <- Sys.getenv("SYNERGY_CHUNK_DIR", file.path(DATA_DIR, "synergy_chunks"))
 
 FINAL_CSV <- ifelse(
   PLAYER_OR_TEAM == "P",
   file.path(DATA_DIR, "synergy_playtypes_2019_2025_players.csv"),
   file.path(DATA_DIR, "synergy_playtypes_2019_2025_teams.csv")
 )
+# SYNERGY_OUTPUT writes the pull to a separate file instead of the main CSV.
+FINAL_CSV <- Sys.getenv("SYNERGY_OUTPUT", FINAL_CSV)
 
 dir.create(CHUNK_DIR, showWarnings = FALSE, recursive = TRUE)
 
