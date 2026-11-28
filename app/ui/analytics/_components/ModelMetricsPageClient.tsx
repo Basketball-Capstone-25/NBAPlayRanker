@@ -7,6 +7,7 @@ import styles from "../../data-explorer/AnalystWorkspace.module.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchModelMetrics, fetchPipelineInfo, fetchMlAnalysis } from "../../../services/analytics";
 import CalibrationPanel from "./CalibrationPanel";
+import ContextModelPanel from "./ContextModelPanel";
 import TopKUpliftPanel from "./TopKUpliftPanel";
 import ReportExport from "../../_shared/components/ReportExport";
 import { metricsReport } from "../../../infrastructure/report-export";
@@ -91,7 +92,7 @@ function prettyModelName(m: string) {
   return s;
 }
 
-type TabKey = "scoreboard" | "holdout" | "calibration" | "uplift" | "tuning" | "trace";
+type TabKey = "scoreboard" | "holdout" | "calibration" | "context" | "uplift" | "tuning" | "trace";
 
 /** Keeps the holdout results tied to the fold count that produced them so the export matches the displayed table. */
 export default function ModelMetricsPage() {
@@ -437,6 +438,9 @@ export default function ModelMetricsPage() {
             </button>
             <button type="button" style={pillStyle(tab === "calibration")} onClick={() => setTab("calibration")} aria-pressed={tab === "calibration"}>
               Calibration
+            </button>
+            <button type="button" style={pillStyle(tab === "context")} onClick={() => setTab("context")} aria-pressed={tab === "context"}>
+              Context model
             </button>
             <button type="button" style={pillStyle(tab === "uplift")} onClick={() => setTab("uplift")} aria-pressed={tab === "uplift"}>
               Top-K uplift
@@ -804,6 +808,7 @@ export default function ModelMetricsPage() {
         ) : null}
 
         {tab === "calibration" ? <CalibrationPanel nSplits={nSplits} /> : null}
+        {tab === "context" ? <ContextModelPanel /> : null}
         {tab === "uplift" ? <TopKUpliftPanel /> : null}
 
         {/* HOLDOUT TAB */}
