@@ -5,7 +5,7 @@
 import Link from "next/link";
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
-import { contextRank, fetchMetaOptions, type RankBy } from "../../../services/recommendation";
+import { contextRank, fetchMetaOptions, recommendationSeasonsOf, type RankBy } from "../../../services/recommendation";
 import { LatestRequest } from "../../../infrastructure/latest-request";
 import ReportExport from "../../_shared/components/ReportExport";
 import RankedPlayList from "./RankedPlayList";
@@ -247,7 +247,7 @@ function ContextInner() {
         const qsOpp = params.get("opp") ?? "";
         const qsK = params.get("k") ?? "";
 
-        const linkedSeason = linkedValue(qsSeason, m.seasons ?? []);
+        const linkedSeason = linkedValue(qsSeason, recommendationSeasonsOf(m));
         const linkedOur = linkedValue(qsOur, m.teams ?? []);
         const linkedOpp = linkedValue(qsOpp, m.teams ?? []);
 
@@ -288,7 +288,7 @@ function ContextInner() {
   }, [accountTeam]);
 
   const metaReady = useMemo(
-    () => (meta?.seasons?.length ?? 0) > 0 && (meta?.teams?.length ?? 0) > 0,
+    () => recommendationSeasonsOf(meta).length > 0 && (meta?.teams?.length ?? 0) > 0,
     [meta]
   );
 
@@ -905,7 +905,7 @@ function ContextInner() {
             Season
             <select className="input" value={season} onChange={(e) => setSeason(e.target.value)}>
               <option value="" disabled>Choose a season</option>
-              {(meta.seasons ?? []).map((s) => (
+              {recommendationSeasonsOf(meta).map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>

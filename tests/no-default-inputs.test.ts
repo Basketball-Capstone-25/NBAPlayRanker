@@ -24,7 +24,7 @@ describe("Baseline and Context ML start with no game inputs (SCRUM-824)", () => 
   });
 
   it("still fills in values carried by a link", () => {
-    expect(read("ContextPageClient.tsx")).toContain('linkedValue(qsSeason, m.seasons ?? [])');
+    expect(read("ContextPageClient.tsx")).toContain('linkedValue(qsSeason, recommendationSeasonsOf(m))');
     expect(read("MatchupPageClient.tsx")).toContain("linkedMatchup(window.location.search");
   });
 });

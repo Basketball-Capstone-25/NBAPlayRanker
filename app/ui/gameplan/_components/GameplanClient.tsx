@@ -16,6 +16,7 @@ import {
   fetchMetaOptions,
   fetchPlaytypeViz,
   postJson,
+  recommendationSeasonsOf,
   type MetaOptions,
 } from "../../../services/recommendation";
 import {
@@ -294,7 +295,7 @@ export default function GameplanClient() {
         setOptions(data);
 
         // Keep a choice only if it exists in the loaded data.
-        const seasons = data?.seasons ?? [];
+        const seasons = data ? recommendationSeasonsOf(data) : [];
         const codes = new Set(normalizeTeams(data).map((t) => t.code));
         setSeason((prev) => (seasons.includes(prev) ? prev : ""));
         setOur((prev) => (codes.has(prev) ? prev : ""));
@@ -415,7 +416,7 @@ export default function GameplanClient() {
   useEffect(() => {
     if (accountTeam) setOur((prev) => prev || accountTeam);
   }, [accountTeam]);
-  const seasonOptions = useMemo(() => options?.seasons ?? [], [options]);
+  const seasonOptions = useMemo(() => (options ? recommendationSeasonsOf(options) : []), [options]);
   const matchupChosen = Boolean(season && our && opp && our !== opp);
 
   const draftSelection: GameplanSelection = {

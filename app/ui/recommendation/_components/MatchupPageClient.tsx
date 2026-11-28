@@ -11,6 +11,7 @@ import {
   fetchBaselineInfo,
   fetchMetaOptions,
   fetchPlaytypeViz,
+  recommendationSeasonsOf,
   type RankBy,
 } from "../../../services/recommendation";
 import { baselineNumber, formatBaselineNumber as fmt } from "../../../domain/baseline-metrics";
@@ -196,7 +197,7 @@ export default function MatchupPage() {
         if (cancelled) return;
         setMeta(m);
 
-        const linked = linkedMatchup(window.location.search, m.seasons ?? [], m.teams ?? []);
+        const linked = linkedMatchup(window.location.search, recommendationSeasonsOf(m), m.teams ?? []);
         setSeason((prev) => prev || linked.season);
         setOur((prev) => prev || linked.our);
         setOpp((prev) => prev || linked.opp);
@@ -226,7 +227,7 @@ export default function MatchupPage() {
   }, [accountTeam]);
 
   const metaReady = useMemo(
-    () => (meta?.seasons?.length ?? 0) > 0 && (meta?.teams?.length ?? 0) > 0,
+    () => recommendationSeasonsOf(meta).length > 0 && (meta?.teams?.length ?? 0) > 0,
     [meta]
   );
 
@@ -783,7 +784,7 @@ export default function MatchupPage() {
             Season
             <select className="input" value={season} onChange={(e) => setSeason(e.target.value)}>
               <option value="" disabled>Choose a season</option>
-              {(meta.seasons ?? []).map((s) => (
+              {recommendationSeasonsOf(meta).map((s) => (
                 <option key={s} value={s}>
                   {s}
                 </option>
