@@ -822,7 +822,10 @@ def apply_context_adjustments(
 
     effects = load_shot_context_model().play_type_effects(period, time_remaining, margin)
     out = out.drop(columns=[c for c in effects.columns if c != "PLAY_TYPE" and c in out.columns])
+    # A merge drops attrs, which carry the dataset versions shown with the ranking.
+    attrs = dict(df.attrs)
     out = out.merge(effects, on="PLAY_TYPE", how="left")
+    out.attrs.update(attrs)
     out["CONTEXT_MODELLED"] = out["CONTEXT_MULT"].notna()
     out["CONTEXT_MULT"] = out["CONTEXT_MULT"].fillna(1.0)
     out["PPP_CONTEXT"] = out["PPP_ML_BLEND"] * out["CONTEXT_MULT"]

@@ -104,3 +104,16 @@ def test_context_ml_pools_several_seasons(monkeypatch):
     table = context.build_ml_matchup_table("2023-24,2024-25", "TOR", "BOS")
     assert table.iloc[0]["PPP_ML"] == pytest.approx((1.0 * 100 + 1.2 * 300) / 400)
     assert table.iloc[0]["POSS_OFF"] == 400
+
+
+def test_stage2_keeps_the_dataset_versions_of_the_matchup_table():
+    """The merge with the shot-model table must not drop the versions shown with the ranking."""
+    import pandas as pd
+
+    from domain.context_ml_recommendation.ml_context_recommender import apply_context_adjustments
+
+    table = pd.DataFrame({"PLAY_TYPE": ["Spotup", "Cut"], "PPP_ML_BLEND": [1.05, 1.2], "PPP_BASELINE": [1.0, 1.1],
+                          "PPP_LEAGUE_REF": [1.0, 1.15]})
+    table.attrs["dataset_versions"] = {"synergy": "sha256:" + "a" * 64, "ml_predictions": "sha256:" + "b" * 64}
+    out = apply_context_adjustments(table, margin=-2, period=4, time_remaining_period_sec=28)
+    assert out.attrs["dataset_versions"] == table.attrs["dataset_versions"]
