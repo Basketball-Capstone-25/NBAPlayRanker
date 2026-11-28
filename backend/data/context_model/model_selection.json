@@ -1,0 +1,394 @@
+{
+  "train_seasons": [
+    "2020-21",
+    "2021-22",
+    "2022-23",
+    "2023-24"
+  ],
+  "validation_season": "2024-25",
+  "test_season": "2025-26",
+  "selection_rule": "lowest log loss on the validation season; the test season is scored only after the choice",
+  "chosen_model": "Gradient boosting, shot + game context",
+  "candidates": [
+    {
+      "model": "Overall make rate (no model)",
+      "inputs": [],
+      "why": "Reference: every shot gets the average make rate.",
+      "validation": {
+        "log_loss": 0.6909011107240869,
+        "brier": 0.24887779150944067,
+        "auc": 0.5
+      },
+      "fit_seconds": 0.0,
+      "test": {
+        "log_loss": 0.691028840426484,
+        "brier": 0.24894157330742284,
+        "auc": 0.5
+      }
+    },
+    {
+      "model": "Logistic regression, shot only",
+      "inputs": [
+        "SHOT_TYPE",
+        "ZONE",
+        "DIST",
+        "ANGLE",
+        "HOME"
+      ],
+      "why": "Simple, explainable baseline: does the shot itself predict the outcome?",
+      "validation": {
+        "log_loss": 0.6420676246470163,
+        "brier": 0.2261982204778687,
+        "auc": 0.6504990349793227
+      },
+      "fit_seconds": 6.2,
+      "test": {
+        "log_loss": 0.6389578064927905,
+        "brier": 0.22483704769342608,
+        "auc": 0.6585722744384164
+      }
+    },
+    {
+      "model": "Logistic regression, shot + game context",
+      "inputs": [
+        "SHOT_TYPE",
+        "ZONE",
+        "DIST",
+        "ANGLE",
+        "HOME",
+        "PERIOD_C",
+        "CLOCK_SEC",
+        "MARGIN_C",
+        "GAME_SEC_LEFT"
+      ],
+      "why": "Same explainable model with the game situation added, to test whether context helps on its own.",
+      "validation": {
+        "log_loss": 0.641615461379737,
+        "brier": 0.2260143402353401,
+        "auc": 0.6522741680282498
+      },
+      "fit_seconds": 8.9,
+      "test": {
+        "log_loss": 0.6385624743622759,
+        "brier": 0.22467540997670227,
+        "auc": 0.659464890478339
+      }
+    },
+    {
+      "model": "Random forest, shot + game context",
+      "inputs": [
+        "SHOT_TYPE",
+        "ZONE",
+        "DIST",
+        "ANGLE",
+        "HOME",
+        "PERIOD_C",
+        "CLOCK_SEC",
+        "MARGIN_C",
+        "GAME_SEC_LEFT"
+      ],
+      "why": "Tree ensemble that finds interactions (e.g. distance x clock) without hand-made terms.",
+      "validation": {
+        "log_loss": 0.6402057914763026,
+        "brier": 0.22547717174272836,
+        "auc": 0.6535108431706207
+      },
+      "fit_seconds": 31.1,
+      "test": {
+        "log_loss": 0.6369501827468974,
+        "brier": 0.2241223308877744,
+        "auc": 0.6610250623242943
+      }
+    },
+    {
+      "model": "Gradient boosting, shot only",
+      "inputs": [
+        "SHOT_TYPE",
+        "ZONE",
+        "DIST",
+        "ANGLE",
+        "HOME"
+      ],
+      "why": "Strong tabular model without context, to measure what context adds to the same model.",
+      "validation": {
+        "log_loss": 0.6405421122300307,
+        "brier": 0.22557310497942115,
+        "auc": 0.6529523407810465
+      },
+      "fit_seconds": 7.0,
+      "test": {
+        "log_loss": 0.6372413716442349,
+        "brier": 0.22416602041019293,
+        "auc": 0.6609952287439829
+      }
+    },
+    {
+      "model": "Gradient boosting, shot + game context",
+      "inputs": [
+        "SHOT_TYPE",
+        "ZONE",
+        "DIST",
+        "ANGLE",
+        "HOME",
+        "PERIOD_C",
+        "CLOCK_SEC",
+        "MARGIN_C",
+        "GAME_SEC_LEFT"
+      ],
+      "why": "Strong tabular model with context; handles interactions and categories natively.",
+      "validation": {
+        "log_loss": 0.6397123349598148,
+        "brier": 0.22523899167920172,
+        "auc": 0.6550318253264125
+      },
+      "fit_seconds": 6.0,
+      "test": {
+        "log_loss": 0.6362347002517791,
+        "brier": 0.2237889800538456,
+        "auc": 0.6630210544699959
+      }
+    }
+  ],
+  "permutation_importance": {
+    "model": "Gradient boosting, shot + game context",
+    "season": "2025-26",
+    "shots": 120000,
+    "repeats": 3,
+    "features": [
+      {
+        "feature": "DIST",
+        "label": "Shot distance",
+        "group": "shot",
+        "log_loss_rise": 0.05999512158162886,
+        "std": 0.000437652949908233,
+        "share": 0.5227259479372205
+      },
+      {
+        "feature": "SHOT_TYPE",
+        "label": "Shot type",
+        "group": "shot",
+        "log_loss_rise": 0.04633488735855229,
+        "std": 0.00043333705757314927,
+        "share": 0.403706956141583
+      },
+      {
+        "feature": "ZONE",
+        "label": "Court zone",
+        "group": "shot",
+        "log_loss_rise": 0.0030163288926181586,
+        "std": 1.0739531792149753e-05,
+        "share": 0.02628069313167389
+      },
+      {
+        "feature": "CLOCK_SEC",
+        "label": "Seconds left in the period",
+        "group": "game context",
+        "log_loss_rise": 0.002454672585333976,
+        "std": 6.131983586067564e-05,
+        "share": 0.021387089820268247
+      },
+      {
+        "feature": "ANGLE",
+        "label": "Shot angle",
+        "group": "shot",
+        "log_loss_rise": 0.0022720542423380805,
+        "std": 4.0510201621437174e-05,
+        "share": 0.019795971343687234
+      },
+      {
+        "feature": "GAME_SEC_LEFT",
+        "label": "Seconds left in the game",
+        "group": "game context",
+        "log_loss_rise": 0.0005439095076545941,
+        "std": 3.3816953062801255e-06,
+        "share": 0.0047389788617059
+      },
+      {
+        "feature": "MARGIN_C",
+        "label": "Score margin",
+        "group": "game context",
+        "log_loss_rise": 0.0001289676711738741,
+        "std": 2.0672056515892994e-05,
+        "share": 0.0011236704983736908
+      },
+      {
+        "feature": "HOME",
+        "label": "Home team",
+        "group": "shot",
+        "log_loss_rise": 1.648449481121232e-05,
+        "std": 3.568163728142789e-06,
+        "share": 0.0001436262307549974
+      },
+      {
+        "feature": "PERIOD_C",
+        "label": "Period",
+        "group": "game context",
+        "log_loss_rise": 1.1140615035857651e-05,
+        "std": 7.703196043282786e-06,
+        "share": 9.706603473248992e-05
+      }
+    ]
+  },
+  "correlation": {
+    "seasons": [
+      "2020-21",
+      "2021-22",
+      "2022-23",
+      "2023-24"
+    ],
+    "numeric_point_biserial": [
+      {
+        "feature": "DIST",
+        "label": "Shot distance",
+        "correlation": -0.22851373673080394
+      },
+      {
+        "feature": "CLOCK_SEC",
+        "label": "Seconds left in the period",
+        "correlation": 0.016826830238895883
+      },
+      {
+        "feature": "ANGLE",
+        "label": "Shot angle",
+        "correlation": 0.014715237710959348
+      },
+      {
+        "feature": "GAME_SEC_LEFT",
+        "label": "Seconds left in the game",
+        "correlation": 0.012104252404138276
+      },
+      {
+        "feature": "PERIOD_C",
+        "label": "Period",
+        "correlation": -0.008514397465084193
+      },
+      {
+        "feature": "HOME",
+        "label": "Home team",
+        "correlation": 0.0067062493386363395
+      },
+      {
+        "feature": "MARGIN_C",
+        "label": "Score margin",
+        "correlation": 0.002987973934103693
+      },
+      {
+        "feature": "ABS_MARGIN",
+        "label": "Score margin (absolute)",
+        "correlation": -0.0002097548539003047
+      }
+    ],
+    "make_rate_by_shot_type": [
+      {
+        "value": "Dunk",
+        "make_rate": 0.8900941663282866,
+        "shots": 51717
+      },
+      {
+        "value": "Layup",
+        "make_rate": 0.5700981140205205,
+        "shots": 222802
+      },
+      {
+        "value": "Bank Shot",
+        "make_rate": 0.5289068155962354,
+        "shots": 19338
+      },
+      {
+        "value": "Tip Shot",
+        "make_rate": 0.4874966817095832,
+        "shots": 18835
+      },
+      {
+        "value": "Hook Shot",
+        "make_rate": 0.48498327250608275,
+        "shots": 26304
+      },
+      {
+        "value": "Floater",
+        "make_rate": 0.4368921113129592,
+        "shots": 62203
+      },
+      {
+        "value": "Fadeaway",
+        "make_rate": 0.41139198068928523,
+        "shots": 29828
+      },
+      {
+        "value": "Pullup",
+        "make_rate": 0.3967245989304813,
+        "shots": 116688
+      },
+      {
+        "value": "Stepback",
+        "make_rate": 0.38528800712312505,
+        "shots": 43801
+      },
+      {
+        "value": "Jump Shot",
+        "make_rate": 0.3695849181627131,
+        "shots": 307867
+      }
+    ],
+    "make_rate_by_zone": [
+      {
+        "value": "rim",
+        "make_rate": 0.6648437963714066,
+        "shots": 252715
+      },
+      {
+        "value": "paint",
+        "make_rate": 0.43770591152002647,
+        "shots": 181510
+      },
+      {
+        "value": "mid",
+        "make_rate": 0.41664267463202215,
+        "shots": 111148
+      },
+      {
+        "value": "corner3",
+        "make_rate": 0.38855808253072643,
+        "shots": 86489
+      },
+      {
+        "value": "arc3",
+        "make_rate": 0.3522676724444062,
+        "shots": 267521
+      }
+    ],
+    "make_rate_by_situation": [
+      {
+        "value": "Q1-Q3",
+        "make_rate": 0.47172668171994736,
+        "shots": 681579
+      },
+      {
+        "value": "Q4/OT, more than 2 min left",
+        "make_rate": 0.4640055650128097,
+        "shots": 176819
+      },
+      {
+        "value": "last 2 min, trailing",
+        "make_rate": 0.43653447327210393,
+        "shots": 23627
+      },
+      {
+        "value": "last 2 min, tied",
+        "make_rate": 0.4041694687289845,
+        "shots": 1487
+      },
+      {
+        "value": "last 2 min, leading",
+        "make_rate": 0.44981412639405205,
+        "shots": 15871
+      },
+      {
+        "value": "last 24 s of a period",
+        "make_rate": 0.36812377867601787,
+        "shots": 37357
+      }
+    ]
+  },
+  "seconds": 77.0
+}
