@@ -20,6 +20,7 @@ from application.api_coordination.export_contract import (
     ExportFormatUnavailable,
     ExportPayload,
 )
+from domain.baseline_recommendation.season_scope import in_progress_season
 from domain.baseline_recommendation import BaselineRecommender, rank_playtypes_baseline
 from domain.baseline_recommendation.baseline_recommender import AGGREGATION_VERSION, SEASON_PHASE
 from domain.statistical_analysis.topk_uplift import UpliftDataUnavailable, compute_topk_uplift
@@ -112,6 +113,9 @@ def create_export_report_router(
         """Prepare rows, filters and metadata for a supported server-calculated report."""
         if report == "baseline_rankings":
             _matchup(our, opp)
+            if season == in_progress_season():
+                # SCRUM-986: the season in progress is for accuracy checks only.
+                raise HTTPException(status_code=400, detail=f"Season '{season}' is still in progress. Choose a completed season.")
             df = _baseline(season, our, opp, k, w_off, rank_by)
             return ExportPayload(
                 report=report,

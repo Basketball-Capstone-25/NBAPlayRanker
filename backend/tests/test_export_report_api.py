@@ -13,7 +13,7 @@ from application.api_coordination import app as app_module
 
 AUTH_SERVICE = "application.access_control_services.access_control_service"
 HEADERS = {"Authorization": "Bearer test"}
-SEASON = app_module.VALID_SEASONS[-1]
+SEASON = app_module.RECOMMENDATION_SEASONS[-1]
 MATCHUP = {"season": SEASON, "our": "TOR", "opp": "BOS", "k": 3, "w_off": 0.7}
 
 
@@ -101,3 +101,13 @@ def test_each_report_keeps_its_role_check(report, role):
 def test_missing_session_is_rejected():
     res = _get("/export/report", {"report": "baseline_rankings", "format": "csv", **MATCHUP}, headers={})
     assert res.status_code == 401
+
+
+def test_baseline_report_refuses_the_season_in_progress(monkeypatch):
+    """SCRUM-986: the season in progress is used for accuracy checks only."""
+    from application.api_coordination import export_report_endpoints
+
+    monkeypatch.setattr(export_report_endpoints, "in_progress_season", lambda: SEASON)
+    res = _get("/export/report", {"report": "baseline_rankings", "format": "json", **MATCHUP})
+    assert res.status_code == 400
+    assert "still in progress" in res.text
