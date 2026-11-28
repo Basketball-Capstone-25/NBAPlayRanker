@@ -20,6 +20,8 @@ import { useAccountTeam } from "../../_shared/useAccountTeam";
 import ReportExport from "../../_shared/components/ReportExport";
 import TopPickCall from "../../_shared/components/TopPickCall";
 import TopPickBadge from "../../_shared/components/TopPickBadge";
+import SeasonMultiSelect from "../../_shared/components/SeasonMultiSelect";
+import { linkedSeasons, parseSeasonSelection, seasonSelectionLabel } from "../../../domain/season-selection";
 import SeasonSummary from "../../_shared/components/SeasonSummary";
 import { topPickIndexes } from "../../../domain/top-pick";
 import { baselineReport, resultKey } from "../../../infrastructure/report-export";
@@ -75,7 +77,7 @@ function linkedMatchup(search: string, seasons: string[], teams: string[]) {
     const value = params.get(key) ?? "";
     return allowed.includes(value) ? value : "";
   };
-  return { season: pick("season", seasons), our: pick("our", teams), opp: pick("opp", teams) };
+  return { season: linkedSeasons(params.get("season"), seasons), our: pick("our", teams), opp: pick("opp", teams) };
 }
 
 function Icon({ name }: { name: "play" | "download" | "map" | "pdf" | "info" }) {
@@ -780,17 +782,7 @@ export default function MatchupPage() {
         </div>
 
         <div className="inputs">
-          <label>
-            Season
-            <select className="input" value={season} onChange={(e) => setSeason(e.target.value)}>
-              <option value="" disabled>Choose a season</option>
-              {recommendationSeasonsOf(meta).map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SeasonMultiSelect seasons={recommendationSeasonsOf(meta)} value={season} onChange={setSeason} />
 
           <label>
             Plays to show <span className="muted" style={{ fontWeight: 400 }}>(model setting)</span>
@@ -919,14 +911,16 @@ export default function MatchupPage() {
         {error ? <div className="error" role="alert">{error}</div> : null}
       </div>
 
-      <SeasonSummary filters={summaryReady ? { season, our, opp, k, w_off: norm.wOff } : null}
-        unavailableReason="Run Baseline to see the summary for these rankings." />
+      <SeasonSummary filters={summaryReady && parseSeasonSelection(season).length === 1 ? { season, our, opp, k, w_off: norm.wOff } : null}
+        unavailableReason={parseSeasonSelection(season).length > 1
+          ? "The season summary compares with one recorded season. Pick a single season to see it."
+          : "Run Baseline to see the summary for these rankings."} />
 
       {/* Results */}
       <div className="card resultsCard">
         <div className="sectionTitle">
           <h2>Top recommendations</h2>
-          <span className="badge">{resultsCurrent ? `${our} vs ${opp} • ${season} regular season` : "Run to see results"}</span>
+          <span className="badge">{resultsCurrent ? `${our} vs ${opp} • ${seasonSelectionLabel(season)} regular season` : "Run to see results"}</span>
         </div>
         <p className="muted" style={{ marginTop: 0 }}>
           {rankBy === "edge"

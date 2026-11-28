@@ -8,9 +8,11 @@ describe("Baseline and Context ML start with no game inputs (SCRUM-824)", () => 
     const src = read(file);
     expect(src).not.toMatch(/pickDefault(Season|Our|Opp)/);
     expect(src).not.toContain("didAutoRunRef");
-    for (const prompt of ["Choose a season", "Choose our team", "Choose an opponent"]) {
+    for (const prompt of ["Choose our team", "Choose an opponent"]) {
       expect(src).toContain(`<option value="" disabled>${prompt}</option>`);
     }
+    // SCRUM-987: seasons are picked with checkboxes, none ticked at first.
+    expect(src).toContain("<SeasonMultiSelect seasons={recommendationSeasonsOf(meta)} value={season} onChange={setSeason} />");
     expect(src).toContain("(model setting)");
   });
 
@@ -24,7 +26,7 @@ describe("Baseline and Context ML start with no game inputs (SCRUM-824)", () => 
   });
 
   it("still fills in values carried by a link", () => {
-    expect(read("ContextPageClient.tsx")).toContain('linkedValue(qsSeason, recommendationSeasonsOf(m))');
+    expect(read("ContextPageClient.tsx")).toContain('linkedSeasons(qsSeason, recommendationSeasonsOf(m))');
     expect(read("MatchupPageClient.tsx")).toContain("linkedMatchup(window.location.search");
   });
 });

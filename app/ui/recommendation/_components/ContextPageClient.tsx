@@ -8,6 +8,8 @@ import { useSearchParams } from "next/navigation";
 import { contextRank, fetchMetaOptions, recommendationSeasonsOf, type RankBy } from "../../../services/recommendation";
 import { LatestRequest } from "../../../infrastructure/latest-request";
 import ReportExport from "../../_shared/components/ReportExport";
+import SeasonMultiSelect from "../../_shared/components/SeasonMultiSelect";
+import { linkedSeasons, seasonSelectionLabel } from "../../../domain/season-selection";
 import RankedPlayList from "./RankedPlayList";
 import VoiceSituationButton from "./VoiceSituationButton";
 import PlayerMadeShotsPanel from "./PlayerMadeShotsPanel";
@@ -247,7 +249,7 @@ function ContextInner() {
         const qsOpp = params.get("opp") ?? "";
         const qsK = params.get("k") ?? "";
 
-        const linkedSeason = linkedValue(qsSeason, recommendationSeasonsOf(m));
+        const linkedSeason = linkedSeasons(qsSeason, recommendationSeasonsOf(m));
         const linkedOur = linkedValue(qsOur, m.teams ?? []);
         const linkedOpp = linkedValue(qsOpp, m.teams ?? []);
 
@@ -901,17 +903,7 @@ function ContextInner() {
         </div>
 
         <div className="inputs">
-          <label>
-            Season
-            <select className="input" value={season} onChange={(e) => setSeason(e.target.value)}>
-              <option value="" disabled>Choose a season</option>
-              {recommendationSeasonsOf(meta).map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SeasonMultiSelect seasons={recommendationSeasonsOf(meta)} value={season} onChange={setSeason} />
 
           <label>
             Plays to show <span className="muted" style={{ fontWeight: 400 }}>(model setting)</span>
@@ -1137,7 +1129,7 @@ function ContextInner() {
       </div>
 
       {/* Results */}
-      <ContextResults current={loadedKey === currentKey && !loading && !error} loading={loading} hasRows={displayRows.length > 0} matchupLabel={`${our} vs ${opp} • ${season}`} rankBy={rankBy}>
+      <ContextResults current={loadedKey === currentKey && !loading && !error} loading={loading} hasRows={displayRows.length > 0} matchupLabel={`${our} vs ${opp} • ${seasonSelectionLabel(season)}`} rankBy={rankBy}>
             {/* SCRUM-795: one large list, same style the Quick-Call screen used. */}
             <RankedPlayList
               plays={displayRows.map((r) => ({
