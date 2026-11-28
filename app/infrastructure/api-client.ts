@@ -684,6 +684,39 @@ export async function fetchModelMetrics(nSplits = 5): Promise<ModelMetricsRespon
   );
 }
 
+// Context ML Stage 2 shot model holdout metrics (SCRUM-988)
+
+export type ShotModelScores = { shots: number; log_loss: number; brier: number; auc: number | null };
+export type ContextGain = { mean: number; ci95: [number, number]; games: number; rounds: number };
+export type ContextModelSubset = {
+  "overall make rate (no model)": ShotModelScores;
+  "shot only (no game context)": ShotModelScores;
+  "shot + game context (Stage 2)": ShotModelScores;
+  log_loss_gain_from_context?: ContextGain;
+};
+export type ContextModelEvaluation = {
+  season: string;
+  subsets: Record<string, ContextModelSubset>;
+  calibration: { bin: string; predicted: number; observed: number; shots: number }[];
+  points_per_shot_by_situation: { situation: string; shots: number; observed: number; predicted: number }[];
+};
+export type ContextModelMetrics = {
+  model: string;
+  target: string;
+  features: string[];
+  train_seasons: string[];
+  test_season: string;
+  source_sha256?: string;
+  holdout: ContextModelEvaluation;
+  season_in_progress?: ContextModelEvaluation;
+  lookup_table_trained_on?: string[];
+};
+
+/** Read the saved holdout metrics of the Context ML shot model. */
+export async function fetchContextModelMetrics(signal?: AbortSignal): Promise<ContextModelMetrics> {
+  return await fetchJsonWithStatus<ContextModelMetrics>(`${API_BASE}/metrics/context-model`, signal);
+}
+
 // Statistical Analysis (Dataset1)
 
 /** Fetch the saved statistical analysis of the play-type models. */
