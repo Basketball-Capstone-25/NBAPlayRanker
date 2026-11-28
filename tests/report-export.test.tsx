@@ -31,13 +31,13 @@ describe("displayed report exports", () => {
     expect(String(byEdge.metadata.limitations)).toContain("ranked by edge");
   });
 
-  it("uses the displayed context overlay and ordering instead of unadjusted API values", () => {
-    const report = contextReport({ ...filters, margin: -2, period: 4, time_remaining: 120, overlay: true, overlay_strength: 1.5 }, [
-      { playType: "Cut", finalPPP_display: 1.25, edge_display: 0.1, leagueRef: 1.15, mlPPP: 1.2, baselinePPP: 1.1, deltaPPP_display: 0.15, overlay: { overlayPPP: 0.05 } },
-      { playType: "Spotup", finalPPP_display: 1.22, mlPPP: 1.21, baselinePPP: 1.15, deltaPPP_display: 0.07, overlay: { overlayPPP: 0.01 } },
+  it("exports both model stages in the displayed order", () => {
+    const report = contextReport({ ...filters, margin: -2, period: 4, time_remaining: 120}, [
+      { playType: "Cut", finalPPP_display: 1.25, edge_display: 0.1, leagueRef: 1.15, mlPPP: 1.2, baselinePPP: 1.1, deltaPPP_display: 0.15, contextMult: 1.04 },
+      { playType: "Spotup", finalPPP_display: 1.22, mlPPP: 1.21, baselinePPP: 1.15, deltaPPP_display: 0.07, contextMult: 1.01 },
     ]);
-    expect(report.rows[0]).toMatchObject({ "Play type": "Cut", "Edge": 0.1, "League average PPP": 1.15, "Final PPP": 1.25, "Overlay PPP": 0.05, "Change in PPP": 0.15 });
-    expect(report.filters).toMatchObject({ margin: -2, period: 4, time_remaining: 120, overlay: true, overlay_strength: 1.5 });
+    expect(report.rows[0]).toMatchObject({ "Play type": "Cut", "Edge": 0.1, "League average PPP": 1.15, "Final PPP": 1.25, "Stage 1 ML PPP": 1.2, "Situation multiplier": 1.04, "Change in PPP": 0.15 });
+    expect(report.filters).toMatchObject({ margin: -2, period: 4, time_remaining: 120 });
     expect(report.rows.map(row => row["Play type"])).toEqual(["Cut", "Spotup"]);
   });
 

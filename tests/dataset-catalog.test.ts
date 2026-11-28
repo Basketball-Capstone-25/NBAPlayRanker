@@ -19,7 +19,7 @@ describe("dataset metadata", () => {
     expect(metricsReport({ n_splits: 5, metrics: [], rf_vs_baseline_p: null, rf_vs_baseline_t: null,
       dataset_versions: versions }).metadata.dataset_versions).toEqual(versions);
     const snapshot = contextReport({}, [{ playType: "Cut", finalPPP_display: 1.2, mlPPP: 1.1,
-      baselinePPP: 1, deltaPPP_display: .2, overlay: { overlayPPP: .1 }, raw: { dataset_versions: versions } }]);
+      baselinePPP: 1, deltaPPP_display: .2, contextMult: 1.05, raw: { dataset_versions: versions } }]);
     versions.synergy = `sha256:${"b".repeat(64)}`;
     expect(snapshot.metadata.dataset_versions).toEqual({ synergy: `sha256:${"a".repeat(64)}` });
   });

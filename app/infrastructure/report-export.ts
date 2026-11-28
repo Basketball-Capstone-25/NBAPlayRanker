@@ -56,20 +56,20 @@ export function baselineReport(
 export function contextReport(
   filters: ReportPayload["filters"],
   rows: { playType: string; finalPPP_display: number; edge_display?: number; leagueRef?: number; mlPPP: number; baselinePPP: number;
-    deltaPPP_display: number; overlay: { overlayPPP: number }; raw?: Record<string, unknown> }[],
+    deltaPPP_display: number; contextMult?: number; raw?: Record<string, unknown> }[],
 ): ReportPayload {
   return {
     report: "context_rankings", filters: { ...filters },
-    columns: ["Play type", "Final PPP", "League average PPP", "Edge", "ML PPP", "Baseline PPP", "Change in PPP", "Overlay PPP"],
+    columns: ["Play type", "Final PPP", "League average PPP", "Edge", "Stage 1 ML PPP", "Situation multiplier", "Baseline PPP", "Change in PPP"],
     rows: rows.map(row => ({
       "Play type": row.playType, "Final PPP": numberOrNull(row.finalPPP_display),
       "League average PPP": numberOrNull(row.leagueRef), "Edge": numberOrNull(row.edge_display),
-      "ML PPP": numberOrNull(row.mlPPP), "Baseline PPP": numberOrNull(row.baselinePPP),
-      "Change in PPP": numberOrNull(row.deltaPPP_display), "Overlay PPP": numberOrNull(row.overlay.overlayPPP),
+      "Stage 1 ML PPP": numberOrNull(row.mlPPP), "Situation multiplier": numberOrNull(row.contextMult),
+      "Baseline PPP": numberOrNull(row.baselinePPP), "Change in PPP": numberOrNull(row.deltaPPP_display),
     })),
     metadata: { title: "Context rankings", source: "displayed result snapshot",
       dataset_versions: capturedVersions(rows[0]?.raw?.dataset_versions),
-      limitations: "Final PPP and edge include the selected context overlay. Rows are ranked by " + rankedByText(filters) + ". These are modeled rankings, not observed outcomes." },
+      limitations: "Final PPP = Stage 1 ML PPP x the Stage 2 situation multiplier from the shot model. Rows are ranked by " + rankedByText(filters) + ". These are modeled rankings, not observed outcomes." },
   };
 }
 
