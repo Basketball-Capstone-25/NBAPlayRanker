@@ -65,18 +65,28 @@ def regular_season_rows(raw_df: pd.DataFrame) -> pd.DataFrame:
     return frame
 
 
-def _aggregate_rates(group: pd.DataFrame) -> dict[str, float]:
-    """Keep each rate's denominator; rounded eFG is weighted by attempts."""
-    poss = float(group["POSS"].sum())
-    fga = float(group["FGA"].sum())
-    out = {
-        "PPP": float(group["PTS"].sum()) / poss if poss > 0 else np.nan,
-        "FG_PCT": float(group["FGM"].sum()) / fga if fga > 0 else np.nan,
-        "EFG_PCT": float((group["EFG_PCT"] * group["FGA"]).sum()) / fga if fga > 0 else np.nan,
-    }
+def _grouped_rates(frame: pd.DataFrame, group_cols: list) -> Tuple[pd.DataFrame, pd.DataFrame]:
+    """Sum counts per group and keep each rate's denominator; rounded eFG is weighted by attempts.
+
+    Column sums replace a per-group Python function (SCRUM-989); the results are
+    the same, but building the tables takes a fraction of the time.
+    """
+    work = frame[group_cols].copy()
+    for column in ("GP", "POSS", "PTS", "FGM", "FGA"):
+        if column in frame:
+            work[column] = frame[column].astype(float)
+    work["_EFG_X_FGA"] = frame["EFG_PCT"] * frame["FGA"]
     for column in POSSESSION_RATE_COLS:
-        out[column] = float((group[column] * group["POSS"]).sum()) / poss if poss > 0 else np.nan
-    return out
+        work[f"_{column}_X_POSS"] = frame[column] * frame["POSS"]
+    sums = work.groupby(group_cols, as_index=False).sum()
+    poss, fga = sums["POSS"], sums["FGA"]
+    rates = pd.DataFrame(index=sums.index)
+    rates["PPP"] = (sums["PTS"] / poss).where(poss > 0)
+    rates["FG_PCT"] = (sums["FGM"] / fga).where(fga > 0)
+    rates["EFG_PCT"] = (sums["_EFG_X_FGA"] / fga).where(fga > 0)
+    for column in POSSESSION_RATE_COLS:
+        rates[column] = (sums[f"_{column}_X_POSS"] / poss).where(poss > 0)
+    return sums, rates
 
 
 def build_team_playtype_tables(raw_df: pd.DataFrame) -> pd.DataFrame:
@@ -89,27 +99,17 @@ def build_team_playtype_tables(raw_df: pd.DataFrame) -> pd.DataFrame:
     )
 
     group_cols = ["SEASON", "TEAM_ABBREVIATION", "TEAM_NAME", "PLAY_TYPE", "SIDE"]
-
-    def agg_func(group: pd.DataFrame) -> pd.Series:
-        poss = group["POSS"].sum()
-
-        out = {
-            # Retained for older exports: this is player appearances, NOT team games.
-            "GP": group["GP"].sum(),
-            "POSS": poss,                 # total possessions for the team/playtype/side
-            "POSS_PCT": np.nan,           # placeholder — recomputed after groupby
-        }
-
-        out.update(_aggregate_rates(group))
-
-        # Raw sums for simple context/debug
-        out["PTS"] = group["PTS"].sum()
-        out["FGM"] = group["FGM"].sum()
-        out["FGA"] = group["FGA"].sum()
-        return pd.Series(out)
-
-    # Group and aggregate
-    team_df = df.groupby(group_cols, as_index=False).apply(agg_func)
+    sums, rates = _grouped_rates(df, group_cols)
+    team_df = sums[group_cols].copy()
+    # GP is retained for older exports: it is player appearances, NOT team games.
+    team_df["GP"] = sums["GP"]
+    team_df["POSS"] = sums["POSS"]
+    team_df["POSS_PCT"] = np.nan  # recomputed below
+    team_df = pd.concat([team_df, rates], axis=1)
+    # Raw sums for simple context/debug
+    team_df["PTS"] = sums["PTS"]
+    team_df["FGM"] = sums["FGM"]
+    team_df["FGA"] = sums["FGA"]
 
     # Recompute POSS_PCT as the fraction of a team's total possessions
     # that go to each play type (per season/team/side).
@@ -191,14 +191,12 @@ def add_shrinkage_weights(team_df: pd.DataFrame) -> pd.DataFrame:
 def build_league_averages(team_df: pd.DataFrame) -> pd.DataFrame:
     """Build league-average stats per (SEASON, PLAY_TYPE, SIDE)."""
     group_cols = ["SEASON", "PLAY_TYPE", "SIDE"]
-
-    def agg(group: pd.DataFrame) -> pd.Series:
-        poss = group["POSS"].sum()
-        out = {"LEAGUE_POSS": poss, "PTS": group["PTS"].sum(), "FGA": group["FGA"].sum()}
-        out.update(_aggregate_rates(group))
-        return pd.Series(out)
-
-    league_df = team_df.groupby(group_cols, as_index=False).apply(agg)
+    sums, rates = _grouped_rates(team_df, group_cols)
+    league_df = sums[group_cols].copy()
+    league_df["LEAGUE_POSS"] = sums["POSS"]
+    league_df["PTS"] = sums["PTS"]
+    league_df["FGA"] = sums["FGA"]
+    league_df = pd.concat([league_df, rates], axis=1)
 
     max_log = np.log1p(league_df["LEAGUE_POSS"]).max()
     league_df["RELIABILITY_WEIGHT"] = np.log1p(league_df["LEAGUE_POSS"]) / max_log if max_log > 0 else 0.0
