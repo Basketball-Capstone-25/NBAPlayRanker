@@ -737,6 +737,32 @@ def context_model_metrics() -> Dict[str, Any]:
     except (OSError, ValueError):
         raise HTTPException(status_code=503, detail="Context model metrics are not available. Run data/etl/build_context_shot_model.py.")
 
+@app.get("/meta/context-model", dependencies=[Depends(require_role("recommendation"))])
+def context_model_summary() -> Dict[str, Any]:
+    """What the Context ML shot model is and what drives it, for the Game context page (SCRUM-991)."""
+    folder = Path(__file__).resolve().parents[2] / "data" / "context_model"
+    try:
+        selection = json.loads((folder / "model_selection.json").read_text(encoding="utf-8"))
+        holdout = json.loads((folder / "holdout_metrics.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise HTTPException(status_code=503, detail="Context model summary is not available.")
+    gains = {name: subset.get("log_loss_gain_from_context")
+             for name, subset in holdout["holdout"]["subsets"].items()}
+    return {
+        "chosen_model": selection["chosen_model"],
+        "selection_rule": selection["selection_rule"],
+        "train_seasons": selection["train_seasons"],
+        "validation_season": selection["validation_season"],
+        "test_season": selection["test_season"],
+        "candidates": [{"model": c["model"], "why": c["why"], "validation_log_loss": c["validation"]["log_loss"],
+                        "test_log_loss": c["test"]["log_loss"], "test_auc": c["test"]["auc"]}
+                       for c in selection["candidates"]],
+        "feature_importance": selection["permutation_importance"]["features"],
+        "correlation": selection["correlation"]["numeric_point_biserial"],
+        "make_rate_by_situation": selection["correlation"]["make_rate_by_situation"],
+        "context_gain": gains,
+    }
+
 @app.get("/analysis/ml", dependencies=[Depends(require_role("analytics"))])
 def ml_statistical_analysis(
     n_splits: int = Query(5, ge=2, le=10),
