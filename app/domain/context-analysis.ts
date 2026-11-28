@@ -18,6 +18,15 @@ export type ContextRow = {
   rationale: string;
   /** Best shot zone for the play type, from the API (SCRUM-795). */
   shotZone?: string;
+  /** Shot model's ratio of expected points in this situation to the play type's usual situations (SCRUM-988). */
+  contextMult?: number;
+  contextModelled?: boolean;
+  /** Predicted made threes per possession in this situation. */
+  threesPerPoss?: number | null;
+  /** Condition the model answered, e.g. need a three; empty when none. */
+  conditionsApplied?: string;
+  /** Conditions recorded but not modelled. */
+  conditionsNoted?: string;
   raw: Record<string, any>;
 };
 

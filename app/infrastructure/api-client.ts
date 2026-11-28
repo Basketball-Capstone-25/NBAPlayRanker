@@ -614,6 +614,11 @@ export async function contextRank(opts: {
     contextLabel: string;
     rationale: string;
     shotZone: string;
+    contextMult: number;
+    contextModelled: boolean;
+    threesPerPoss: number | null;
+    conditionsApplied: string;
+    conditionsNoted: string;
     raw: Record<string, any>;
   }>
 > {
@@ -659,6 +664,12 @@ export async function contextRank(opts: {
     contextLabel: r.CONTEXT_LABEL || "",
     rationale: r.RATIONALE || "",
     shotZone: typeof r.SHOT_ZONE === "string" ? r.SHOT_ZONE : "",
+    // SCRUM-988: Stage 2 of the stacked model.
+    contextMult: Number(r.CONTEXT_MULT ?? 1),
+    contextModelled: r.CONTEXT_MODELLED !== false,
+    threesPerPoss: r.THREES_PER_POSS == null ? null : Number(r.THREES_PER_POSS),
+    conditionsApplied: typeof r.CONDITIONS_APPLIED === "string" ? r.CONDITIONS_APPLIED : "",
+    conditionsNoted: typeof r.CONDITIONS_NOTED === "string" ? r.CONDITIONS_NOTED : "",
     raw: { ...r, dataset_versions: data.dataset_versions },
   }));
 }
