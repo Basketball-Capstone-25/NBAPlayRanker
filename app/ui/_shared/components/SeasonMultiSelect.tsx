@@ -17,7 +17,7 @@ export default function SeasonMultiSelect({
 }) {
   const chosen = new Set(parseSeasonSelection(value));
   return (
-    <fieldset className="seasonPicker" style={{ border: 0, margin: 0, padding: 0, minWidth: 0 }}>
+    <fieldset className="seasonPicker" style={{ border: 0, margin: 0, padding: 0, minWidth: 0, gridColumn: "1 / -1" }}>
       <legend style={{ fontWeight: 700, fontSize: 13, padding: 0 }}>Seasons</legend>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 6, marginTop: 6 }} role="group" aria-label="Seasons to base the ranking on">
         {seasons.length === 0 ? <span className="muted">Choose a season once options load.</span> : null}
