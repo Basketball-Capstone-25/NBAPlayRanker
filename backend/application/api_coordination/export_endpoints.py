@@ -11,6 +11,7 @@ from fastapi.responses import StreamingResponse
 
 from application.api_coordination.auth_dependency import require_role
 from domain.baseline_recommendation import BaselineRecommender, rank_playtypes_baseline
+from domain.baseline_recommendation.season_pooling import parse_seasons
 from infrastructure.visualization_and_export import build_playtype_viz_pdf
 
 
@@ -53,7 +54,12 @@ def create_pdf_router(
         w_off: float = Query(0.5, ge=0, le=1),
     ) -> StreamingResponse:
         """1-page PDF export with SportyPy court map + caption."""
-        _require_in(season, valid_seasons_set, "season")
+        # SCRUM-987: the diagram may come from several pooled seasons.
+        seasons = parse_seasons(season)
+        if not seasons:
+            raise HTTPException(status_code=400, detail="Choose at least one season.")
+        for one in seasons:
+            _require_in(one, valid_seasons_set, "season")
         _require_in(our, valid_teams_set, "our team")
         _require_in(opp, valid_teams_set, "opponent team")
         if our == opp:
