@@ -1058,7 +1058,8 @@ def build_ml_matchup_table(
     merged["PPP_OFF_SHRUNK"] = rel_off * merged["PPP_OFF"] + (1 - rel_off) * merged["PPP_LEAGUE_OFF"]
     merged["PPP_DEF_SHRUNK"] = rel_def * merged["PPP_DEF"] + (1 - rel_def) * merged["PPP_LEAGUE_DEF"]
 
-    eff_w_off, eff_w_def = _resolve_effective_weights(context=context, w_off=w_off, w_def=w_def)
+    # SCRUM-988: the coach's weights are used as given; context acts through Stage 2.
+    eff_w_off, eff_w_def = float(w_off), float(w_def)
 
     merged["EFFECTIVE_W_OFF"] = float(eff_w_off)
     merged["EFFECTIVE_W_DEF"] = float(eff_w_def)
@@ -1090,6 +1091,24 @@ def build_ml_matchup_table(
     return merged.reset_index(drop=True)
 
 
+def _situation_label(period: int, time_remaining: float, margin: float) -> str:
+    """Plain label for the game situation, e.g. 'Q4 0:30, down 3'."""
+    clock = f"{int(time_remaining) // 60}:{int(time_remaining) % 60:02d}"
+    when = "OT" if period >= 5 else f"Q{period}"
+    if margin < 0:
+        score = f"down {abs(margin):g}"
+    elif margin > 0:
+        score = f"up {margin:g}"
+    else:
+        score = "tied"
+    return f"{when} {clock}, {score}"
+
+
+# Coaching conditions the shot data can answer. Others are recorded and shown
+# as notes but do not change the ranking (SCRUM-988).
+MODEL_BACKED_NEEDS = {"need3": "ranked by the predicted chance of a made three per possession"}
+
+
 def apply_context_adjustments(
     df: pd.DataFrame,
     margin: Any,
@@ -1097,215 +1116,66 @@ def apply_context_adjustments(
     time_remaining_period_sec: Any,
     context: Optional[Dict[str, Any]] = None,
 ) -> pd.DataFrame:
-    """
-    Apply both:
-    - the legacy score/time adjustments already used in your app
-    - NEW advanced NLP-aware adjustments that can materially change rank order
+    """Stage 2 of the stacked model (SCRUM-988).
 
-    Adds:
-      QUICK_PRIORITY, BONUS_QUICK, BONUS_SCORE, PENALTY_PROTECT
-      NEED_ADJ, DEFENSE_STYLE_ADJ, PACE_ADJ, SPECIAL_ADJ,
-      FAMILY_PREF_ADJ, LATE_CLOCK_ADJ, BALL_SECURITY_PENALTY,
-      LEGACY_CONTEXT_ADJ, NLP_CONTEXT_ADJ,
-      CONTEXT_ADJ, PPP_CONTEXT, DELTA_VS_BASELINE,
-      LATE_GAME_FACTOR, TRAILING_FACTOR, LEADING_FACTOR,
-      CONTEXT_LABEL, RATIONALE
+    Each play type's Stage 1 prediction (PPP_ML_BLEND) is multiplied by the
+    trained shot-context model's ratio of expected points in this situation to
+    expected points over the situations the play type was actually run in.
+    No hand-set weights are applied.
 
-    Guardrail fields added:
-      CONTEXT_DEFAULTS_USED, CONTEXT_GUARDRAILS, CONTEXT_PARSE_STATUS,
-      CONTEXT_VALIDATION_OK, RATIONALE_MODE
+    Adds CONTEXT_MULT, PPP_CONTEXT, CONTEXT_ADJ, DELTA_VS_BASELINE, EDGE,
+    THREES_PER_POSS, CONTEXT_MODELLED, CONTEXT_LABEL, CONDITIONS_APPLIED,
+    CONDITIONS_NOTED, RATIONALE and the guardrail fields.
     """
+    from domain.context_ml_recommendation.shot_context import load_shot_context_model
+
     out = df.copy()
-
     ctx = _normalize_context(
         margin=margin,
         period=period,
         time_remaining_period_sec=time_remaining_period_sec,
         context=context,
     )
-
     margin = float(ctx["margin"])
     period = int(ctx["period"])
-    time_remaining_period_sec = float(ctx["time_remaining"])
+    time_remaining = float(ctx["time_remaining"])
 
-    late_game_factor, trailing_factor, leading_factor = compute_context_factors(
-        margin=margin,
-        period=period,
-        time_remaining_period_sec=time_remaining_period_sec,
-    )
-
-    urgency_mult = _context_priority_multiplier(ctx, late_game_factor, trailing_factor, leading_factor)
-
-    out["PLAY_FAMILY"] = out["PLAY_TYPE"].apply(_play_family)
-
-    # Make sure downstream columns exist even if source data is imperfect.
-    if "EFG_PCT_OFF" not in out.columns:
-        out["EFG_PCT_OFF"] = 0.0
-    if "TOV_POSS_PCT_OFF" not in out.columns:
-        out["TOV_POSS_PCT_OFF"] = 0.0
-
-    out["EFG_PCT_OFF"] = pd.to_numeric(out["EFG_PCT_OFF"], errors="coerce").fillna(0.0)
-    out["TOV_POSS_PCT_OFF"] = pd.to_numeric(out["TOV_POSS_PCT_OFF"], errors="coerce").fillna(0.0)
-
-    # -----------------------------------------------------------------
-    # Legacy adjustments (preserved for compatibility)
-    # -----------------------------------------------------------------
-    out["QUICK_PRIORITY"] = out["PLAY_TYPE"].map(QUICK_WEIGHTS).fillna(
-        out["PLAY_FAMILY"].map(FAMILY_QUICK_WEIGHTS).fillna(0.0)
-    )
-
-    avg_efg = float(out["EFG_PCT_OFF"].mean()) if "EFG_PCT_OFF" in out.columns else 0.0
-    avg_tov = float(out["TOV_POSS_PCT_OFF"].mean()) if "TOV_POSS_PCT_OFF" in out.columns else 0.0
-
-    out["BONUS_QUICK"] = (
-        0.04 * late_game_factor * (0.3 + trailing_factor) * out["QUICK_PRIORITY"]
-    )
-
-    out["BONUS_SCORE"] = (
-        0.25
-        * late_game_factor
-        * trailing_factor
-        * np.maximum(0.0, out["EFG_PCT_OFF"] - avg_efg)
-    )
-
-    out["PENALTY_PROTECT"] = (
-        0.30
-        * late_game_factor
-        * leading_factor
-        * np.maximum(0.0, out["TOV_POSS_PCT_OFF"] - avg_tov)
-    )
-
-    out["LEGACY_CONTEXT_ADJ"] = out["BONUS_QUICK"] + out["BONUS_SCORE"] - out["PENALTY_PROTECT"]
-
-    # -----------------------------------------------------------------
-    # Advanced NLP-aware adjustments
-    # -----------------------------------------------------------------
-    primary_need = ctx.get("need")
-    defense_style = ctx.get("defense_style")
-    pace = ctx.get("pace")
-    preferred_families = set(ctx.get("preferred_play_families") or [])
-    special_situations = list(ctx.get("special_situations") or [])
-
-    def need_adj(family: str) -> float:
-        base = _lookup_nested(NEED_FAMILY_BONUS, primary_need, family)
-        if base == 0.0:
-            return 0.0
-        return float(base * urgency_mult)
-
-    def defense_adj(family: str) -> float:
-        base = _lookup_nested(DEFENSE_STYLE_FAMILY_BONUS, defense_style, family)
-        if base == 0.0:
-            return 0.0
-        style_mult = 0.70 + 0.30 * late_game_factor
-        if ctx.get("vs_switching") and family in {"cut", "post_up"}:
-            style_mult += 0.10
-        return float(base * style_mult)
-
-    def pace_adj(family: str) -> float:
-        base = _lookup_nested(PACE_FAMILY_BONUS, pace, family)
-        if base == 0.0:
-            return 0.0
-        return float(base * (0.70 + 0.30 * late_game_factor))
-
-    def special_adj(family: str) -> float:
-        bonus = 0.0
-        for special in special_situations:
-            bonus += _lookup_nested(SPECIAL_FAMILY_BONUS, special, family)
-        return float(bonus)
-
-    def family_pref_adj(family: str) -> float:
-        return _preferred_family_bonus(list(preferred_families), family)
-
-    def late_clock_adj(family: str) -> float:
-        shot_clock = _safe_float(ctx.get("shot_clock"))
-        late_clock_flag = bool(ctx.get("late_clock"))
-        short_clock = bool(shot_clock is not None and shot_clock <= 8)
-        if not late_clock_flag and not short_clock:
-            return 0.0
-
-        base = _lookup_family_bonus(LATE_CLOCK_FAMILY_BONUS, family)
-        if base == 0.0:
-            return 0.0
-
-        strength = 1.0
-        if shot_clock is not None:
-            strength = _clamp((8.0 - shot_clock) / 8.0 + 0.40, 0.40, 1.20)
-        return float(base * strength)
-
-    def ball_security_penalty(row: pd.Series) -> float:
-        tov = float(row.get("TOV_POSS_PCT_OFF", avg_tov))
-        family = str(row.get("PLAY_FAMILY", "other"))
-
-        protect_state = bool(ctx.get("protect_lead") or ctx.get("safe"))
-        if not protect_state and primary_need not in {"safe"}:
-            return 0.0
-
-        penalty = max(0.0, tov - avg_tov)
-        penalty *= 0.35 * (0.60 + 0.40 * leading_factor)
-
-        if family in RISKY_FAMILIES:
-            penalty += 0.012
-        if family in SECURE_FAMILIES:
-            penalty -= 0.006
-
-        return float(max(0.0, penalty))
-
-    out["NEED_ADJ"] = out["PLAY_FAMILY"].apply(need_adj)
-    out["DEFENSE_STYLE_ADJ"] = out["PLAY_FAMILY"].apply(defense_adj)
-    out["PACE_ADJ"] = out["PLAY_FAMILY"].apply(pace_adj)
-    out["SPECIAL_ADJ"] = out["PLAY_FAMILY"].apply(special_adj)
-    out["FAMILY_PREF_ADJ"] = out["PLAY_FAMILY"].apply(family_pref_adj)
-    out["LATE_CLOCK_ADJ"] = out["PLAY_FAMILY"].apply(late_clock_adj)
-    out["BALL_SECURITY_PENALTY"] = out.apply(ball_security_penalty, axis=1)
-
-    # Additional small structural nudges for mixed situations
-    out["STRUCTURE_NUDGE"] = 0.0
-
-    if defense_style == "switch":
-        out.loc[out["PLAY_FAMILY"] == "post_up", "STRUCTURE_NUDGE"] += 0.010
-        out.loc[out["PLAY_FAMILY"] == "cut", "STRUCTURE_NUDGE"] += 0.008
-
-    if defense_style in {"zone_2_3", "zone_3_2", "zone_1_3_1", "generic_zone", "matchup_zone", "box_and_1"}:
-        out.loc[out["PLAY_FAMILY"] == "off_screen", "STRUCTURE_NUDGE"] += 0.010
-        out.loc[out["PLAY_FAMILY"] == "spot_up", "STRUCTURE_NUDGE"] += 0.008
-
-    if primary_need == "need3":
-        out.loc[out["PLAY_FAMILY"] == "post_up", "STRUCTURE_NUDGE"] -= 0.008
-
-    if primary_need == "quick2":
-        out.loc[out["PLAY_FAMILY"] == "transition", "STRUCTURE_NUDGE"] += 0.006
-        out.loc[out["PLAY_FAMILY"] == "isolation", "STRUCTURE_NUDGE"] -= 0.006
-
-    out["NLP_CONTEXT_ADJ"] = (
-        out["NEED_ADJ"]
-        + out["DEFENSE_STYLE_ADJ"]
-        + out["PACE_ADJ"]
-        + out["SPECIAL_ADJ"]
-        + out["FAMILY_PREF_ADJ"]
-        + out["LATE_CLOCK_ADJ"]
-        + out["STRUCTURE_NUDGE"]
-        - out["BALL_SECURITY_PENALTY"]
-    )
-
-    # -----------------------------------------------------------------
-    # Final combination
-    # -----------------------------------------------------------------
-    out["CONTEXT_ADJ"] = out["LEGACY_CONTEXT_ADJ"] + out["NLP_CONTEXT_ADJ"]
-    out["PPP_CONTEXT"] = out["PPP_ML_BLEND"] + out["CONTEXT_ADJ"]
+    effects = load_shot_context_model().play_type_effects(period, time_remaining, margin)
+    out = out.drop(columns=[c for c in effects.columns if c != "PLAY_TYPE" and c in out.columns])
+    out = out.merge(effects, on="PLAY_TYPE", how="left")
+    out["CONTEXT_MODELLED"] = out["CONTEXT_MULT"].notna()
+    out["CONTEXT_MULT"] = out["CONTEXT_MULT"].fillna(1.0)
+    out["PPP_CONTEXT"] = out["PPP_ML_BLEND"] * out["CONTEXT_MULT"]
+    out["CONTEXT_ADJ"] = out["PPP_CONTEXT"] - out["PPP_ML_BLEND"]
     out["DELTA_VS_BASELINE"] = out["PPP_CONTEXT"] - out["PPP_BASELINE"]
-    # Edge: how far the context-adjusted prediction sits above a typical team.
-    # A table without a league reference keeps EDGE empty and the PPP order.
     if "PPP_LEAGUE_REF" not in out.columns:
         out["PPP_LEAGUE_REF"] = np.nan
     out["EDGE"] = out["PPP_CONTEXT"] - out["PPP_LEAGUE_REF"]
 
-    ctx_label = _make_context_label(ctx, late_game_factor, trailing_factor, leading_factor)
-    out["CONTEXT_LABEL"] = ctx_label
+    # Made threes per possession from the Synergy counts (2 x (eFG x FGA - FGM)),
+    # scaled by the shot model's change in three-point make rate for this situation.
+    def _col(name: str) -> pd.Series:
+        return pd.to_numeric(out[name], errors="coerce") if name in out.columns else pd.Series(np.nan, index=out.index)
 
-    out["LATE_GAME_FACTOR"] = float(late_game_factor)
-    out["TRAILING_FACTOR"] = float(trailing_factor)
-    out["LEADING_FACTOR"] = float(leading_factor)
+    efg = _col("EFG_PCT_OFF").fillna(_col("EFG_PCT"))
+    made_threes = (2.0 * (efg * _col("FGA") - _col("FGM"))).clip(lower=0.0)
+    out["THREES_PER_POSS"] = (made_threes / _col("POSS_OFF")) * out["THREE_MULT"].fillna(0.0)
 
+    need = ctx.get("need")
+    applied = MODEL_BACKED_NEEDS.get(need, "") if need else ""
+    noted = [str(v) for v in (ctx.get("needs") or []) if v not in MODEL_BACKED_NEEDS]
+    for key in ("defense_style", "pace", "shot_clock"):
+        if ctx.get(key) not in (None, "", False):
+            noted.append(f"{key}={ctx[key]}")
+    for flag in ("protect_lead", "after_timeout", "slob", "blob", "late_clock", "vs_switching"):
+        if ctx.get(flag):
+            noted.append(flag)
+    noted = _dedupe_keep_order(noted)
+
+    label = _situation_label(period, time_remaining, margin)
+    out["CONTEXT_LABEL"] = label
+    out["CONDITIONS_APPLIED"] = applied
+    out["CONDITIONS_NOTED"] = ", ".join(noted)
     out["CONTEXT_DEFAULTS_USED"] = ", ".join(ctx.get("_defaults_used", [])) if ctx.get("_defaults_used") else ""
     out["CONTEXT_GUARDRAILS"] = " | ".join(ctx.get("_guardrails", [])) if ctx.get("_guardrails") else ""
     out["CONTEXT_PARSE_STATUS"] = str(ctx.get("_parse_status", "parsed"))
@@ -1313,45 +1183,25 @@ def apply_context_adjustments(
     out["RATIONALE_MODE"] = RATIONALE_MODE
 
     def rationale(row: pd.Series) -> str:
-        parts: List[str] = []
-
-        if float(row["NEED_ADJ"]) != 0.0 and primary_need:
-            parts.append(f"need={primary_need}:{row['NEED_ADJ']:+.3f}")
-        if float(row["DEFENSE_STYLE_ADJ"]) != 0.0 and defense_style:
-            parts.append(f"defense={defense_style}:{row['DEFENSE_STYLE_ADJ']:+.3f}")
-        if float(row["PACE_ADJ"]) != 0.0 and pace:
-            parts.append(f"pace={pace}:{row['PACE_ADJ']:+.3f}")
-        if float(row["SPECIAL_ADJ"]) != 0.0 and special_situations:
-            parts.append(f"special:{row['SPECIAL_ADJ']:+.3f}")
-        if float(row["FAMILY_PREF_ADJ"]) != 0.0:
-            parts.append(f"family_match:{row['FAMILY_PREF_ADJ']:+.3f}")
-        if float(row["LATE_CLOCK_ADJ"]) != 0.0:
-            parts.append(f"late_clock:{row['LATE_CLOCK_ADJ']:+.3f}")
-        if float(row["BALL_SECURITY_PENALTY"]) != 0.0:
-            parts.append(f"ball_security:{-float(row['BALL_SECURITY_PENALTY']):+.3f}")
-
-        detail = "; ".join(parts) if parts else "no extra NLP family adjustments"
-
-        guardrail_note = ""
+        if bool(row["CONTEXT_MODELLED"]):
+            change = (float(row["CONTEXT_MULT"]) - 1.0) * 100.0
+            context_text = f"shot model x{row['CONTEXT_MULT']:.3f} ({change:+.1f}% vs its usual situations)"
+        else:
+            context_text = "not covered by the shot model, so unchanged"
+        parts = [
+            f"{row['PLAY_TYPE']}: {_edge_text(row)}",
+            f"ML {row['PPP_ML_BLEND']:.3f} PPP, {context_text}, = {row['PPP_CONTEXT']:.3f} in {label}.",
+        ]
+        if applied:
+            parts.append(f" Need a three: {row['THREES_PER_POSS']:.3f} made threes per possession.")
+        if noted:
+            parts.append(f" Noted, not modelled: {', '.join(noted)}.")
         if row["CONTEXT_PARSE_STATUS"] == "defaulted":
-            guardrail_note = (
-                f" Guardrail defaults used ({row['CONTEXT_DEFAULTS_USED'] or 'unspecified fields'}), "
-                "so this ranking was kept in a neutral context rather than a forced late-game assumption."
+            parts.append(
+                f" Guardrail defaults used ({row['CONTEXT_DEFAULTS_USED'] or 'unspecified fields'}),"
+                " so a neutral situation was assumed."
             )
-
-        return (
-            f"{row['PLAY_TYPE']} [{row['PLAY_FAMILY']}]: "
-            f"{_edge_text(row)}"
-            f"ML base {row['PPP_ML_BLEND']:.3f}, "
-            f"legacy {row['LEGACY_CONTEXT_ADJ']:+.3f}, "
-            f"NLP {row['NLP_CONTEXT_ADJ']:+.3f}, "
-            f"total {row['CONTEXT_ADJ']:+.3f} ({ctx_label}). "
-            f"Blend off/def={row['EFFECTIVE_W_OFF']:.2f}/{row['EFFECTIVE_W_DEF']:.2f}. "
-            f"{detail}. "
-            f"Late={late_game_factor:.2f}, trailing={trailing_factor:.2f}, leading={leading_factor:.2f}."
-            f" Used score margin {ctx['margin']:g}, period {ctx['period']} and {ctx['time_remaining']:g} seconds remaining."
-            f"{guardrail_note}"
-        )
+        return "".join(parts)
 
     out["RATIONALE"] = out.apply(rationale, axis=1)
     return out
@@ -1381,10 +1231,10 @@ def rank_ml_with_context(
 ) -> pd.DataFrame:
     """
     Full AI use case ranking:
-      1) Build matchup with ML blend + baseline
-      2) Let advanced NLP context alter blend weights
-      3) Apply legacy + NLP-aware context adjustments
-      4) Rank by PPP_CONTEXT (default) or by EDGE when rank_by="edge"
+      1) Stage 1: build the matchup with the ML play-type PPP and the baseline
+      2) Stage 2: multiply by the trained shot-context model for the situation
+      3) Rank by PPP_CONTEXT (default) or by EDGE when rank_by="edge";
+         "need a three" ranks by the predicted chance of a made three
 
     Safe fallback behavior for malformed / underspecified prompts:
       - margin -> 0.0
@@ -1416,10 +1266,13 @@ def rank_ml_with_context(
     )
 
     # Context-adjusted PPP is the default order; edge is the option, as on the baseline.
-    if rank_by == "ppp":
-        sort_cols = ["PPP_CONTEXT", "EDGE", "NLP_CONTEXT_ADJ", "PPP_ML_BLEND"]
+    # "Need a three" is answered by the model's chance of a made three (SCRUM-988).
+    if sanitized_context.get("need") == "need3":
+        sort_cols = ["THREES_PER_POSS", "PPP_CONTEXT"]
+    elif rank_by == "ppp":
+        sort_cols = ["PPP_CONTEXT", "EDGE", "PPP_ML_BLEND"]
     else:
-        sort_cols = ["EDGE", "PPP_CONTEXT", "NLP_CONTEXT_ADJ", "PPP_ML_BLEND"]
+        sort_cols = ["EDGE", "PPP_CONTEXT", "PPP_ML_BLEND"]
     sort_cols = [c for c in sort_cols if c in df.columns]
     df = df.sort_values(sort_cols, ascending=False).reset_index(drop=True)
     return df.head(max(1, int(k)))
