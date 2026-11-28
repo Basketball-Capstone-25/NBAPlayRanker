@@ -53,3 +53,25 @@ def test_shot_mix_splits_threes_using_the_synergy_rates():
     spot = mix[mix.PLAY_TYPE.eq("Spotup")].set_index("SHOT_CLASS")["WEIGHT"]
     assert spot["Jump Shot|3"] == pytest.approx(0.5)
     assert spot["Jump Shot|2"] == pytest.approx(0.5)
+
+
+def test_shot_options_rank_a_plays_shots_by_expected_points_in_the_situation():
+    mix = pd.DataFrame([
+        {"PLAY_TYPE": "Handoff", "SHOT_CLASS": "Jump Shot|3", "THREE": True, "WEIGHT": 0.6},
+        {"PLAY_TYPE": "Handoff", "SHOT_CLASS": "Dunk|2", "THREE": False, "WEIGHT": 0.4},
+    ])
+    options = ShotContextModel(_grid(), mix).shot_options(4, 30, -3)["Handoff"]
+    assert [o["shot_type"] for o in options] == ["Dunk", "Jump Shot"]
+    assert options[0] == {"shot_type": "Dunk", "points": 2, "share": 0.4, "make_prob": 0.8,
+                          "expected_points": 1.6, "change_vs_usual": 0.0}
+    assert options[1]["points"] == 3
+    assert options[1]["change_vs_usual"] == pytest.approx(round(0.8 / 1.08 - 1, 3))
+
+
+def test_rare_shots_are_not_offered():
+    mix = pd.DataFrame([
+        {"PLAY_TYPE": "Handoff", "SHOT_CLASS": "Jump Shot|3", "THREE": True, "WEIGHT": 0.98},
+        {"PLAY_TYPE": "Handoff", "SHOT_CLASS": "Dunk|2", "THREE": False, "WEIGHT": 0.02},
+    ])
+    options = ShotContextModel(_grid(), mix).shot_options(4, 30, -3)["Handoff"]
+    assert [o["shot_type"] for o in options] == ["Jump Shot"]

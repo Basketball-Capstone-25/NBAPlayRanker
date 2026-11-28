@@ -139,6 +139,28 @@ class ShotContextModel:
         return out[["CONTEXT_MULT", "THREE_MULT", "THREE_SHARE"]].reset_index()
 
 
+    def shot_options(self, period: int, clock: float, margin: float, min_share: float = 0.05,
+                     per_play: int = 3) -> Dict[str, List[dict]]:
+        """Best shots for each play type in this situation (SCRUM-991).
+
+        Each play type's shot classes that make up at least min_share of its
+        shots, ordered by expected points (make probability x shot value) from
+        the shot model in this situation. Make probabilities are league-wide for
+        that shot class, not specific to one team.
+        """
+        values = self.class_values(period, clock, margin)
+        frame = self.mix[self.mix["WEIGHT"] >= min_share].merge(values, left_on="SHOT_CLASS", right_index=True, how="inner")
+        options: Dict[str, List[dict]] = {}
+        for play_type, group in frame.sort_values("EP", ascending=False).groupby("PLAY_TYPE", sort=False):
+            options[play_type] = [
+                {"shot_type": cls.split("|")[0], "points": int(cls.split("|")[1]),
+                 "share": round(float(w), 3), "make_prob": round(float(pm), 3),
+                 "expected_points": round(float(ep), 3), "change_vs_usual": round(float(ep / ref - 1.0), 3)}
+                for cls, w, pm, ep, ref in group[["SHOT_CLASS", "WEIGHT", "P_MAKE", "EP", "EP_REF"]].itertuples(index=False)
+            ][:per_play]
+        return options
+
+
 @lru_cache(maxsize=1)
 def load_shot_context_model() -> ShotContextModel:
     """Load the saved model once per process."""
