@@ -656,6 +656,7 @@ def rank_context_ml(
         "THREES_PER_POSS",
         "CONDITIONS_APPLIED",
         "CONDITIONS_NOTED",
+        "SHOT_OPTIONS",
         "SHOT_ZONE",
     ]
     # SCRUM-795: each ranked play carries its best shot zone for the Context ML list.

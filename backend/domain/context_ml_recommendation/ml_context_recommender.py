@@ -820,13 +820,17 @@ def apply_context_adjustments(
     period = int(ctx["period"])
     time_remaining = float(ctx["time_remaining"])
 
-    effects = load_shot_context_model().play_type_effects(period, time_remaining, margin)
+    shot_model = load_shot_context_model()
+    effects = shot_model.play_type_effects(period, time_remaining, margin)
+    shot_options = shot_model.shot_options(period, time_remaining, margin)
     out = out.drop(columns=[c for c in effects.columns if c != "PLAY_TYPE" and c in out.columns])
     # A merge drops attrs, which carry the dataset versions shown with the ranking.
     attrs = dict(df.attrs)
     out = out.merge(effects, on="PLAY_TYPE", how="left")
     out.attrs.update(attrs)
     out["CONTEXT_MODELLED"] = out["CONTEXT_MULT"].notna()
+    # SCRUM-991: the shots Stage 2 expects to pay off most for each play in this situation.
+    out["SHOT_OPTIONS"] = [shot_options.get(play, []) for play in out["PLAY_TYPE"]]
     out["CONTEXT_MULT"] = out["CONTEXT_MULT"].fillna(1.0)
     out["PPP_CONTEXT"] = out["PPP_ML_BLEND"] * out["CONTEXT_MULT"]
     out["CONTEXT_ADJ"] = out["PPP_CONTEXT"] - out["PPP_ML_BLEND"]
