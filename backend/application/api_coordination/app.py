@@ -37,6 +37,7 @@ from application.api_coordination.auth_dependency import require_auth, require_r
 
 from domain.baseline_recommendation import BaselineRecommender, rank_playtypes_baseline, ShotBaselineRecommender
 from domain.baseline_recommendation.baseline_recommender import AGGREGATION_VERSION, SEASON_PHASE
+from domain.baseline_recommendation.season_scope import in_progress_season, recommendation_seasons
 from domain.context_ml_recommendation import rank_ml_with_context
 from domain.shot_analysis import CLEAN_PARQUET, run_shot_model_cv, compute_shot_ml_analysis
 from domain.statistical_analysis import compute_ml_analysis
@@ -187,6 +188,8 @@ SHOT_CLEAN_DF: Optional[pd.DataFrame] = None
 VALID_SEASONS = sorted(rec.team_df["SEASON"].dropna().unique().tolist()) if rec is not None else []
 VALID_TEAMS = sorted(rec.team_df["TEAM_ABBREVIATION"].dropna().unique().tolist()) if rec is not None else []
 VALID_PLAYTYPES = sorted(rec.team_df["PLAY_TYPE"].dropna().unique().tolist()) if rec is not None else []
+# SCRUM-986: the season in progress is kept for accuracy checks but not offered for recommendations.
+RECOMMENDATION_SEASONS = recommendation_seasons(VALID_SEASONS)
 VALID_SIDES = ["offense", "defense"]
 
 TEAM_NAMES: Dict[str, str] = {}
@@ -201,6 +204,15 @@ def _require_season(season: str) -> None:
         raise HTTPException(
             status_code=400,
             detail=f"Unknown season '{season}'. Allowed: {VALID_SEASONS}",
+        )
+
+def _require_recommendation_season(season: str) -> None:
+    """Allow only completed seasons for Baseline and Context ML rankings."""
+    _require_season(season)
+    if season not in RECOMMENDATION_SEASONS:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Season '{season}' is still in progress and is used only for accuracy checks. Choose a completed season.",
         )
 
 def _require_team(team: str, label: str) -> None:
@@ -283,6 +295,8 @@ def meta_options() -> Dict[str, Any]:
         "aggregation_version": AGGREGATION_VERSION,
         "season_phase": SEASON_PHASE,
         "seasons": VALID_SEASONS,
+        "recommendationSeasons": RECOMMENDATION_SEASONS,
+        "inProgressSeason": in_progress_season(),
         "teams": VALID_TEAMS,
         "teamNames": TEAM_NAMES,
         "playTypes": VALID_PLAYTYPES,
@@ -462,7 +476,7 @@ def rank_baseline(
     rank_by: Literal["ppp", "edge"] = Query("ppp", description="Order by predicted PPP (default) or by edge over the league average."),
 ) -> Dict[str, Any]:
     """Baseline play-type ranking (transparent)."""
-    _require_season(season)
+    _require_recommendation_season(season)
     _require_team(our, "our")
     _require_team(opp, "opponent")
     if our == opp:
@@ -511,6 +525,7 @@ def rank_baseline_csv(
     rank_by: Literal["ppp", "edge"] = Query("ppp", description="Order by predicted PPP (default) or by edge over the league average."),
 ) -> StreamingResponse:
     """CSV download for baseline rankings."""
+    _require_recommendation_season(season)
     w_def = float(1.0 - w_off)
     try:
         df = rank_playtypes_baseline(
@@ -568,7 +583,7 @@ def rank_context_ml(
         raise HTTPException(status_code=422, detail="Unsupported or invalid coaching conditions.")
     if period == 5 and time_remaining > 300:
         raise HTTPException(status_code=422, detail="Overtime clock must be between 0 and 300 seconds.")
-    _require_season(season)
+    _require_recommendation_season(season)
     _require_team(our, "our")
     _require_team(opp, "opponent")
     if our == opp:
@@ -717,7 +732,7 @@ def viz_playtype_zones(
     w_off: float = Query(0.5, ge=0, le=1),
 ) -> Dict[str, Any]:
     """Draw the selected play type on a court and caption it with the matchup’s baseline PPP estimates."""
-    _require_season(season)
+    _require_recommendation_season(season)
     _require_team(our, "our")
     _require_team(opp, "opponent")
     if our == opp:
@@ -912,6 +927,7 @@ def _after_synergy_reload(loaded: BaselineRecommender, predictions: Optional[pd.
     """SCRUM-490: refresh what was derived from the old tables, in place."""
     global ML_PRED_DF
     VALID_SEASONS[:] = sorted(loaded.team_df["SEASON"].dropna().unique().tolist())
+    RECOMMENDATION_SEASONS[:] = recommendation_seasons(VALID_SEASONS)
     VALID_TEAMS[:] = sorted(loaded.team_df["TEAM_ABBREVIATION"].dropna().unique().tolist())
     VALID_PLAYTYPES[:] = sorted(loaded.team_df["PLAY_TYPE"].dropna().unique().tolist())
     names = loaded.team_df[["TEAM_ABBREVIATION", "TEAM_NAME"]].dropna().drop_duplicates()

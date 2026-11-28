@@ -73,3 +73,22 @@ def test_rank_baseline_api_rejects_unknown_rank_by():
         params={"season": "2019-20", "our": "TOR", "opp": "BOS", "k": 3, "rank_by": "poss"},
     )
     assert response.status_code == 422
+
+
+def test_rank_baseline_api_refuses_a_season_in_progress(monkeypatch):
+    """SCRUM-986: a season still being played is kept for accuracy checks only."""
+    from application.api_coordination import app as app_module
+
+    monkeypatch.setattr(app_module, "RECOMMENDATION_SEASONS", ["2018-19"])
+    response = client.get(
+        "/rank-plays/baseline",
+        params={"season": "2019-20", "our": "TOR", "opp": "BOS", "k": 3},
+    )
+    assert response.status_code == 400
+    assert "in progress" in response.json()["detail"]
+
+
+def test_meta_options_lists_recommendation_seasons():
+    payload = client.get("/meta/options").json()
+    assert set(payload["recommendationSeasons"]) <= set(payload["seasons"])
+    assert payload["inProgressSeason"] not in payload["recommendationSeasons"]
