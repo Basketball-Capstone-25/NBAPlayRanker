@@ -13,7 +13,7 @@ from application.api_coordination.data_quality_endpoints import DataQualityGate
 
 AUTH_SERVICE = "application.access_control_services.access_control_service"
 HEADERS = {"Authorization": "Bearer test"}
-SEASON = app_module.VALID_SEASONS[-1]
+SEASON = app_module.RECOMMENDATION_SEASONS[-1]
 MATCHUP = {"season": SEASON, "our": "TOR", "opp": "BOS", "k": 3}
 
 

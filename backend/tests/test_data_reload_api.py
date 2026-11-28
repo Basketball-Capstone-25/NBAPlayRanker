@@ -53,7 +53,7 @@ def test_analyst_reload_updates_data_without_restart():
     assert app_module.ML_PRED_DF is not None
     assert ml_context_recommender._rec is app_module.rec
     # Coaches keep getting rankings from the reloaded tables.
-    ranked = call("GET", "/rank-plays/baseline", "coach", params={"season": seasons[-1], "our": "TOR", "opp": "BOS", "k": 3})
+    ranked = call("GET", "/rank-plays/baseline", "coach", params={"season": app_module.RECOMMENDATION_SEASONS[-1], "our": "TOR", "opp": "BOS", "k": 3})
     assert ranked.status_code == 200
 
 
@@ -67,7 +67,7 @@ def test_failed_reload_keeps_previous_data_and_explains(tmp_path, monkeypatch):
     detail = response.json()["detail"]
     assert "previous data is still in use" in detail and "missing.csv was not found" in detail
     assert app_module.rec.raw_df is before
-    ranked = call("GET", "/rank-plays/baseline", "coach", params={"season": app_module.VALID_SEASONS[-1], "our": "TOR", "opp": "BOS", "k": 3})
+    ranked = call("GET", "/rank-plays/baseline", "coach", params={"season": app_module.RECOMMENDATION_SEASONS[-1], "our": "TOR", "opp": "BOS", "k": 3})
     assert ranked.status_code == 200
 
 
