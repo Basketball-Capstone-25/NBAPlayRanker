@@ -18,7 +18,6 @@ import { topPickIndexes } from "../../../domain/top-pick";
 import { useAccountTeam } from "../../_shared/useAccountTeam";
 import { contextReport, resultKey } from "../../../infrastructure/report-export";
 import { contextReason, type ContextRow } from "../../../domain/context-analysis";
-import ContextModelSummaryPanel from "./ContextModelSummaryPanel";
 
 type MetaOptions = {
   seasons: string[];
@@ -694,17 +693,6 @@ function ContextInner() {
 
 
 
-        details.moreInfo {
-          margin-top: 14px;
-          border-top: 1px solid rgba(15, 23, 42, 0.08);
-          padding-top: 12px;
-        }
-        details.moreInfo summary {
-          cursor: pointer;
-          font-weight: 900;
-          color: rgba(15, 23, 42, 0.9);
-          list-style: disclosure-closed;
-        }
 
 
         .tableWrap {
@@ -1113,24 +1101,6 @@ function ContextInner() {
       {/* SCRUM-825: where a chosen player made shots against this opponent. */}
       <PlayerMadeShotsPanel our={our} opp={opp} />
 
-      {/* ✅ More info (all explanations go here, at the bottom) */}
-      <details className="moreInfo">
-        <summary>How the model decides</summary>
-
-        <div style={{ marginTop: 10, display: "grid", gap: 10 }}>
-          <ContextModelSummaryPanel />
-
-          <div className="card" style={{ padding: 12 }}>
-            <div className="sectionTitle" style={{ marginBottom: 6 }}>
-              <h2>Share link</h2>
-              <span className="badge">Reproducible</span>
-            </div>
-            <p className="muted" style={{ lineHeight: 1.6 }}>
-              Copy share link saves seasons, teams, k and margin/period/time in the URL so the scenario is reproducible.
-            </p>
-          </div>
-        </div>
-      </details>
     </section>
   );
 }
