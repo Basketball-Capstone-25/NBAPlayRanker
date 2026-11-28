@@ -41,6 +41,9 @@ SHOTS = BACKEND / "data" / "pbp" / "shots_clean.parquet"
 SYNERGY = BACKEND / "data" / "synergy_playtypes_2019_2025_players.csv"
 OUT_DIR = BACKEND / "data" / "context_model"
 METRICS = BACKEND.parent / "docs" / "model" / "context-shot-model-metrics.json"
+# The API ships with backend/ only, so it reads its own copy of the metrics.
+API_METRICS = OUT_DIR / "holdout_metrics.json"
+BOOTSTRAP_ROUNDS = 500
 FEATURES = ["SHOT_TYPE", "ZONE", "DIST", "ANGLE", "PERIOD_C", "CLOCK_SEC", "MARGIN_C", "HOME", "GAME_SEC_LEFT"]
 SHOT_ONLY = ["SHOT_TYPE", "ZONE", "DIST", "ANGLE", "HOME"]
 SAMPLE_PER_CLASS = 300
@@ -91,6 +94,22 @@ def subsets(d: pd.DataFrame) -> dict:
     }
 
 
+def log_loss_gain_interval(y, p_base, p_model, games, rounds: int = BOOTSTRAP_ROUNDS) -> dict:
+    """Log-loss improvement of p_model over p_base, with a 95% interval from resampling whole games."""
+    eps = 1e-15
+    def per_shot(p):
+        p = np.clip(p, eps, 1 - eps)
+        return -(y * np.log(p) + (1 - y) * np.log(1 - p))
+    gain = pd.Series(per_shot(p_base) - per_shot(p_model)).groupby(games).agg(["sum", "size"])
+    rng = np.random.default_rng(SEED)
+    picks = rng.integers(0, len(gain), size=(rounds, len(gain)))
+    sums, sizes = gain["sum"].to_numpy(), gain["size"].to_numpy()
+    boot = sums[picks].sum(axis=1) / sizes[picks].sum(axis=1)
+    low, high = np.percentile(boot, [2.5, 97.5])
+    return {"mean": float(sums.sum() / sizes.sum()), "ci95": [float(low), float(high)],
+            "games": int(len(gain)), "rounds": rounds}
+
+
 def evaluate(name: str, d: pd.DataFrame, full, shot_only, base_rate: float) -> dict:
     y = d["MADE"].to_numpy()
     p_full = full.predict_proba(matrix(d, FEATURES))[:, 1]
@@ -103,6 +122,10 @@ def evaluate(name: str, d: pd.DataFrame, full, shot_only, base_rate: float) -> d
             "overall make rate (no model)": scores(y[mask], np.full(mask.sum(), base_rate)),
             "shot only (no game context)": scores(y[mask], p_shot[mask]),
             "shot + game context (Stage 2)": scores(y[mask], p_full[mask]),
+            # Positive means game context lowers log loss; the interval resamples whole games.
+            "log_loss_gain_from_context": log_loss_gain_interval(
+                y[mask], p_shot[mask], p_full[mask], d["GAME_ID"].to_numpy()[mask]
+            ),
         }
     bins = pd.cut(p_full, np.linspace(0, 1, 11))
     cal = pd.DataFrame({"pred": p_full, "made": y, "bin": bins}).groupby("bin", observed=True)
@@ -202,11 +225,11 @@ def main() -> None:
     }
     if current and current in seasons:
         report["season_in_progress"] = evaluate(current, d[d["SEASON_STR"].eq(current)], full, shot_only, base_rate)
+    # The saved table uses a model fitted on every completed season.
+    completed = d[d["SEASON_STR"].ne(current)] if current else d
+    report["lookup_table_trained_on"] = sorted(completed["SEASON_STR"].unique())
     if not args.metrics_only:
-        # The saved table uses a model fitted on every completed season.
-        completed = d[d["SEASON_STR"].ne(current)] if current else d
         final = model().fit(matrix(completed, FEATURES), completed["MADE"].to_numpy())
-        report["lookup_table_trained_on"] = sorted(completed["SEASON_STR"].unique())
         OUT_DIR.mkdir(parents=True, exist_ok=True)
         grid(final, completed).to_parquet(OUT_DIR / "shot_context_grid.parquet", index=False)
         team, _ = prepare_baseline_tables(pd.read_csv(SYNERGY))
@@ -216,6 +239,8 @@ def main() -> None:
     report["seconds"] = round(time.time() - t0, 1)
     METRICS.parent.mkdir(parents=True, exist_ok=True)
     METRICS.write_text(json.dumps(report, indent=2))
+    API_METRICS.parent.mkdir(parents=True, exist_ok=True)
+    API_METRICS.write_text(json.dumps(report, indent=2))
     print(json.dumps(report["holdout"]["subsets"], indent=2))
 
 
