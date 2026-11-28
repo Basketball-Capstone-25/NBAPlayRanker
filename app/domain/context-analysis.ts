@@ -27,6 +27,8 @@ export type ContextRow = {
   conditionsApplied?: string;
   /** Conditions recorded but not modelled. */
   conditionsNoted?: string;
+  /** Best shots for this play in the situation, from the shot model (SCRUM-991). */
+  shotOptions?: { shot_type: string; points: number; share: number; make_prob: number; expected_points: number; change_vs_usual: number }[];
   raw: Record<string, any>;
 };
 

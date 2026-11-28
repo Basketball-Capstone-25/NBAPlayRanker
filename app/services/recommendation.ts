@@ -4,6 +4,7 @@ export {
   authenticatedDownload,
   baselineRank,
   contextRank,
+  fetchContextModelSummary,
   fetchBaselineInfo,
   fetchMetaOptions,
   fetchPlaytypeViz,
@@ -14,4 +15,6 @@ export {
   type BaselineRankResponse,
   type ContextRankResponse,
   type RankBy,
+  type ShotOption,
+  type ContextModelSummary,
 } from "../infrastructure/api-client";

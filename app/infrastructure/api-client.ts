@@ -619,6 +619,7 @@ export async function contextRank(opts: {
     threesPerPoss: number | null;
     conditionsApplied: string;
     conditionsNoted: string;
+    shotOptions: ShotOption[];
     raw: Record<string, any>;
   }>
 > {
@@ -670,8 +671,42 @@ export async function contextRank(opts: {
     threesPerPoss: r.THREES_PER_POSS == null ? null : Number(r.THREES_PER_POSS),
     conditionsApplied: typeof r.CONDITIONS_APPLIED === "string" ? r.CONDITIONS_APPLIED : "",
     conditionsNoted: typeof r.CONDITIONS_NOTED === "string" ? r.CONDITIONS_NOTED : "",
+    // SCRUM-991: the shots Stage 2 expects to pay off most for this play in this situation.
+    shotOptions: Array.isArray(r.SHOT_OPTIONS) ? (r.SHOT_OPTIONS as ShotOption[]) : [],
     raw: { ...r, dataset_versions: data.dataset_versions },
   }));
+}
+
+/** A shot a play type can end in, scored by the shot model for the chosen situation (SCRUM-991). */
+export type ShotOption = {
+  shot_type: string;
+  points: number;
+  /** Share of the play type's shots that are this shot. */
+  share: number;
+  /** League-wide make probability for this shot in the situation. */
+  make_prob: number;
+  /** make_prob x points. */
+  expected_points: number;
+  /** Change in expected points vs the situations this shot is usually taken in. */
+  change_vs_usual: number;
+};
+
+export type ContextModelSummary = {
+  chosen_model: string;
+  selection_rule: string;
+  train_seasons: string[];
+  validation_season: string;
+  test_season: string;
+  candidates: { model: string; why: string; validation_log_loss: number; test_log_loss: number; test_auc: number }[];
+  feature_importance: { feature: string; label: string; group: "shot" | "game context"; log_loss_rise: number; share: number }[];
+  correlation: { feature: string; label: string; correlation: number }[];
+  make_rate_by_situation: { value: string; make_rate: number; shots: number }[];
+  context_gain: Record<string, { mean: number; ci95: [number, number]; games: number } | undefined>;
+};
+
+/** What the Context ML shot model is and what drives it (SCRUM-991). */
+export async function fetchContextModelSummary(signal?: AbortSignal): Promise<ContextModelSummary> {
+  return await fetchJsonWithStatus<ContextModelSummary>(`${API_BASE}/meta/context-model`, signal);
 }
 
 // Model metrics (Dataset1)
