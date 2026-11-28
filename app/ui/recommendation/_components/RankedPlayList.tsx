@@ -19,7 +19,23 @@ export type RankedPlay = {
   leagueRef?: number;
   shotZone?: string;
   reason: string;
+  /** Stage 1 (ML play-type PPP) and Stage 2 (shot model situation multiplier), SCRUM-991. */
+  stage1Ppp?: number;
+  contextMult?: number;
+  /** Best shots for this play in the situation, from the shot model. */
+  shots?: readonly { shot_type: string; points: number; make_prob: number; expected_points: number; change_vs_usual: number }[];
 };
+
+/** "ML 1.08 x 0.97 situation = 1.05": how the two stages combine for one play. */
+export function stageLabel(play: RankedPlay): string {
+  if (!Number.isFinite(play.stage1Ppp) || !Number.isFinite(play.contextMult)) return "";
+  return `Stage 1 ML ${play.stage1Ppp!.toFixed(3)} x Stage 2 situation ${play.contextMult!.toFixed(3)} = ${play.ppp.toFixed(3)}`;
+}
+
+/** "Layup (2) 61% · 1.22 pts": one shot option. */
+export function shotLabel(shot: NonNullable<RankedPlay["shots"]>[number]): string {
+  return `${shot.shot_type} (${shot.points}) ${Math.round(shot.make_prob * 100)}% · ${shot.expected_points.toFixed(2)} pts`;
+}
 
 /** One string, e.g. "league avg 1.13 +0.05 edge", so it renders as a single text node. */
 function edgeLabel(play: RankedPlay): string {
@@ -60,6 +76,15 @@ export default function RankedPlayList({
                 {top ? <TopPickBadge tied={tied} /> : null}
               </div>
               {play.shotZone ? <div className={styles.zone}>Shot zone: {play.shotZone}</div> : null}
+              {play.shots && play.shots.length ? (
+                <div className={styles.shots} data-testid="best-shots">
+                  Best shots:{" "}
+                  {play.shots.map((shot, j) => (
+                    <span key={`${shot.shot_type}-${shot.points}`} className={j === 0 ? styles.bestShot : styles.shot}>{shotLabel(shot)}</span>
+                  ))}
+                </div>
+              ) : null}
+              {stageLabel(play) ? <div className={styles.stages} data-testid="stages">{stageLabel(play)}</div> : null}
               <div className={styles.reason}>{play.reason}</div>
             </div>
             <div className={styles.ppp}>

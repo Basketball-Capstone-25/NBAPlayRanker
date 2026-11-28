@@ -74,3 +74,15 @@ describe("one-line reason", () => {
     expect(contextReason(Number.NaN, "Late & trailing")).toBe("Highest expected points for this matchup");
   });
 });
+
+describe("stacked model details", () => {
+  it("shows how the two stages combine and the best shots for each play", () => {
+    const play = { ...plays[0], ppp: 1.048, stage1Ppp: 1.074, contextMult: 0.976,
+      shots: [{ shot_type: "Layup", points: 2, make_prob: 0.61, expected_points: 1.22, change_vs_usual: -0.02 },
+              { shot_type: "Pullup", points: 3, make_prob: 0.33, expected_points: 0.99, change_vs_usual: -0.05 }] };
+    const html = renderToStaticMarkup(<RankedPlayList plays={[play]} current topPicks={new Set([0])} />);
+    expect(html).toContain("Stage 1 ML 1.074 x Stage 2 situation 0.976 = 1.048");
+    expect(html).toContain("Layup (2) 61% · 1.22 pts");
+    expect(html).toContain("Pullup (3) 33% · 0.99 pts");
+  });
+});
