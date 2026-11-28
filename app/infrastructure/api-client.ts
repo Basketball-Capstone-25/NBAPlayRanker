@@ -197,6 +197,9 @@ async function tryJsonCandidates<T>(
 
 export type MetaOptions = {
   seasons: string[];
+  /** SCRUM-986: completed seasons the recommenders may use; the season in progress is for accuracy checks only. */
+  recommendationSeasons?: string[];
+  inProgressSeason?: string | null;
   teams: string[];
   teamNames?: Record<string, string>;
   playTypes?: string[];
@@ -386,6 +389,11 @@ function normalizeAnalysisResponse<T extends { feature_selection?: any }>(raw: a
 }
 
 // Meta (Dataset1)
+
+/** Seasons offered by Baseline, Context ML and Gameplan: completed seasons only. */
+export function recommendationSeasonsOf(meta: Pick<MetaOptions, "seasons" | "recommendationSeasons">): string[] {
+  return meta.recommendationSeasons ?? meta.seasons ?? [];
+}
 
 /** Load the seasons, teams and play types that exist in the data. Offers no choices if the backend is down. */
 export async function fetchMetaOptions(): Promise<MetaOptions> {

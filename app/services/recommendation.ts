@@ -8,6 +8,7 @@ export {
   fetchMetaOptions,
   fetchPlaytypeViz,
   getBaselineCsvUrl,
+  recommendationSeasonsOf,
   postJson,
   type MetaOptions,
   type BaselineRankResponse,
