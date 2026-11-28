@@ -92,3 +92,15 @@ def test_meta_options_lists_recommendation_seasons():
     payload = client.get("/meta/options").json()
     assert set(payload["recommendationSeasons"]) <= set(payload["seasons"])
     assert payload["inProgressSeason"] not in payload["recommendationSeasons"]
+
+
+def test_rank_baseline_api_pools_several_seasons():
+    """SCRUM-987: a coach can base the ranking on more than one completed season."""
+    one = client.get("/rank-plays/baseline", params={"season": "2023-24", "our": "TOR", "opp": "BOS", "k": 5}).json()
+    both = client.get("/rank-plays/baseline", params={"season": "2022-23,2023-24", "our": "TOR", "opp": "BOS", "k": 5})
+    assert both.status_code == 200
+    rows = {r["PLAY_TYPE"]: r for r in both.json()["rankings"]}
+    singles = {r["PLAY_TYPE"]: r for r in one["rankings"]}
+    shared = set(rows) & set(singles)
+    assert shared
+    assert all(rows[p]["POSS_OFF"] > singles[p]["POSS_OFF"] for p in shared)

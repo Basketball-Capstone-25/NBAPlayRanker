@@ -38,6 +38,7 @@ from application.api_coordination.auth_dependency import require_auth, require_r
 from domain.baseline_recommendation import BaselineRecommender, rank_playtypes_baseline, ShotBaselineRecommender
 from domain.baseline_recommendation.baseline_recommender import AGGREGATION_VERSION, SEASON_PHASE
 from domain.baseline_recommendation.season_scope import in_progress_season, recommendation_seasons
+from domain.baseline_recommendation.season_pooling import parse_seasons
 from domain.context_ml_recommendation import rank_ml_with_context
 from domain.shot_analysis import CLEAN_PARQUET, run_shot_model_cv, compute_shot_ml_analysis
 from domain.statistical_analysis import compute_ml_analysis
@@ -207,13 +208,20 @@ def _require_season(season: str) -> None:
         )
 
 def _require_recommendation_season(season: str) -> None:
-    """Allow only completed seasons for Baseline and Context ML rankings."""
-    _require_season(season)
-    if season not in RECOMMENDATION_SEASONS:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Season '{season}' is still in progress and is used only for accuracy checks. Choose a completed season.",
-        )
+    """Allow only completed seasons for Baseline and Context ML rankings.
+
+    SCRUM-987: several seasons may be given, separated by commas; they are pooled.
+    """
+    seasons = parse_seasons(season)
+    if not seasons:
+        raise HTTPException(status_code=400, detail="Choose at least one season.")
+    for one in seasons:
+        _require_season(one)
+        if one not in RECOMMENDATION_SEASONS:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Season '{one}' is still in progress and is used only for accuracy checks. Choose a completed season.",
+            )
 
 def _require_team(team: str, label: str) -> None:
     if team not in VALID_TEAMS:
