@@ -1,0 +1,399 @@
+{
+  "model": "HistGradientBoostingClassifier(max_iter=400, learning_rate=0.08, max_leaf_nodes=63)",
+  "target": "shot made (1) or missed (0)",
+  "features": [
+    "SHOT_TYPE",
+    "ZONE",
+    "DIST",
+    "ANGLE",
+    "PERIOD_C",
+    "CLOCK_SEC",
+    "MARGIN_C",
+    "HOME",
+    "GAME_SEC_LEFT"
+  ],
+  "train_seasons": [
+    "2020-21",
+    "2021-22",
+    "2022-23",
+    "2023-24",
+    "2024-25"
+  ],
+  "test_season": "2025-26",
+  "source_sha256": "71942556c1e1ddeeb1c9c87847cb4cd4720274a399c8043503e16ed8e815bf08",
+  "holdout": {
+    "season": "2025-26",
+    "subsets": {
+      "all": {
+        "overall make rate (no model)": {
+          "shots": 234634,
+          "log_loss": 0.6910266754364962,
+          "brier": 0.2489404950927376,
+          "auc": 0.5
+        },
+        "shot only (no game context)": {
+          "shots": 234634,
+          "log_loss": 0.6368446987389574,
+          "brier": 0.22399199615681875,
+          "auc": 0.6619302377691276
+        },
+        "shot + game context (Stage 2)": {
+          "shots": 234634,
+          "log_loss": 0.635949876099563,
+          "brier": 0.22366602550331272,
+          "auc": 0.6634929852615381
+        },
+        "log_loss_gain_from_context": {
+          "mean": 0.0008948226393946278,
+          "ci95": [
+            0.0007202025773621635,
+            0.0010643958415711959
+          ],
+          "games": 1314,
+          "rounds": 500
+        }
+      },
+      "clutch (Q4/OT, last 5 min, within 5)": {
+        "overall make rate (no model)": {
+          "shots": 7623,
+          "log_loss": 0.6866575809805071,
+          "brier": 0.24675887854794765,
+          "auc": 0.5
+        },
+        "shot only (no game context)": {
+          "shots": 7623,
+          "log_loss": 0.6253207797287702,
+          "brier": 0.21831078894768516,
+          "auc": 0.6802070201266959
+        },
+        "shot + game context (Stage 2)": {
+          "shots": 7623,
+          "log_loss": 0.6215974516487461,
+          "brier": 0.21679114455231896,
+          "auc": 0.6842120185419112
+        },
+        "log_loss_gain_from_context": {
+          "mean": 0.0037233280800241207,
+          "ci95": [
+            0.0021967781935821004,
+            0.005458170918400862
+          ],
+          "games": 580,
+          "rounds": 500
+        }
+      },
+      "last 2 min, trailing": {
+        "overall make rate (no model)": {
+          "shots": 5953,
+          "log_loss": 0.6869596855785653,
+          "brier": 0.24690972820249732,
+          "auc": 0.5
+        },
+        "shot only (no game context)": {
+          "shots": 5953,
+          "log_loss": 0.6047963467013318,
+          "brier": 0.20910520742594682,
+          "auc": 0.7137250978912068
+        },
+        "shot + game context (Stage 2)": {
+          "shots": 5953,
+          "log_loss": 0.5988785850993281,
+          "brier": 0.20668801548608226,
+          "auc": 0.7179994586597904
+        },
+        "log_loss_gain_from_context": {
+          "mean": 0.0059177616020035986,
+          "ci95": [
+            0.0033274561314738304,
+            0.008402518278856092
+          ],
+          "games": 1311,
+          "rounds": 500
+        }
+      }
+    },
+    "calibration": [
+      {
+        "bin": "(0.0, 0.1]",
+        "predicted": 0.03547160687109307,
+        "observed": 0.025869037995149554,
+        "shots": 1237
+      },
+      {
+        "bin": "(0.1, 0.2]",
+        "predicted": 0.17292033610549995,
+        "observed": 0.13349514563106796,
+        "shots": 412
+      },
+      {
+        "bin": "(0.2, 0.3]",
+        "predicted": 0.2650880876785273,
+        "observed": 0.25343811394891946,
+        "shots": 4581
+      },
+      {
+        "bin": "(0.3, 0.4]",
+        "predicted": 0.3658556177006709,
+        "observed": 0.36197837052889026,
+        "shots": 104672
+      },
+      {
+        "bin": "(0.4, 0.5]",
+        "predicted": 0.4439170806652789,
+        "observed": 0.45030910528949364,
+        "shots": 61953
+      },
+      {
+        "bin": "(0.5, 0.6]",
+        "predicted": 0.5384963112840191,
+        "observed": 0.5511630133052551,
+        "shots": 20894
+      },
+      {
+        "bin": "(0.6, 0.7]",
+        "predicted": 0.6496836888671644,
+        "observed": 0.6548784338490685,
+        "shots": 15835
+      },
+      {
+        "bin": "(0.7, 0.8]",
+        "predicted": 0.743019581725726,
+        "observed": 0.7529012394410673,
+        "shots": 12667
+      },
+      {
+        "bin": "(0.8, 0.9]",
+        "predicted": 0.851673947170841,
+        "observed": 0.8542430222723428,
+        "shots": 3547
+      },
+      {
+        "bin": "(0.9, 1.0]",
+        "predicted": 0.9275759326368735,
+        "observed": 0.9267768220914441,
+        "shots": 8836
+      }
+    ],
+    "points_per_shot_by_situation": [
+      {
+        "situation": "Q1-Q3",
+        "shots": 177956,
+        "observed": 1.0888028501427318,
+        "predicted": 1.086688566708671
+      },
+      {
+        "situation": "Q4/OT, more than 2 min left",
+        "shots": 46219,
+        "observed": 1.0740171790821957,
+        "predicted": 1.0756734679303286
+      },
+      {
+        "situation": "last 2 min, trailing 1-3",
+        "shots": 1164,
+        "observed": 0.9621993127147767,
+        "predicted": 0.9579118116239038
+      },
+      {
+        "situation": "last 2 min, tied",
+        "shots": 376,
+        "observed": 0.8936170212765957,
+        "predicted": 0.86140108417849
+      },
+      {
+        "situation": "last 2 min, leading 1-3",
+        "shots": 832,
+        "observed": 0.984375,
+        "predicted": 1.0046136361268567
+      },
+      {
+        "situation": "last 24 s of a period",
+        "shots": 10093,
+        "observed": 0.8206677895571188,
+        "predicted": 0.8220553472393615
+      }
+    ]
+  },
+  "season_in_progress": {
+    "season": "2026-27",
+    "subsets": {
+      "all": {
+        "overall make rate (no model)": {
+          "shots": 41497,
+          "log_loss": 0.6899363772405269,
+          "brier": 0.24839607734049138,
+          "auc": 0.5
+        },
+        "shot only (no game context)": {
+          "shots": 41497,
+          "log_loss": 0.6371740223548126,
+          "brier": 0.22409234558594243,
+          "auc": 0.6566920171062436
+        },
+        "shot + game context (Stage 2)": {
+          "shots": 41497,
+          "log_loss": 0.636492814726873,
+          "brier": 0.22383122214711115,
+          "auc": 0.6585154581865578
+        },
+        "log_loss_gain_from_context": {
+          "mean": 0.0006812076279394422,
+          "ci95": [
+            0.00024263090300774448,
+            0.0010578961746834927
+          ],
+          "games": 235,
+          "rounds": 500
+        }
+      },
+      "clutch (Q4/OT, last 5 min, within 5)": {
+        "overall make rate (no model)": {
+          "shots": 1334,
+          "log_loss": 0.6845001929548502,
+          "brier": 0.24568163165898346,
+          "auc": 0.5
+        },
+        "shot only (no game context)": {
+          "shots": 1334,
+          "log_loss": 0.6402669846555203,
+          "brier": 0.22515166696062858,
+          "auc": 0.639009355954157
+        },
+        "shot + game context (Stage 2)": {
+          "shots": 1334,
+          "log_loss": 0.6355384501316255,
+          "brier": 0.22312911228702378,
+          "auc": 0.6519376886514243
+        },
+        "log_loss_gain_from_context": {
+          "mean": 0.004728534523894836,
+          "ci95": [
+            0.0007681332999023264,
+            0.008287884425884028
+          ],
+          "games": 105,
+          "rounds": 500
+        }
+      },
+      "last 2 min, trailing": {
+        "overall make rate (no model)": {
+          "shots": 1085,
+          "log_loss": 0.6864423189041329,
+          "brier": 0.2466513919023706,
+          "auc": 0.5
+        },
+        "shot only (no game context)": {
+          "shots": 1085,
+          "log_loss": 0.6229540967334749,
+          "brier": 0.21792719503943306,
+          "auc": 0.6608105112967351
+        },
+        "shot + game context (Stage 2)": {
+          "shots": 1085,
+          "log_loss": 0.6176220243209133,
+          "brier": 0.21542270515830253,
+          "auc": 0.6845554724403995
+        },
+        "log_loss_gain_from_context": {
+          "mean": 0.005332072412561669,
+          "ci95": [
+            -3.394326917362995e-05,
+            0.011185319518147914
+          ],
+          "games": 234,
+          "rounds": 500
+        }
+      }
+    },
+    "calibration": [
+      {
+        "bin": "(0.0, 0.1]",
+        "predicted": 0.0367951019646728,
+        "observed": 0.02654867256637168,
+        "shots": 226
+      },
+      {
+        "bin": "(0.1, 0.2]",
+        "predicted": 0.17346264665108183,
+        "observed": 0.14606741573033707,
+        "shots": 89
+      },
+      {
+        "bin": "(0.2, 0.3]",
+        "predicted": 0.26619408278308976,
+        "observed": 0.26564344746162927,
+        "shots": 847
+      },
+      {
+        "bin": "(0.3, 0.4]",
+        "predicted": 0.36705138579459456,
+        "observed": 0.3598268946590669,
+        "shots": 18948
+      },
+      {
+        "bin": "(0.4, 0.5]",
+        "predicted": 0.4422014620678187,
+        "observed": 0.4396559871467725,
+        "shots": 10581
+      },
+      {
+        "bin": "(0.5, 0.6]",
+        "predicted": 0.538621183373958,
+        "observed": 0.5308257918552036,
+        "shots": 3536
+      },
+      {
+        "bin": "(0.6, 0.7]",
+        "predicted": 0.6507217300455724,
+        "observed": 0.6391320898363152,
+        "shots": 2627
+      },
+      {
+        "bin": "(0.7, 0.8]",
+        "predicted": 0.742366427822762,
+        "observed": 0.7347017815646786,
+        "shots": 2582
+      },
+      {
+        "bin": "(0.8, 0.9]",
+        "predicted": 0.8493039606399202,
+        "observed": 0.8605072463768116,
+        "shots": 552
+      },
+      {
+        "bin": "(0.9, 1.0]",
+        "predicted": 0.9275795222647605,
+        "observed": 0.9271040424121935,
+        "shots": 1509
+      }
+    ],
+    "points_per_shot_by_situation": [
+      {
+        "situation": "Q1-Q3",
+        "shots": 31388,
+        "observed": 1.0799668663183382,
+        "predicted": 1.0925489116085316
+      },
+      {
+        "situation": "Q4/OT, more than 2 min left",
+        "shots": 8222,
+        "observed": 1.0468255898808076,
+        "predicted": 1.0787519010094444
+      },
+      {
+        "situation": "last 24 s of a period",
+        "shots": 1798,
+        "observed": 0.8081201334816462,
+        "predicted": 0.8138841742774385
+      }
+    ]
+  },
+  "lookup_table_trained_on": [
+    "2020-21",
+    "2021-22",
+    "2022-23",
+    "2023-24",
+    "2024-25",
+    "2025-26"
+  ],
+  "seconds": 20.9
+}
