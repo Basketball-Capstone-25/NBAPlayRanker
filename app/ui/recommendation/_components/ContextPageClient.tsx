@@ -17,16 +17,8 @@ import type { SituationField, VoiceSituation } from "../../../domain/voice-situa
 import { topPickIndexes } from "../../../domain/top-pick";
 import { useAccountTeam } from "../../_shared/useAccountTeam";
 import { contextReport, resultKey } from "../../../infrastructure/report-export";
-import {
-  clamp01,
-  computeLateFactor,
-  computeScoreFactors,
-  categorizePlay,
-  computeOverlay,
-  contextReason,
-  type ContextRow,
-  type OverlayBreakdown,
-} from "../../../domain/context-analysis";
+import { contextReason, type ContextRow } from "../../../domain/context-analysis";
+import ContextModelSummaryPanel from "./ContextModelSummaryPanel";
 
 type MetaOptions = {
   seasons: string[];
@@ -43,7 +35,6 @@ type DisplayRow = ContextRow & {
   deltaPPP_display: number;
   /** Displayed PPP minus the league average; the list is ranked by this. */
   edge_display: number;
-  overlay: OverlayBreakdown;
 };
 
 function fmt(n: any, digits = 3) {
@@ -211,8 +202,6 @@ function ContextInner() {
   const period = periodIn ?? 1;
   const timeRemaining = timeIn ?? 720;
 
-  const [applyOverlay, setApplyOverlay] = useState(true);
-  const [overlayStrength, setOverlayStrength] = useState(1.0);
 
   const [liveMode, setLiveMode] = useState(false);
 
@@ -257,8 +246,6 @@ function ContextInner() {
         const qsPeriod = params.get("period");
         // "time" is the name old Quick-Call links used (SCRUM-795).
         const qsTime = params.get("timeRemaining") ?? params.get("time");
-        const qsOverlay = params.get("overlay");
-        const qsStrength = params.get("strength");
 
         setSeason((prev) => prev || linkedSeason);
         setOur((prev) => prev || linkedOur);
@@ -268,8 +255,6 @@ function ContextInner() {
         if (qsMargin && Number.isFinite(Number(qsMargin))) setMarginIn(Number(qsMargin));
         if (qsPeriod && Number.isFinite(Number(qsPeriod))) setPeriodIn(Number(qsPeriod));
         if (qsTime && Number.isFinite(Number(qsTime))) setTimeIn(Number(qsTime));
-        if (qsOverlay === "0") setApplyOverlay(false);
-        if (qsStrength && Number.isFinite(Number(qsStrength))) setOverlayStrength(Number(qsStrength));
       } catch (e: any) {
         console.error(e);
         if (!cancelled) setError(e?.message ?? "Failed to load metadata.");
@@ -323,8 +308,6 @@ function ContextInner() {
       ...(marginIn !== null ? { margin: String(marginIn) } : {}),
       ...(periodIn !== null ? { period: String(periodIn) } : {}),
       ...(timeIn !== null ? { timeRemaining: String(timeIn) } : {}),
-      overlay: applyOverlay ? "1" : "0",
-      strength: String(overlayStrength),
     });
     return `/context?${qs.toString()}`;
   }
@@ -394,40 +377,17 @@ function ContextInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveMode, currentKey, canRun, loading]);
 
-  const meanMlPPP = useMemo(() => {
-    const vals = rows.map((r) => Number(r.mlPPP)).filter((x) => Number.isFinite(x));
-    if (!vals.length) return 0;
-    return vals.reduce((a, b) => a + b, 0) / vals.length;
-  }, [rows]);
-
-  const lateFactorNow = useMemo(() => computeLateFactor(period, timeRemaining), [period, timeRemaining]);
-  const scoreFactorsNow = useMemo(() => computeScoreFactors(margin), [margin]);
-
+  // SCRUM-991: the PPP shown is the stacked model's own prediction (Stage 1 x Stage 2);
+  // nothing is added in the browser.
   const displayRows: DisplayRow[] = useMemo(() => {
     if (!rows.length) return [];
 
     const mapped: DisplayRow[] = rows.map((r) => {
-      const overlay = applyOverlay
-        ? computeOverlay(r, meanMlPPP, period, timeRemaining, margin, overlayStrength)
-        : {
-            overlayPPP: 0,
-            overlayEff: 0,
-            overlayQuick: 0,
-            overlayProtect: 0,
-            overlayType: 0,
-            lateFactor: computeLateFactor(period, timeRemaining),
-            trailingFactor: computeScoreFactors(margin).trailing,
-            leadingFactor: computeScoreFactors(margin).leading,
-            varianceProxy: Math.abs(Number(r.mlPPP) - Number(r.baselinePPP)),
-          };
-
-      const finalPPP_display = Number(r.finalPPP) + Number(overlay.overlayPPP);
+      const finalPPP_display = Number(r.finalPPP);
       const deltaPPP_display = finalPPP_display - Number(r.baselinePPP);
-      // SCRUM-974: the overlay moves the PPP, so the edge moves with it.
       const leagueRef = Number(r.leagueRef);
       const edge_display = Number.isFinite(leagueRef) ? finalPPP_display - leagueRef : Number.NaN;
-
-      return { ...r, finalPPP_display, deltaPPP_display, edge_display, overlay };
+      return { ...r, finalPPP_display, deltaPPP_display, edge_display };
     });
 
     // SCRUM-978: sort by the displayed PPP by default, or by edge when chosen.
@@ -436,12 +396,10 @@ function ContextInner() {
       ? [...mapped].sort((a, b) => finite(b.edge_display) - finite(a.edge_display) || b.finalPPP_display - a.finalPPP_display)
       : [...mapped].sort((a, b) => finite(b.finalPPP_display) - finite(a.finalPPP_display) || finite(b.edge_display) - finite(a.edge_display));
     return sorted.slice(0, Math.min(10, Math.max(1, k)));
-  }, [rows, applyOverlay, meanMlPPP, period, timeRemaining, margin, overlayStrength, k, rankBy]);
+  }, [rows, k, rankBy]);
 
   const resultsCurrent = loadedKey === currentKey && displayRows.length > 0 && !loading && !error;
-  const exportPayload = resultsCurrent ? contextReport(
-    { ...requestFilters, overlay: applyOverlay, overlay_strength: overlayStrength }, displayRows,
-  ) : null;
+  const exportPayload = resultsCurrent ? contextReport(requestFilters, displayRows) : null;
 
   // SCRUM-496: the #1 play and any play tied with it on the displayed score.
   const topPicks = useMemo(
@@ -985,14 +943,7 @@ function ContextInner() {
             />
 
             <p className="muted">
-              {marginIn === null ? (
-                "Not set: type the margin or drag the slider."
-              ) : (
-                <>
-                  trailing <strong>{fmt(scoreFactorsNow.trailing, 2)}</strong> • leading{" "}
-                  <strong>{fmt(scoreFactorsNow.leading, 2)}</strong>
-                </>
-              )}
+              {marginIn === null ? "Not set: type the margin or drag the slider." : "Used by the shot model (Stage 2)."}
             </p>
           </div>
 
@@ -1029,13 +980,6 @@ function ContextInner() {
               <div className="muted">
                 <Icon name="clock" /> <strong>{timeIn === null ? "Not set: drag to the time left" : secondsToClock(timeRemaining)}</strong>
               </div>
-              <div className="muted">
-                late <strong>{periodIn === null || timeIn === null ? "—" : fmt(lateFactorNow, 2)}</strong>
-              </div>
-            </div>
-
-            <div className="meter" aria-label="late factor meter">
-              <div style={{ width: `${periodIn === null || timeIn === null ? 0 : clamp01(lateFactorNow) * 100}%` }} />
             </div>
           </div>
         </div>
@@ -1052,43 +996,12 @@ function ContextInner() {
           </div>
 
           <details className="advanced">
-            <summary>Ranking adjustments & live updates</summary>
-            <div className="ctxTop">
-              <div>
-                <div style={{ fontWeight: 700, fontSize: 13 }}>Context adjustment</div>
-                <p className="muted">Small rule-based adjustments, applied after the model.</p>
-              </div>
-              <span className="badge">
-                <Icon name="sliders" /> strength {fmt(overlayStrength, 1)}
-              </span>
-            </div>
-
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-              <label className="muted" style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
-                <input type="checkbox" checked={applyOverlay} onChange={(e) => setApplyOverlay(e.target.checked)} />
-                Apply overlay
-              </label>
-
-              <label className="muted" style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
-                Strength
-                <input
-                  className="input"
-                  type="number"
-                  min={0}
-                  max={2}
-                  step={0.1}
-                  value={overlayStrength}
-                  onChange={(e) => setOverlayStrength(Number(e.target.value))}
-                  style={{ width: 110 }}
-                />
-              </label>
-
-              <label className="muted" style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
-                <input type="checkbox" checked={liveMode} onChange={(e) => setLiveMode(e.target.checked)} />
-                Live mode
-              </label>
-            </div>
-
+            <summary>Live updates</summary>
+            <p className="muted">The ranking comes only from the two model stages; there are no manual adjustments.</p>
+            <label className="muted" style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
+              <input type="checkbox" checked={liveMode} onChange={(e) => setLiveMode(e.target.checked)} />
+              Live mode
+            </label>
           </details>
         </div>
 
@@ -1099,7 +1012,7 @@ function ContextInner() {
 
           <ReportExport payload={exportPayload}
             disabledReason={loading ? "Wait for the rankings to finish." : !resultsCurrent && rows.length ? "Inputs changed. Run Context + ML again before exporting." : undefined}
-            description="Export these rankings, including the selected context overlay." />
+            description="Export these rankings with both model stages." />
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
             <button className="btn" type="button" onClick={copyShareLink}>
@@ -1139,6 +1052,9 @@ function ContextInner() {
                 leagueRef: r.leagueRef,
                 shotZone: r.shotZone,
                 reason: contextReason(Number(r.deltaPPP_display), r.contextLabel),
+                stage1Ppp: r.mlPPP,
+                contextMult: r.contextMult,
+                shots: r.shotOptions,
               }))}
               current={resultsCurrent}
               topPicks={topPicks}
@@ -1160,20 +1076,11 @@ function ContextInner() {
                       <th>Play Type</th>
                       <th>Edge</th>
                       <th>League avg</th>
-                      <th>PPP_display</th>
-                      <th>Backend Final</th>
-                      <th>ML</th>
+                      <th>Stage 1 ML PPP</th>
+                      <th>Situation ×</th>
+                      <th>Final PPP</th>
                       <th>Baseline</th>
-                      <th>Δ_display</th>
-                      <th>Overlay</th>
-                      <th>Eff</th>
-                      <th>Quick</th>
-                      <th>Protect</th>
-                      <th>Type</th>
-                      <th>Late</th>
-                      <th>Trail</th>
-                      <th>Lead</th>
-                      <th>Var</th>
+                      <th>Δ vs baseline</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1186,23 +1093,14 @@ function ContextInner() {
                           <td style={{ fontWeight: 900 }}>{r.playType}</td>
                           <td>{fmt(r.edge_display, 3)}</td>
                           <td>{fmt(r.leagueRef, 3)}</td>
-                          <td>{fmt(r.finalPPP_display, 3)}</td>
-                          <td>{fmt(r.finalPPP, 3)}</td>
                           <td>{fmt(r.mlPPP, 3)}</td>
+                          <td>{fmt(r.contextMult, 3)}</td>
+                          <td>{fmt(r.finalPPP_display, 3)}</td>
                           <td>{fmt(r.baselinePPP, 3)}</td>
                           <td>
                             {sign}
                             {fmt(d, 3)}
                           </td>
-                          <td>{fmt(r.overlay.overlayPPP, 3)}</td>
-                          <td>{fmt(r.overlay.overlayEff, 3)}</td>
-                          <td>{fmt(r.overlay.overlayQuick, 3)}</td>
-                          <td>{fmt(r.overlay.overlayProtect, 3)}</td>
-                          <td>{fmt(r.overlay.overlayType, 3)}</td>
-                          <td>{fmt(r.overlay.lateFactor, 2)}</td>
-                          <td>{fmt(r.overlay.trailingFactor, 2)}</td>
-                          <td>{fmt(r.overlay.leadingFactor, 2)}</td>
-                          <td>{fmt(r.overlay.varianceProxy, 3)}</td>
                         </tr>
                       );
                     })}
@@ -1217,39 +1115,10 @@ function ContextInner() {
 
       {/* ✅ More info (all explanations go here, at the bottom) */}
       <details className="moreInfo">
-        <summary>How these rankings work</summary>
+        <summary>How the model decides</summary>
 
         <div style={{ marginTop: 10, display: "grid", gap: 10 }}>
-          <div className="card" style={{ padding: 12 }}>
-            <div className="sectionTitle" style={{ marginBottom: 6 }}>
-              <h2>What this page does</h2>
-              <span className="badge">Explainability</span>
-            </div>
-            <p className="muted" style={{ lineHeight: 1.6 }}>
-              The backend returns <span className="mono">finalPPP</span> (context-aware result) plus{" "}
-              <span className="mono">mlPPP</span> and <span className="mono">baselinePPP</span>. This page optionally adds a small,
-              transparent overlay (<span className="mono">overlayPPP</span>) based on margin/time. Plays are ranked by{" "}
-              <span className="mono">edge</span>: the displayed PPP minus the league average for that play type.
-            </p>
-          </div>
-
-          <div className="card" style={{ padding: 12 }}>
-            <div className="sectionTitle" style={{ marginBottom: 6 }}>
-              <h2>Overlay inputs (how they affect ranking)</h2>
-              <span className="badge">Policy</span>
-            </div>
-            <ul className="muted" style={{ paddingLeft: 18, margin: 0, lineHeight: 1.65 }}>
-              <li>
-                <strong>Late factor</strong> ramps in the last ~3 minutes and changes by period (Q4/OT are most sensitive).
-              </li>
-              <li>
-                <strong>Trailing</strong> increases emphasis on quick/efficient looks; <strong>Leading</strong> reduces variance/risk.
-              </li>
-              <li>
-                <strong>Strength</strong> is clamped (0–2) so overlay can’t dominate the backend model.
-              </li>
-            </ul>
-          </div>
+          <ContextModelSummaryPanel />
 
           <div className="card" style={{ padding: 12 }}>
             <div className="sectionTitle" style={{ marginBottom: 6 }}>
@@ -1257,10 +1126,9 @@ function ContextInner() {
               <span className="badge">Reproducible</span>
             </div>
             <p className="muted" style={{ lineHeight: 1.6 }}>
-              Copy share link saves season/teams/k + margin/period/time + overlay settings in the URL so the scenario is reproducible.
+              Copy share link saves seasons, teams, k and margin/period/time in the URL so the scenario is reproducible.
             </p>
           </div>
-
         </div>
       </details>
     </section>
