@@ -1,7 +1,8 @@
 # Capstone hosting
 
-The shared source repository is `Basketball-Capstone-25/NBAPlayRanker`, branch
-`main`. Deploy from the current shared checkout, after its tests pass.
+Push or merge changes to `main` in `Basketball-Capstone-25/NBAPlayRanker`.
+Vercel builds the website from that branch. GitHub Actions runs both test
+suites and deploys the API to Cloud Run when the backend has changed.
 
 ## Backend
 
@@ -44,11 +45,10 @@ allows the application's exact production callback URLs for
 local-development callback is preserved. Password sign-in alone does not verify
 email confirmation or password reset callbacks.
 
-Vercel's previous personal-repository Git connection has been removed. Connecting
-the shared repository through Vercel's GitHub integration was unavailable, so
-deploy the authorized shared `main` checkout through the CLI. GitHub commit/push
-access works independently. Automatic Vercel deployments require authorizing
-the Vercel GitHub integration for the shared repository.
+To check a website release, open **Deployments** in the Vercel project.
+Find the commit from `main` and check that its production deployment is
+**Ready** and assigned to `nbaplayranker-seven.vercel.app`. For an API change,
+open the same commit's **CI** run on GitHub and check the **Deploy API** job.
 
 ## Spending controls
 
