@@ -182,6 +182,28 @@ if ML_PRED_CSV.exists():
         ML_PRED_DF = None
         logger.error("Saved play-type predictions are unreadable.")
 
+
+def _share_context_data() -> None:
+    """Give Context ML the tables and predictions already loaded here (SCRUM-989).
+
+    Without this its first request rebuilt the play-type tables from the CSV,
+    which took several seconds. The Stage 2 lookup table is loaded now as well.
+    """
+    if rec is None:
+        return
+    from domain.context_ml_recommendation import ml_context_recommender
+    from domain.context_ml_recommendation.shot_context import load_shot_context_model
+
+    ml_context_recommender._rec = rec
+    ml_context_recommender._ML_PRED_DF = ML_PRED_DF
+    try:
+        load_shot_context_model()
+    except (OSError, ValueError) as exc:
+        logger.error("Context shot model unavailable: %s", type(exc).__name__)
+
+
+_share_context_data()
+
 SHOT_REC: Optional[ShotBaselineRecommender] = None
 SHOT_CLEAN_DF: Optional[pd.DataFrame] = None
 
