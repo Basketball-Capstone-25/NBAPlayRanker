@@ -2,6 +2,7 @@
 /backend/
 /supabase/
 /Notebook/
+/docs/
 .git/
 .venv/
 node_modules/

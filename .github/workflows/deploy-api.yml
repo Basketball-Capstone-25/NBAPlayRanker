@@ -1,0 +1,82 @@
+name: Deploy API
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  id-token: write
+
+jobs:
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      PROJECT_ID: nba-playranker
+      REGION: northamerica-northeast1
+      SERVICE: nba-playranker-api
+      IMAGE: northamerica-northeast1-docker.pkg.dev/nba-playranker/cloud-run-source-deploy/nba-playranker-api
+      RUNTIME_ACCOUNT: nba-api-runtime@nba-playranker.iam.gserviceaccount.com
+      CLOUDSDK_CORE_DISABLE_PROMPTS: '1'
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Authenticate to Cloud Run
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_API_WORKLOAD_PROVIDER }}
+          service_account: ${{ vars.GCP_API_DEPLOYER }}
+          project_id: ${{ env.PROJECT_ID }}
+
+      - uses: google-github-actions/setup-gcloud@aa5489c8933f4cc7a4f7d45035b3b1440c9c10db # v3
+
+      - name: Compare backend with the revision serving production
+        id: source
+        run: bash scripts/deploy-api.sh plan
+
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
+        if: steps.source.outputs.changed == 'true'
+
+      - name: Build the API with this commit's datasets
+        if: steps.source.outputs.changed == 'true'
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
+        with:
+          context: ./backend
+          load: true
+          tags: ${{ env.IMAGE }}:${{ github.sha }}
+          labels: org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha,scope=nba-api
+          cache-to: type=gha,mode=max,scope=nba-api
+
+      - name: Check the packaged shot model and its data
+        if: steps.source.outputs.changed == 'true'
+        run: |
+          docker run --rm --entrypoint python "$IMAGE:$GITHUB_SHA" -c '
+          from pathlib import Path
+          import json
+          import pyarrow.parquet as pq
+          from domain.context_ml_recommendation.shot_context import ShotContextModel
+          ShotContextModel.load()
+          data = Path("data")
+          assert json.loads((data / "context_model/holdout_metrics.json").read_text())
+          assert json.loads((data / "context_model/model_selection.json").read_text())
+          assert pq.ParquetFile(data / "pbp/shots_clean.parquet").metadata.num_rows
+          '
+
+      - name: Refresh short-lived credentials after the image build
+        if: steps.source.outputs.changed == 'true'
+        uses: google-github-actions/auth@7c6bc770dae815cd3e89ee6cdf493a5fab2cc093 # v3
+        with:
+          workload_identity_provider: ${{ vars.GCP_API_WORKLOAD_PROVIDER }}
+          service_account: ${{ vars.GCP_API_DEPLOYER }}
+          project_id: ${{ env.PROJECT_ID }}
+
+      - name: Publish the image, check the candidate, and switch traffic
+        if: steps.source.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash scripts/deploy-api.sh release
