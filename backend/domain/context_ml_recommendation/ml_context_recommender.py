@@ -45,6 +45,7 @@ import pandas as pd
 
 from domain.baseline_recommendation import BaselineRecommender
 from domain.baseline_recommendation.baseline_recommender import validate_rank_by, with_shrink_weight
+from domain.baseline_recommendation.season_pooling import parse_seasons, pool_seasons, pooled_label
 from infrastructure.data_access.dataset_metadata import read_versioned_csv
 
 try:
@@ -627,6 +628,21 @@ def sanitize_context_for_ranking(
 # Core builders
 # ---------------------------------------------------------------------
 
+def _pool_ml_predictions(ml_df: pd.DataFrame, team_df: pd.DataFrame, seasons: Sequence[str]) -> pd.DataFrame:
+    """Possession-weighted mean of each team's per-season ML predictions over the chosen seasons."""
+    weights = team_df[team_df["SEASON"].isin(seasons) & team_df["SIDE"].eq("offense")][
+        ["SEASON", "TEAM_ABBREVIATION", "PLAY_TYPE", "POSS"]
+    ]
+    rows = ml_df[ml_df["SEASON"].isin(seasons)].merge(weights, on=["SEASON", "TEAM_ABBREVIATION", "PLAY_TYPE"])
+    rows = rows[rows["PPP_ML"].notna() & rows["POSS"].gt(0)].assign(_W=lambda f: f["PPP_ML"] * f["POSS"])
+    pooled = rows.groupby(["TEAM_ABBREVIATION", "PLAY_TYPE"], as_index=False)[["_W", "POSS"]].sum()
+    pooled["PPP_ML"] = pooled["_W"] / pooled["POSS"]
+    pooled.insert(0, "SEASON", pooled_label(seasons))
+    pooled = pooled[["SEASON", "TEAM_ABBREVIATION", "PLAY_TYPE", "PPP_ML"]]
+    pooled.attrs.update(ml_df.attrs)
+    return pooled
+
+
 def build_ml_matchup_table(
     season: str,
     our_team: str,
@@ -651,6 +667,15 @@ def build_ml_matchup_table(
 
     if "PPP_ML" not in ml_df.columns:
         raise ValueError("ml_offense_ppp_predictions.csv must contain a PPP_ML column.")
+
+    # SCRUM-987: several seasons are pooled by possessions, including the ML predictions.
+    seasons = parse_seasons(season)
+    if len(seasons) > 1:
+        ml_df = _pool_ml_predictions(ml_df, team_df, seasons)
+        team_df, league_df = pool_seasons(team_df, seasons)
+        season = pooled_label(seasons)
+    elif seasons:
+        season = seasons[0]
 
     team_df = team_df.merge(
         ml_df,

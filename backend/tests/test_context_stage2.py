@@ -80,3 +80,27 @@ def test_unsupported_conditions_are_noted_but_do_not_move_the_ranking(matchup):
 def test_situation_label():
     assert context._situation_label(4, 30, -3) == "Q4 0:30, down 3"
     assert context._situation_label(5, 125, 0) == "OT 2:05, tied"
+
+
+def test_context_ml_pools_several_seasons(monkeypatch):
+    """SCRUM-987: ML predictions are pooled by each season's offensive possessions."""
+    rows = []
+    for season, poss, ml in [("2023-24", 100, 1.0), ("2024-25", 300, 1.2)]:
+        common = {"SEASON": season, "POSS": poss, "PTS": poss, "FGM": poss // 2, "FGA": poss, "GP": 10,
+                  "EFG_PCT": 0.5, "SCORE_POSS_PCT": 0.5, "TOV_POSS_PCT": 0.1, "SF_POSS_PCT": 0.1,
+                  "FT_POSS_PCT": 0.1, "PLUSONE_POSS_PCT": 0.05, "SHRINK_K": 400.0, "PLAY_TYPE": "Cut", "TEAM_NAME": "x"}
+        rows += [{**common, "SIDE": "offense", "TEAM_ABBREVIATION": "TOR"},
+                 {**common, "SIDE": "defense", "TEAM_ABBREVIATION": "BOS"}]
+    team = pd.DataFrame(rows)
+    from domain.baseline_recommendation.baseline_recommender import add_team_reliability_weights, build_league_averages
+    team = add_team_reliability_weights(team)
+    team["SHRINK_WEIGHT"] = team["POSS"] / (team["POSS"] + team["SHRINK_K"])
+    predictions = pd.DataFrame([
+        {"SEASON": "2023-24", "TEAM_ABBREVIATION": "TOR", "PLAY_TYPE": "Cut", "PPP_ML": 1.0},
+        {"SEASON": "2024-25", "TEAM_ABBREVIATION": "TOR", "PLAY_TYPE": "Cut", "PPP_ML": 1.2},
+    ])
+    monkeypatch.setattr(context, "_rec", SimpleNamespace(team_df=team, league_df=build_league_averages(team), raw_df=pd.DataFrame()))
+    monkeypatch.setattr(context, "_get_ml_pred_df", lambda: predictions)
+    table = context.build_ml_matchup_table("2023-24,2024-25", "TOR", "BOS")
+    assert table.iloc[0]["PPP_ML"] == pytest.approx((1.0 * 100 + 1.2 * 300) / 400)
+    assert table.iloc[0]["POSS_OFF"] == 400
