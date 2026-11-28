@@ -18,6 +18,10 @@ class _FakeModel:
             {"PLAY_TYPE": "Cut", "CONTEXT_MULT": 1.0, "THREE_MULT": float("nan"), "THREE_SHARE": 0.0},
         ])
 
+    def shot_options(self, period, clock, margin):
+        return {"Spotup": [{"shot_type": "Jump Shot", "points": 3, "share": 0.8,
+                            "make_prob": 0.35, "expected_points": 1.05, "change_vs_usual": 0.0}]}
+
 
 @pytest.fixture
 def matchup(monkeypatch):
@@ -46,6 +50,8 @@ def test_stage_two_multiplies_the_stage_one_prediction(matchup):
     assert rows.loc["Spotup", "PPP_CONTEXT"] == pytest.approx(rows.loc["Spotup", "PPP_ML_BLEND"] * 0.8)
     assert rows.loc["Cut", "PPP_CONTEXT"] == pytest.approx(rows.loc["Cut", "PPP_ML_BLEND"])
     assert ranked["PLAY_TYPE"].tolist() == ["Cut", "Spotup"]
+    assert rows.loc["Spotup", "SHOT_OPTIONS"][0]["expected_points"] == 1.05
+    assert rows.loc["Cut", "SHOT_OPTIONS"] == []
 
 
 def test_the_ranking_changes_with_the_situation(matchup):
