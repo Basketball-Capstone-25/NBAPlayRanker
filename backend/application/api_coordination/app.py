@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import os
 import sys
@@ -725,6 +726,15 @@ def shot_models_metrics(
     """Read the saved shot-model comparison for the requested fold count."""
     from application.api_coordination.pbp_phase2_endpoints import saved_shot_result
     return saved_shot_result("metrics", n_splits)
+
+@app.get("/metrics/context-model", dependencies=[Depends(require_role("analytics"))])
+def context_model_metrics() -> Dict[str, Any]:
+    """Holdout accuracy of the Context ML Stage 2 shot model, saved when it was trained (SCRUM-988)."""
+    path = Path(__file__).resolve().parents[2] / "data" / "context_model" / "holdout_metrics.json"
+    try:
+        return json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        raise HTTPException(status_code=503, detail="Context model metrics are not available. Run data/etl/build_context_shot_model.py.")
 
 @app.get("/analysis/ml", dependencies=[Depends(require_role("analytics"))])
 def ml_statistical_analysis(
