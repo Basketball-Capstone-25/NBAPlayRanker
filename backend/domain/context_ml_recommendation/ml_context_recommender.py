@@ -5,10 +5,12 @@ from __future__ import annotations
 """
 backend/ml_context_recommender.py
 
-Purpose (defense-friendly):
+Purpose:
 - Centralize the full "Context + ML" ranking logic in one reusable module.
-- Let advanced NLP context change the RANKING itself, not just the explanation text.
-- Keep the logic transparent enough to defend to instructors / committee.
+- Stacked model (SCRUM-988): Stage 1 is the ML play-type PPP for the matchup;
+  Stage 2 is the trained shot-context model (shot_context.py), which turns the
+  score margin, period and clock into a per-play-type multiplier. No hand-set
+  context weights are used.
 - Add strict guardrails so missing/ambiguous NLP outputs do NOT send garbage data
   into the ranking logic.
 
@@ -105,207 +107,13 @@ FAMILIES: Tuple[str, ...] = (
     "other",
 )
 
-QUICK_WEIGHTS: Dict[str, float] = {
-    "Spotup": 1.00,
-    "OffScreen": 0.80,
-    "Cut": 0.60,
-    "Isolation": 0.40,
-    "P&R Ball Handler": 0.55,
-    "P&R Roll Man": 0.60,
-    "Handoff": 0.65,
-}
 
-FAMILY_QUICK_WEIGHTS: Dict[str, float] = {
-    "spot_up": 1.00,
-    "off_screen": 0.85,
-    "cut": 0.75,
-    "handoff": 0.70,
-    "transition": 0.70,
-    "ball_screen": 0.60,
-    "isolation": 0.45,
-    "post_up": 0.30,
-    "other": 0.0,
-}
 
-NEED_FAMILY_BONUS: Dict[str, Dict[str, float]] = {
-    "need3": {
-        "spot_up": 0.055,
-        "off_screen": 0.050,
-        "handoff": 0.032,
-        "ball_screen": 0.022,
-        "transition": 0.015,
-    },
-    "quick2": {
-        "cut": 0.055,
-        "ball_screen": 0.045,
-        "handoff": 0.035,
-        "transition": 0.025,
-        "post_up": 0.018,
-    },
-    "two_for_one": {
-        "spot_up": 0.040,
-        "off_screen": 0.036,
-        "handoff": 0.028,
-        "transition": 0.024,
-        "ball_screen": 0.016,
-    },
-    "last_shot": {
-        "isolation": 0.040,
-        "ball_screen": 0.030,
-        "post_up": 0.024,
-        "handoff": 0.018,
-    },
-    "must_score": {
-        "ball_screen": 0.036,
-        "handoff": 0.028,
-        "off_screen": 0.022,
-        "post_up": 0.020,
-        "isolation": 0.015,
-    },
-    "safe": {
-        "post_up": 0.020,
-        "ball_screen": 0.016,
-        "handoff": 0.012,
-    },
-}
 
-DEFENSE_STYLE_FAMILY_BONUS: Dict[str, Dict[str, float]] = {
-    "switch": {
-        "cut": 0.034,
-        "post_up": 0.028,
-        "ball_screen": 0.012,
-        "off_screen": 0.016,
-        "handoff": 0.012,
-    },
-    "drop": {
-        "ball_screen": 0.045,
-        "handoff": 0.026,
-        "spot_up": 0.020,
-        "off_screen": 0.015,
-    },
-    "hedge": {
-        "cut": 0.032,
-        "handoff": 0.020,
-        "ball_screen": 0.016,
-        "spot_up": 0.014,
-    },
-    "blitz": {
-        "cut": 0.035,
-        "handoff": 0.020,
-        "spot_up": 0.016,
-        "ball_screen": 0.015,
-    },
-    "ice": {
-        "handoff": 0.024,
-        "ball_screen": 0.020,
-        "cut": 0.018,
-    },
-    "under": {
-        "ball_screen": 0.032,
-        "handoff": 0.020,
-        "spot_up": 0.016,
-    },
-    "top_lock": {
-        "cut": 0.032,
-        "handoff": 0.016,
-        "off_screen": 0.012,
-    },
-    "zone_2_3": {
-        "off_screen": 0.042,
-        "spot_up": 0.038,
-        "post_up": 0.026,
-        "cut": 0.020,
-        "handoff": 0.016,
-    },
-    "zone_3_2": {
-        "off_screen": 0.040,
-        "spot_up": 0.036,
-        "post_up": 0.022,
-        "cut": 0.018,
-        "handoff": 0.014,
-    },
-    "zone_1_3_1": {
-        "off_screen": 0.038,
-        "spot_up": 0.036,
-        "cut": 0.024,
-        "handoff": 0.016,
-    },
-    "box_and_1": {
-        "post_up": 0.030,
-        "off_screen": 0.022,
-        "cut": 0.020,
-        "spot_up": 0.015,
-    },
-    "matchup_zone": {
-        "off_screen": 0.038,
-        "spot_up": 0.032,
-        "cut": 0.020,
-        "handoff": 0.015,
-    },
-    "generic_zone": {
-        "off_screen": 0.034,
-        "spot_up": 0.030,
-        "cut": 0.018,
-        "post_up": 0.018,
-    },
-}
 
-PACE_FAMILY_BONUS: Dict[str, Dict[str, float]] = {
-    "push": {
-        "transition": 0.050,
-        "cut": 0.030,
-        "spot_up": 0.018,
-        "ball_screen": 0.010,
-    },
-    "slow": {
-        "post_up": 0.024,
-        "ball_screen": 0.016,
-        "isolation": 0.016,
-        "off_screen": 0.010,
-    },
-}
 
-SPECIAL_FAMILY_BONUS: Dict[str, Dict[str, float]] = {
-    "after_timeout": {
-        "off_screen": 0.036,
-        "handoff": 0.026,
-        "post_up": 0.020,
-        "ball_screen": 0.020,
-        "spot_up": 0.016,
-    },
-    "slob": {
-        "off_screen": 0.042,
-        "spot_up": 0.032,
-        "cut": 0.026,
-        "handoff": 0.020,
-    },
-    "blob": {
-        "cut": 0.042,
-        "off_screen": 0.036,
-        "post_up": 0.030,
-        "spot_up": 0.024,
-    },
-    "advance_ball": {
-        "spot_up": 0.036,
-        "off_screen": 0.030,
-        "handoff": 0.020,
-    },
-}
 
-LATE_CLOCK_FAMILY_BONUS: Dict[str, float] = {
-    "ball_screen": 0.028,
-    "handoff": 0.022,
-    "isolation": 0.020,
-    "spot_up": 0.015,
-    "cut": 0.014,
-    "off_screen": 0.012,
-    "post_up": 0.010,
-    "transition": -0.010,
-    "other": 0.0,
-}
 
-RISKY_FAMILIES: Tuple[str, ...] = ("transition", "isolation")
-SECURE_FAMILIES: Tuple[str, ...] = ("post_up", "ball_screen", "handoff")
 
 # ---------------------------------------------------------------------
 # Parsing guardrails / validation helpers
@@ -456,34 +264,6 @@ def total_time_remaining(period: int, time_remaining_period_sec: float) -> float
     return float(max(0.0, total_reg - elapsed))
 
 
-def compute_context_factors(
-    margin: float,
-    period: int,
-    time_remaining_period_sec: float,
-) -> Tuple[float, float, float]:
-    """
-    The 3 legacy factors your current app already uses.
-    """
-    t_left = total_time_remaining(period, time_remaining_period_sec)
-
-    late_window = 180.0
-    late_game_factor = _clamp((late_window - t_left) / late_window, 0.0, 1.0)
-
-    trailing_factor = _clamp((-margin) / 10.0, 0.0, 1.0) if margin < 0 else 0.0
-    leading_factor = _clamp((margin) / 10.0, 0.0, 1.0) if margin > 0 else 0.0
-
-    return float(late_game_factor), float(trailing_factor), float(leading_factor)
-
-
-def label_context(late_game_factor: float, trailing_factor: float, leading_factor: float) -> str:
-    """Short label for the situation, e.g. "Late & trailing", shown with the ranking."""
-    if late_game_factor >= 0.5 and trailing_factor > 0:
-        return "Late & trailing"
-    if late_game_factor >= 0.5 and leading_factor > 0:
-        return "Late & leading"
-    return "Normal context"
-
-
 def _play_family(play_type: Any) -> str:
     source_families = {
         "PRBallHandler": "ball_screen", "PRRollMan": "ball_screen",
@@ -495,89 +275,6 @@ def _play_family(play_type: Any) -> str:
         return source_families[play_type]
     family = infer_play_family_from_name(str(play_type or ""))
     return family if family in FAMILIES else "other"
-
-
-def _lookup_nested(mapping: Dict[str, Dict[str, float]], outer_key: Optional[str], family: str) -> float:
-    if not outer_key:
-        return 0.0
-    family_map = mapping.get(outer_key, {})
-    return float(family_map.get(family, 0.0))
-
-
-def _lookup_family_bonus(mapping: Dict[str, float], family: str) -> float:
-    return float(mapping.get(family, 0.0))
-
-
-def _preferred_family_bonus(preferred: Sequence[str], family: str) -> float:
-    if not preferred:
-        return 0.0
-    if family in preferred:
-        return 0.040
-    return 0.0
-
-
-def _fallback_biases_from_context(context: Dict[str, Any]) -> Tuple[Optional[float], Optional[float]]:
-    """
-    Use parser-provided offense_bias/defense_bias when available.
-    Otherwise infer a conservative fallback from the parsed need flags.
-
-    The fallback biases (0.75/0.25 when we must score, 0.20/0.80 for a stop,
-    0.42/0.58 to play safe) are judgment-based settings chosen by the team.
-    They were not fitted to data and should be read as coaching assumptions.
-    """
-    off = _safe_float(context.get("offense_bias"))
-    deff = _safe_float(context.get("defense_bias"))
-    if off is not None and deff is not None and abs((off + deff) - 1.0) <= 0.25:
-        return _clamp(off, 0.0, 1.0), _clamp(deff, 0.0, 1.0)
-
-    needs = set(_as_list_str(context.get("needs")))
-    need = _safe_str(context.get("need"))
-    if need:
-        needs.add(need)
-
-    if "stop" in needs or _truthy(context.get("must_stop")) or _truthy(context.get("no_three")):
-        return 0.20, 0.80
-    if (
-        "need3" in needs
-        or "quick2" in needs
-        or "two_for_one" in needs
-        or "must_score" in needs
-        or _truthy(context.get("need3"))
-        or _truthy(context.get("quick2"))
-        or _truthy(context.get("two_for_one"))
-        or _truthy(context.get("must_score"))
-    ):
-        return 0.75, 0.25
-    if "safe" in needs or _truthy(context.get("safe")) or _truthy(context.get("protect_lead")):
-        return 0.42, 0.58
-
-    return None, None
-
-
-def _resolve_effective_weights(
-    context: Optional[Dict[str, Any]],
-    w_off: float,
-    w_def: float,
-) -> Tuple[float, float]:
-    """
-    Let advanced NLP context change how much the ranking trusts our offense
-    versus opponent defense. This is a meaningful ranking change, not just text.
-
-    The 0.35/0.65 blend and the 0.10 to 0.90 clamp are judgment-based, like the
-    condition biases. Only the 50/50 base weight is backed by a data check
-    (docs/model/offense-defense-weight.json).
-    """
-    base_w_off = float(w_off)
-    ctx = context or {}
-    ctx_w_off, _ctx_w_def = _fallback_biases_from_context(ctx)
-
-    if ctx_w_off is None:
-        eff_w_off = _clamp(base_w_off, 0.10, 0.90)
-        return eff_w_off, float(1.0 - eff_w_off)
-
-    eff_w_off = _clamp(0.35 * base_w_off + 0.65 * ctx_w_off, 0.10, 0.90)
-    eff_w_def = float(1.0 - eff_w_off)
-    return eff_w_off, eff_w_def
 
 
 # ---------------------------------------------------------------------
@@ -926,48 +623,6 @@ def sanitize_context_for_ranking(
     )
 
 
-def _context_priority_multiplier(
-    ctx: Dict[str, Any],
-    late_game_factor: float,
-    trailing_factor: float,
-    leading_factor: float,
-) -> float:
-    mult = 1.0
-    if ctx["need"] in {"need3", "quick2", "two_for_one", "must_score"}:
-        mult += 0.25 * late_game_factor
-        mult += 0.20 * trailing_factor
-    if ctx["need"] in {"safe"} or ctx["protect_lead"]:
-        mult += 0.18 * leading_factor
-    if ctx["after_timeout"] or ctx["slob"] or ctx["blob"]:
-        mult += 0.08
-    return float(mult)
-
-
-def _make_context_label(
-    ctx: Dict[str, Any],
-    late_game_factor: float,
-    trailing_factor: float,
-    leading_factor: float,
-) -> str:
-    parts: List[str] = [label_context(late_game_factor, trailing_factor, leading_factor)]
-
-    if ctx.get("need"):
-        parts.append(str(ctx["need"]))
-    if ctx.get("defense_style"):
-        parts.append(str(ctx["defense_style"]))
-    if ctx.get("after_timeout"):
-        parts.append("ATO")
-    elif ctx.get("slob"):
-        parts.append("SLOB")
-    elif ctx.get("blob"):
-        parts.append("BLOB")
-
-    if ctx.get("_defaults_used"):
-        parts.append("guardrail-defaulted")
-
-    return " | ".join(parts)
-
-
 # ---------------------------------------------------------------------
 # Core builders
 # ---------------------------------------------------------------------
@@ -1286,8 +941,6 @@ __all__ = [
     "RATIONALE_MODE",
     "apply_context_adjustments",
     "build_ml_matchup_table",
-    "compute_context_factors",
-    "label_context",
     "rank_ml_with_context",
     "recommender_health",
     "sanitize_context_for_ranking",
@@ -1299,75 +952,9 @@ __all__ = [
 if __name__ == "__main__":
     validation = validate_context_guardrails()
     print("Guardrail validation:", validation["status"], f"({validation['passed']}/{validation['total']})")
-
-    sample_context = {
-        "need": "quick2",
-        "needs": ["quick2"],
-        "defense_style": "switch",
-        "after_timeout": True,
-        "special_situations": ["after_timeout"],
-        "preferred_play_families": ["ball_screen", "cut"],
-        "shot_clock": 7,
-        "late_clock": True,
-        "offense_bias": 0.75,
-        "defense_bias": 0.25,
-        "parser_version": "3.0.0",
-        "nlp_pipeline_version": "1.0.0",
-    }
-
-    try:
-        # Normal parsed-context example
-        test = rank_ml_with_context(
-            season="2019-20",
-            our_team="LAL",
-            opp_team="BOS",
-            margin=-4,
-            period=4,
-            time_remaining_period_sec=28,
-            k=5,
-            context=sample_context,
-        )
-        print(
-            test[
-                [
-                    "PLAY_TYPE",
-                    "PLAY_FAMILY",
-                    "PPP_CONTEXT",
-                    "PPP_ML_BLEND",
-                    "PPP_BASELINE",
-                    "NLP_CONTEXT_ADJ",
-                    "LEGACY_CONTEXT_ADJ",
-                    "DELTA_VS_BASELINE",
-                    "CONTEXT_LABEL",
-                    "CONTEXT_PARSE_STATUS",
-                    "RATIONALE_MODE",
-                ]
-            ]
-        )
-
-        # Ambiguous prompt / fallback example
-        fallback_test = rank_ml_with_context(
-            season="2019-20",
-            our_team="LAL",
-            opp_team="BOS",
-            margin=None,
-            period=None,
-            time_remaining_period_sec=None,
-            k=3,
-            context={"raw_text": "Just win the game"},
-        )
-        print(
-            fallback_test[
-                [
-                    "PLAY_TYPE",
-                    "PPP_CONTEXT",
-                    "CONTEXT_DEFAULTS_USED",
-                    "CONTEXT_PARSE_STATUS",
-                    "CONTEXT_GUARDRAILS",
-                ]
-            ]
-        )
-
-        print("Recommender health:", recommender_health())
-    except Exception as e:
-        print("Smoke test failed:", e)
+    ranked = rank_ml_with_context(
+        season="2024-25", our_team="LAL", opp_team="BOS",
+        margin=-4, period=4, time_remaining_period_sec=28, k=5,
+    )
+    print(ranked[["PLAY_TYPE", "PPP_ML_BLEND", "CONTEXT_MULT", "PPP_CONTEXT", "THREES_PER_POSS", "CONTEXT_LABEL"]])
+    print("Recommender health:", recommender_health())

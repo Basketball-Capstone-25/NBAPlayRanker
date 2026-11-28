@@ -24,16 +24,6 @@ class IRankMLWithContext(Protocol):
         rank_by: str = "ppp",
     ) -> pd.DataFrame: ...
 
-class IComputeContextFactors(Protocol):
-    """Protocol for computing late-game / trailing / leading factors."""
-
-    def __call__(
-        self,
-        margin: float,
-        period: int,
-        time_remaining_period_sec: float,
-    ) -> Tuple[float, float, float]: ...
-
 class IBuildMLMatchupTable(Protocol):
     """Protocol for building the ML-enhanced matchup table."""
 
