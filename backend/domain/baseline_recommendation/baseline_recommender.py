@@ -253,8 +253,16 @@ def rank_playtypes_baseline(
     """
     rank_by = validate_rank_by(rank_by)
     valid_seasons = set(team_df["SEASON"].unique())
-    if season not in valid_seasons:
+    # SCRUM-987: several seasons ("2023-24,2024-25") are pooled by possessions.
+    from domain.baseline_recommendation.season_pooling import parse_seasons, pool_seasons
+
+    seasons = parse_seasons(season)
+    unknown = [s for s in seasons if s not in valid_seasons]
+    if not seasons or unknown:
         raise ValueError(f"Unknown season '{season}'. Valid seasons: {sorted(valid_seasons)}")
+    if len(seasons) > 1:
+        team_df, league_df = pool_seasons(team_df, seasons)
+    season = team_df["SEASON"].iloc[0] if len(seasons) > 1 else seasons[0]
 
     valid_teams = set(team_df["TEAM_ABBREVIATION"].unique())
     if our_team not in valid_teams:

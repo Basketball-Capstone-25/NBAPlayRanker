@@ -51,3 +51,23 @@ def test_unknown_seasons_are_rejected():
     team = pd.DataFrame([_row("2024-25", "TOR", 300, 270)])
     with pytest.raises(ValueError):
         pool_seasons(team, ["2019-20"])
+
+
+def test_baseline_ranks_a_pooled_matchup():
+    from domain.baseline_recommendation.baseline_recommender import rank_playtypes_baseline
+
+    team = pd.DataFrame([
+        _row("2023-24", "TOR", 100, 120), _row("2024-25", "TOR", 300, 270),
+        _row("2023-24", "BOS", 200, 200, side="defense"), _row("2024-25", "BOS", 200, 220, side="defense"),
+        _row("2023-24", "BOS", 200, 200), _row("2024-25", "BOS", 200, 220),
+        _row("2023-24", "TOR", 100, 100, side="defense"), _row("2024-25", "TOR", 100, 100, side="defense"),
+    ])
+    from domain.baseline_recommendation.baseline_recommender import add_team_reliability_weights, build_league_averages
+    team = add_team_reliability_weights(team)
+    league = build_league_averages(team)
+    row = rank_playtypes_baseline(team, league, "2024-25,2023-24", "TOR", "BOS", k=1).iloc[0]
+    assert row["POSS_OFF"] == 400 and row["POSS_DEF"] == 400
+    league_off = (390 + 420) / 800
+    assert row["PPP_OFF_SHRUNK"] == pytest.approx(0.5 * 390 / 400 + 0.5 * league_off)
+    with pytest.raises(ValueError):
+        rank_playtypes_baseline(team, league, "2024-25,2019-20", "TOR", "BOS", k=1)
