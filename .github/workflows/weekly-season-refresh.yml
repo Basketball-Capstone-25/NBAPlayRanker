@@ -1,0 +1,110 @@
+name: Weekly season refresh
+
+# SCRUM-990: once a week, refresh the season in progress and re-score the models
+# on it. The season in progress is used only for accuracy checks; recommendations
+# use completed seasons. Changes arrive as a pull request for review.
+
+on:
+  schedule:
+    - cron: '23 10 * * 1'  # Mondays 10:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: weekly-season-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    name: Refresh the season in progress
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    env:
+      OPENBLAS_NUM_THREADS: '1'
+      OMP_NUM_THREADS: '1'
+      MKL_NUM_THREADS: '1'
+      NUMEXPR_NUM_THREADS: '1'
+      LOKY_MAX_CPU_COUNT: '2'
+      MPLBACKEND: Agg
+      ALLOW_INSECURE_DEV_AUTH: 'false'
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@v7.0.0
+        with:
+          python-version: '3.11'
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            backend/requirements-dev.txt
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --prefer-binary --no-compile -r requirements-dev.txt
+          python -m spacy download en_core_web_sm
+      - name: Find the season in progress
+        id: season
+        run: echo "season=$(python data/etl/refresh_season_in_progress.py season)" >> "$GITHUB_OUTPUT"
+      - name: Stop between seasons
+        if: steps.season.outputs.season == ''
+        run: echo "No season is in progress; nothing to refresh."
+
+      - name: Refresh play-by-play shots
+        if: steps.season.outputs.season != ''
+        run: python data/etl/refresh_season_in_progress.py shots --work "$RUNNER_TEMP/pbp"
+
+      - name: Set up R for the Synergy pull
+        if: steps.season.outputs.season != ''
+        uses: r-lib/actions/setup-r@v2
+        with:
+          use-public-rspm: true
+      - name: Pull Synergy play types for the season in progress
+        id: synergy
+        if: steps.season.outputs.season != ''
+        # stats.nba.com often refuses cloud runners; the refresh continues without it.
+        continue-on-error: true
+        env:
+          SYNERGY_SEASONS: ${{ steps.season.outputs.season }}
+          SYNERGY_CHUNK_DIR: ${{ runner.temp }}/synergy_chunks
+          SYNERGY_OUTPUT: ${{ runner.temp }}/synergy_pull.csv
+        run: |
+          Rscript data/etl/build_synergy_dataset.R
+          python data/etl/refresh_season_in_progress.py synergy --pulled "$SYNERGY_OUTPUT"
+
+      - name: Re-score the models on the season in progress
+        if: steps.season.outputs.season != ''
+        run: python data/etl/refresh_season_in_progress.py evaluate
+      - name: Run backend tests on the refreshed data
+        if: steps.season.outputs.season != ''
+        run: python -m pytest tests -q
+
+      - name: Open a pull request
+        if: steps.season.outputs.season != ''
+        uses: peter-evans/create-pull-request@v7
+        with:
+          branch: data/season-refresh
+          delete-branch: true
+          commit-message: Refresh ${{ steps.season.outputs.season }} data for model testing (SCRUM-990)
+          title: Weekly refresh of ${{ steps.season.outputs.season }} for model testing
+          body: |
+            Weekly refresh of the season in progress (SCRUM-990). It is used only for the
+            accuracy checks; recommendations use completed seasons (SCRUM-986).
+
+            - Play-by-play shots: refreshed and rebuilt (see docs/model/season-refresh/shots.json).
+            - Synergy play types: ${{ steps.synergy.outcome == 'success' && 'refreshed' || 'not refreshed this week (the NBA stats site refused the request); run the Synergy step locally if needed' }}.
+            - Model checks: docs/model/context-shot-model-metrics.json and docs/model/season-refresh/.
+          add-paths: |
+            backend/data/pbp/**
+            backend/data/synergy_playtypes_2019_2025_players.csv
+            backend/data/synergy_playtypes_2019_2025_players.csv.source.json
+            backend/data/ml_offense_ppp_predictions.csv
+            backend/data/cache/ml_analysis_cache.json
+            backend/data/context_model/holdout_metrics.json
+            docs/model/context-shot-model-metrics.json
+            docs/model/season-refresh/**
