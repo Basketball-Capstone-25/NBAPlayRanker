@@ -1,0 +1,51 @@
+PLAY_TYPE,SHOT_CLASS,THREE,WEIGHT
+Spotup,Jump Shot|3,True,0.7652693482510139
+Spotup,Jump Shot|2,False,0.2347306517489861
+OffScreen,Jump Shot|3,True,0.4600190833880091
+OffScreen,Pullup|3,True,0.10026750563267627
+OffScreen,Jump Shot|2,False,0.16188256928930983
+OffScreen,Pullup|2,False,0.27783084169000477
+Handoff,Jump Shot|3,True,0.356812385465001
+Handoff,Pullup|3,True,0.0777721819841207
+Handoff,Floater|3,True,0.0003962803509899013
+Handoff,Jump Shot|2,False,0.05087379765212556
+Handoff,Pullup|2,False,0.08731211818362469
+Handoff,Floater|2,False,0.0956142952961032
+Handoff,Layup|2,False,0.33121894106803496
+PRBallHandler,Pullup|3,True,0.1880385543050517
+PRBallHandler,Stepback|3,True,0.09172540971306999
+PRBallHandler,Floater|3,True,0.0009581315889382396
+PRBallHandler,Pullup|2,False,0.11645914740386679
+PRBallHandler,Stepback|2,False,0.03349761549461025
+PRBallHandler,Floater|2,False,0.1275328046261294
+PRBallHandler,Layup|2,False,0.4417883368683337
+PRRollMan,Floater|3,True,0.0003228166284163369
+PRRollMan,Jump Shot|3,True,0.29066536093770984
+PRRollMan,Dunk|2,False,0.10081478757632414
+PRRollMan,Layup|2,False,0.4216943932196276
+PRRollMan,Floater|2,False,0.12173220561601424
+PRRollMan,Jump Shot|2,False,0.0647704360219078
+Isolation,Pullup|3,True,0.14577509919747453
+Isolation,Stepback|3,True,0.07110925070270309
+Isolation,Fadeaway|3,True,0.002641905063054859
+Isolation,Pullup|2,False,0.1398228852515511
+Isolation,Stepback|2,False,0.040217821887883365
+Isolation,Fadeaway|2,False,0.07001424891894499
+Isolation,Layup|2,False,0.5304187889783881
+Postup,Fadeaway|3,True,0.0
+Postup,Bank Shot|3,True,0.0
+Postup,Hook Shot|2,False,0.08645488584495349
+Postup,Fadeaway|2,False,0.09919131305752679
+Postup,Bank Shot|2,False,0.06289339180198934
+Postup,Layup|2,False,0.7514604092955304
+Cut,Dunk|2,False,0.19294357167610024
+Cut,Layup|2,False,0.8070564283238997
+Transition,Jump Shot|3,True,0.337047206225016
+Transition,Pullup|3,True,0.0734640884889983
+Transition,Layup|2,False,0.35591236239699964
+Transition,Dunk|2,False,0.08508822926690773
+Transition,Jump Shot|2,False,0.05466660043078788
+Transition,Pullup|2,False,0.09382151319129045
+OffRebound,Tip Shot|2,False,0.06526179400199755
+OffRebound,Dunk|2,False,0.18035172804736496
+OffRebound,Layup|2,False,0.7543864779506375
