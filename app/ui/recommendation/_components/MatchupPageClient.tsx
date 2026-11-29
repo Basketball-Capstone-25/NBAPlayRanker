@@ -417,14 +417,6 @@ export default function MatchupPage() {
           margin-bottom: 22px;
         }
 
-        .heroTop {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 12px;
-          flex-wrap: wrap;
-        }
-
         .badge {
           display: inline-flex;
           align-items: center;
@@ -493,7 +485,7 @@ export default function MatchupPage() {
         }
         @media (min-width: 640px) {
           .inputs {
-            grid-template-columns: repeat(4, minmax(0, 1fr));
+            grid-template-columns: repeat(2, minmax(0, 1fr));
           }
         }
 
@@ -747,23 +739,14 @@ export default function MatchupPage() {
           .pageRoot { padding: 20px 12px 36px; }
           .card { padding: 16px; }
           .badge { white-space: normal; }
-          .heroTop { align-items: flex-start; }
         }
       `}</style>
 
       {/* Header */}
       <div className="hero">
-        <div className="heroTop">
-          <div className="badge">
-            <Icon name="info" /> Baseline model
-          </div>
-        </div>
-
         <h1>Baseline rankings</h1>
         <p className="sub">
-          A simple, transparent formula: each play&apos;s points per possession for our offense, blended with what the
-          opponent&apos;s defense allows, and pulled toward the league average when there are few possessions. It is the
-          benchmark the ML model is measured against.
+          Find the five highest-ranked plays for this matchup by predicted points per possession.
         </p>
       </div>
 
@@ -809,7 +792,7 @@ export default function MatchupPage() {
               <div className="weightTop">
                 <div>
                   <div style={{ fontWeight: 900, fontSize: 12 }}>Offense weight</div>
-                  <p className="muted">Controls how much our offense drives the ranking.</p>
+                  <p className="muted">Our scoring rate</p>
                 </div>
                 <input
                   className="input"
@@ -839,7 +822,7 @@ export default function MatchupPage() {
               <div className="weightTop">
                 <div>
                   <div style={{ fontWeight: 900, fontSize: 12 }}>Defense weight</div>
-                  <p className="muted">Controls how much opponent defense drives the ranking.</p>
+                  <p className="muted">Opponent’s scoring rate allowed</p>
                 </div>
                 <input
                   className="input"
@@ -879,28 +862,18 @@ export default function MatchupPage() {
               description="Export the displayed rankings and matchup settings." />
           </div>
 
-          <div className="badge">{season && our && opp ? matchupLabel : "Select teams"}</div>
+          {season && our && opp ? <span className="muted">{matchupLabel}</span> : null}
         </div>
 
         {error ? <div className="error" role="alert">{error}</div> : null}
       </div>
 
-      <SeasonSummary filters={summaryReady && parseSeasonSelection(season).length === 1 ? { season, our, opp, k, w_off: norm.wOff } : null}
-        unavailableReason={parseSeasonSelection(season).length > 1
-          ? "The season summary compares with one recorded season. Pick a single season to see it."
-          : "Run Baseline to see the summary for these rankings."} />
-
       {/* Results */}
       <div className="card resultsCard">
         <div className="sectionTitle">
           <h2>Top recommendations</h2>
-          <span className="badge">{resultsCurrent ? `${our} vs ${opp} • ${seasonSelectionLabel(season)} regular season` : "Run to see results"}</span>
+          {resultsCurrent ? <span className="badge">{our} vs {opp} • {seasonSelectionLabel(season)} regular season</span> : null}
         </div>
-        <p className="muted" style={{ marginTop: 0 }}>
-          {rankBy === "edge"
-            ? "Ranked by edge: how much higher the predicted points per possession is than the league average for that play type."
-            : "Ranked by predicted points per possession. The league average and edge beside each play show how much of it comes from this matchup."}
-        </p>
 
         {!loading && !resultsCurrent ? (
           <BaselineEmptyState className="emptyState" completed={summaryReady} hasRows={rows.length > 0} />
@@ -988,7 +961,6 @@ export default function MatchupPage() {
             <div style={{ marginTop: 14 }}>
               <div className="sectionTitle">
                 <h2>Court map</h2>
-                <span className="badge">Play diagram</span>
               </div>
 
               <div className="grid2">
@@ -1035,11 +1007,7 @@ export default function MatchupPage() {
                     <p className="muted" style={{ marginTop: 10 }}>
                       {currentViz.caption}
                     </p>
-                  ) : (
-                    <p className="muted" style={{ marginTop: 10 }}>
-                      Generate a map to attach a clean visual to your recommendation.
-                    </p>
-                  )}
+                  ) : null}
                 </div>
 
                 <div>
@@ -1139,15 +1107,18 @@ export default function MatchupPage() {
         )}
       </div>
 
-      {/* ✅ More info (all explanations live here, at the bottom) */}
+      <SeasonSummary filters={summaryReady && parseSeasonSelection(season).length === 1 ? { season, our, opp, k, w_off: norm.wOff } : null}
+        unavailableReason={parseSeasonSelection(season).length > 1
+          ? "The season summary compares with one recorded season. Pick a single season to see it."
+          : "Run Baseline to see the summary for these rankings."} />
+
       <details className="moreInfo">
         <summary>How these rankings work</summary>
 
         <div style={{ marginTop: 10, display: "grid", gap: 10 }}>
           <div className="card" style={{ padding: 12 }}>
             <div className="sectionTitle" style={{ marginBottom: 6 }}>
-              <h2>How the baseline works</h2>
-              <span className="badge">Explainability</span>
+              <h2>Ranking formula</h2>
             </div>
 
             <p className="muted" style={{ lineHeight: 1.55 }}>
@@ -1167,7 +1138,6 @@ export default function MatchupPage() {
             <div className="card" style={{ padding: 12 }}>
               <div className="sectionTitle" style={{ marginBottom: 6 }}>
                 <h2>Definitions</h2>
-                <span className="badge">Terms</span>
               </div>
 
               <div style={{ display: "grid", gap: 8 }}>
@@ -1182,16 +1152,13 @@ export default function MatchupPage() {
 
           <div className="card" style={{ padding: 12 }}>
             <div className="sectionTitle" style={{ marginBottom: 6 }}>
-              <h2>What happens when you run this</h2>
-              <span className="badge">Backend</span>
+              <h2>Reading a ranking</h2>
             </div>
 
             <ul className="muted" style={{ paddingLeft: 18, margin: 0, lineHeight: 1.65 }}>
-              <li>Frontend sends: season, our team, opponent, k, and weights.</li>
-              <li>Backend computes shrunk offense PPP (our) by play type.</li>
-              <li>Backend computes shrunk defense-allowed PPP (opponent) by play type.</li>
-              <li>Baseline prediction applies the weighted blend and sorts descending.</li>
-              <li>Response includes Top-K rows + rationale + raw fields (optional).</li>
+              <li>The model blends our scoring rate with the opponent’s allowed rate using the selected weights.</li>
+              <li>Edge is the predicted points per possession minus the league rate for that play.</li>
+              <li>Open the details table for possession counts, shrinkage weights and the reason for each ranking.</li>
             </ul>
           </div>
         </div>
