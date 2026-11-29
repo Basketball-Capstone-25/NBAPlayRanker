@@ -2,7 +2,6 @@
 
 "use client";
 
-import Link from "next/link";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import {
   API_BASE,
@@ -161,9 +160,10 @@ export default function MatchupPage() {
   const [season, setSeason] = useState("");
   const [our, setOur] = useState("");
   const [opp, setOpp] = useState("");
-  const [k, setK] = useState(5);
+  // Fixed for a simpler page: top 5 plays, ranked by predicted PPP.
+  const k = 5;
   // SCRUM-978: predicted PPP is the default order; edge is an option.
-  const [rankBy, setRankBy] = useState<RankBy>("ppp");
+  const rankBy = "ppp" as RankBy;
 
   // Weights
   const [wOff, setWOff] = useState(0.5);
@@ -253,11 +253,6 @@ export default function MatchupPage() {
   const resultsCurrent = loadedKey === currentKey && rows.length > 0 && !loading && !error;
   const summaryReady = loadedKey === currentKey && !loading && !error;
   const exportPayload = resultsCurrent ? baselineReport(exportFilters, rows) : null;
-
-  const runContextHref = useMemo(() => {
-    const qs = new URLSearchParams({ season, our, opp, k: String(k) });
-    return `/context?${qs.toString()}`;
-  }, [season, our, opp, k]);
 
   const matchupLabel = useMemo(() => {
     const ourName = meta.teamNames?.[our];
@@ -505,8 +500,12 @@ export default function MatchupPage() {
         label {
           display: grid;
           gap: 6px;
-          font-size: 12px;
-          color: rgba(15, 23, 42, 0.8);
+          font-size: 13px;
+          font-weight: 700;
+          color: rgba(15, 23, 42, 0.9);
+        }
+        label .input {
+          font-weight: 400;
         }
 
         .input {
@@ -756,21 +755,15 @@ export default function MatchupPage() {
       <div className="hero">
         <div className="heroTop">
           <div className="badge">
-            <Icon name="info" /> Matchup planning
-          </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <Link className="btn" href="/matchup-dashboard">
-              Matchup dashboard
-            </Link>
-            <Link className="btn" href={runContextHref}>
-              Add game context
-            </Link>
+            <Icon name="info" /> Baseline model
           </div>
         </div>
 
-        <h1>Find your best plays</h1>
+        <h1>Baseline rankings</h1>
         <p className="sub">
-          Rank your offense against their defense. Season-based estimates, not a next-game forecast.
+          A simple, transparent formula: each play&apos;s points per possession for our offense, blended with what the
+          opponent&apos;s defense allows, and pulled toward the league average when there are few possessions. It is the
+          benchmark the ML model is measured against.
         </p>
       </div>
 
@@ -778,30 +771,11 @@ export default function MatchupPage() {
       <div className="card">
         <div className="sectionTitle">
           <h2>Choose your matchup</h2>
-          <span className="badge">{metaReady ? "Ready" : meta?._fallback ? "Data unavailable" : "Loading…"}</span>
+          {metaReady ? null : <span className="badge">{meta?._fallback ? "Data unavailable" : "Loading…"}</span>}
         </div>
 
         <div className="inputs">
           <SeasonMultiSelect seasons={recommendationSeasonsOf(meta)} value={season} onChange={setSeason} />
-
-          <label>
-            Plays to show <span className="muted" style={{ fontWeight: 400 }}>(model setting)</span>
-            <select className="input" value={k} onChange={(e) => setK(Number(e.target.value))}>
-              {[3, 5, 7, 10].map((x) => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Rank by
-            <select className="input" value={rankBy} onChange={(e) => setRankBy(e.target.value as RankBy)}>
-              <option value="ppp">Predicted PPP</option>
-              <option value="edge">Matchup edge (vs league average)</option>
-            </select>
-          </label>
 
           <label>
             Our Team

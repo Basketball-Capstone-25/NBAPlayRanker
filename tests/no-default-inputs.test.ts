@@ -13,7 +13,9 @@ describe("Baseline and Context ML start with no game inputs (SCRUM-824)", () => 
     }
     // SCRUM-987: seasons are picked with checkboxes, none ticked at first.
     expect(src).toContain("<SeasonMultiSelect seasons={recommendationSeasonsOf(meta)} value={season} onChange={setSeason} />");
-    expect(src).toContain("(model setting)");
+    // The number of plays and the ranking order are fixed, not settings.
+    expect(src).not.toContain("(model setting)");
+    expect(src).not.toContain("setRankBy");
   });
 
   it("leaves the Context ML situation blank until the coach sets it", () => {
@@ -34,6 +36,7 @@ describe("Baseline and Context ML start with no game inputs (SCRUM-824)", () => 
 describe("every other page starts with no game inputs (SCRUM-841)", () => {
   const pages = [
     "app/ui/gameplan/_components/GameplanClient.tsx",
+    "app/ui/gameplan/_components/PregamePlanClient.tsx",
     "app/ui/recommendation/_components/MatchupDashboardClient.tsx",
     "app/ui/data-explorer/DataExplorerClient.tsx",
     "app/ui/data-explorer/ShotDataExplorer.tsx",

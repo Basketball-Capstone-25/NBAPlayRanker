@@ -1,6 +1,6 @@
 "use client";
 
-// UI Layer — choose one or more completed seasons (SCRUM-987).
+// UI Layer — choose one or more past seasons (SCRUM-987).
 
 import React from "react";
 import { parseSeasonSelection, toggleSeason } from "../../../domain/season-selection";
@@ -29,7 +29,7 @@ export default function SeasonMultiSelect({
         ))}
       </div>
       <p className="muted" style={{ fontSize: 12, margin: "6px 0 0" }}>
-        Pick one or more completed seasons. Several seasons are combined by adding their possessions and points.
+        Pick the seasons that look most like today&apos;s rosters for a sharper read, or add more seasons for a bigger sample.
       </p>
     </fieldset>
   );
