@@ -446,7 +446,6 @@ export default function DataExplorerClient() {
     return (
       <div className={`page ${styles.workspace}`} style={{ paddingBottom: 56 }}>
         <header className={styles.header}>
-          <div className={styles.eyebrow}>Analyst workspace</div>
           <h1 className="h1" style={{ margin: 0 }}>Data Explorer</h1>
           <p className="muted" style={{ marginTop: 6, fontSize: 14, marginBottom: 0 }}>
             Browse and export recorded shots, including regular-season and playoff games.
@@ -477,7 +476,6 @@ export default function DataExplorerClient() {
           }}
         >
           <div>
-            <div className={styles.eyebrow}>Analyst workspace</div>
             <h1 className="h1" style={{ margin: 0 }}>
               Data Explorer
             </h1>
@@ -488,50 +486,9 @@ export default function DataExplorerClient() {
           </div>
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            {/* The CSV export lives above the preview table, next to its row limit (SCRUM-393). */}
             <Link className="btn" href="/model-metrics">
               Model Metrics
             </Link>
-          </div>
-        </div>
-
-        <div
-          style={{
-            marginTop: 12,
-            display: "flex",
-            gap: 10,
-            alignItems: "center",
-            justifyContent: "space-between",
-            flexWrap: "wrap",
-          }}
-        >
-          <p className="muted" style={{ fontSize: 12, margin: 0 }}>
-            Regular season <strong>{season || "—"}</strong> • <strong>{teamLabel}</strong> • Side{" "}
-            <strong>{side}</strong> • Showing <strong>{returnedRows}</strong> / <strong>{totalRows}</strong>{" "}
-            rows
-          </p>
-
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-            <button
-              className="btn btn--secondary"
-              type="button"
-              onClick={() => {
-                // Reset is intentionally UI-only — I’m just putting the controls back to a clean demo state.
-                setSearch("");
-                setSortKey("PPP");
-                setSortDir("desc");
-                setMinPoss(0);
-                setPlayType("");
-                setSeason("");
-                setTeam("");
-                setSide("");
-                setLimit(200);
-              }}
-              title="Reset table and filter choices"
-              disabled={loading}
-            >
-              Reset filters
-            </button>
           </div>
         </div>
       </header>
@@ -553,52 +510,26 @@ export default function DataExplorerClient() {
             flexWrap: "wrap",
           }}
         >
-          <div>
-            <h2 style={{ margin: "6px 0 4px", fontSize: 16 }}>Filters</h2>
-            <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-              Choose a season, team and play type.
-            </p>
-          </div>
-
-          <div className={styles.toolbar}>
-            <label style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
-              Search this table
-              <input
-                className="input"
-                style={{ width: 260 }}
-                placeholder="Play type / side / team…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
-
-            <label style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
-              Sort
-              <select
-                className="input"
-                style={{ width: 150 }}
-                value={sortKey}
-                onChange={(e) => setSortKey(e.target.value)}
-                disabled={!columns.length}
-              >
-                {columns.map((c) => (
-                  <option key={c.key} value={c.key}>
-                    {c.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <button
-              className="btn btn--secondary"
-              type="button"
-              onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
-              disabled={!columns.length}
-              title="Change table sort direction"
-            >
-              {sortDir === "asc" ? "Asc ↑" : "Desc ↓"}
-            </button>
-          </div>
+          <h2 style={{ margin: 0, fontSize: 16 }}>Filters</h2>
+          <button
+            className="btn btn--secondary"
+            type="button"
+            onClick={() => {
+              setSearch("");
+              setSortKey("PPP");
+              setSortDir("desc");
+              setMinPoss(0);
+              setPlayType("");
+              setSeason("");
+              setTeam("");
+              setSide("");
+              setLimit(200);
+            }}
+            title="Reset table and filter choices"
+            disabled={loading}
+          >
+            Reset filters
+          </button>
         </div>
 
         <form className="form-grid" onSubmit={(e) => e.preventDefault()} style={{ marginTop: 10 }}>
@@ -676,44 +607,6 @@ export default function DataExplorerClient() {
           </label>
         </form>
 
-        {/* KPI strip (visual helpers only) */}
-        <div className="grid" style={{ marginTop: 14 }}>
-          <div className="kpi">
-            <div className="label">Visible rows</div>
-            <div className="value">{fmtInt(viewRows.length)}</div>
-            <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-              Rows in this table.
-            </div>
-          </div>
-
-          <div className="kpi">
-            <div className="label">Total possessions</div>
-            <div className="value">{fmtInt(kpis.sumPoss)}</div>
-            <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-              Sum over visible rows.
-            </div>
-          </div>
-
-          <div className="kpi">
-            <div className="label">Avg PPP</div>
-            <div className="value">{Number.isFinite(Number(kpis.avgPPP)) ? fmtNum(kpis.avgPPP, 3) : "—"}</div>
-            <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-              Average across visible play-type rows.
-            </div>
-          </div>
-
-          <div className="kpi">
-            <div className="label">PPP range</div>
-            <div className="value">
-              {Number.isFinite(Number(kpis.minPPP)) ? fmtNum(kpis.minPPP, 3) : "—"} –{" "}
-              {Number.isFinite(Number(kpis.maxPPP)) ? fmtNum(kpis.maxPPP, 3) : "—"}
-            </div>
-            <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-              Min/Max within visible rows.
-            </div>
-          </div>
-        </div>
-
         {/* Loading / Error states */}
         {loading && (
           <p className="muted" style={{ marginTop: 14 }}>
@@ -749,20 +642,69 @@ export default function DataExplorerClient() {
           <div>
             <h2 style={{ margin: "6px 0 4px", fontSize: 16 }}>Preview table</h2>
             <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-              CSV uses the selected filters, up to 1,000 rows. Table search and sorting do not change the download.
+              CSV uses the selected filters, up to {fmtInt(Math.max(limit, 1000))} rows. Search and sort apply only to the preview.
             </p>
           </div>
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-            <span className="badge">
-              CSV row limit: {Math.max(limit, 1000)}
-            </span>
             <button className="btn" type="button" onClick={exportCsv} disabled={!season || loading || exporting || synergyBlocked} aria-busy={exporting}>
               {exporting ? "Exporting play-type rows…" : "Export play-type rows (CSV)"}
             </button>
           </div>
         </div>
 
+        <div style={{ marginTop: 12 }}>
+          <div className={styles.toolbar}>
+            <label style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
+              Search this table
+              <input
+                className="input"
+                style={{ width: 260 }}
+                placeholder="Play type / side / team…"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+              />
+            </label>
+
+            <label style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
+              Sort
+              <select
+                className="input"
+                style={{ width: 150 }}
+                value={sortKey}
+                onChange={(e) => setSortKey(e.target.value)}
+                disabled={!columns.length}
+              >
+                {columns.map((c) => (
+                  <option key={c.key} value={c.key}>
+                    {c.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            <button
+              className="btn btn--secondary"
+              type="button"
+              onClick={() => setSortDir((d) => (d === "asc" ? "desc" : "asc"))}
+              disabled={!columns.length}
+              title="Change table sort direction"
+            >
+              {sortDir === "asc" ? "Asc ↑" : "Desc ↓"}
+            </button>
+          </div>
+        </div>
+        {season && !loading && !error && !synergyBlocked ? <>
+          <p className="muted">
+            {season} · {teamLabel} · {side || "Both sides"} · {fmtInt(returnedRows)} of {fmtInt(totalRows)} rows loaded
+          </p>
+          {viewRows.length ? <div className={styles.statGrid} style={{ marginBottom: 12 }}>
+            <div className={styles.stat}><span>Visible rows</span><strong>{fmtInt(viewRows.length)}</strong></div>
+            <div className={styles.stat}><span>Possessions in view</span><strong>{fmtInt(kpis.sumPoss)}</strong></div>
+            <div className={styles.stat}><span>Avg PPP per visible row</span><strong>{fmtNum(kpis.avgPPP, 3)}</strong></div>
+            <div className={styles.stat}><span>PPP range</span><strong>{fmtNum(kpis.minPPP, 3)} – {fmtNum(kpis.maxPPP, 3)}</strong></div>
+          </div> : rows.length > 0 ? <p role="status">No preview rows match your search.</p> : null}
+        </> : null}
         {!loading && !error && viewRows.length > 0 ? (
           <div style={{ marginTop: 10, overflowX: "auto" }}>
             <table className="table">

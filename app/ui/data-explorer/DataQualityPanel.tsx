@@ -62,11 +62,11 @@ export function DataQualityReportView({ state, onRefresh }: { state: QualityStat
         </>}
       </div>
       {report && <>
+        <details open={report.status !== "pass"}>
+        <summary>View checks</summary>
         <p className="muted" style={{ fontSize: 13 }}>
           {report.dataset.name} · {report.dataset.rows.toLocaleString("en-US")} source rows · {report.dataset.seasons.length} seasons · {report.dataset.teams.length} teams
         </p>
-        <details open={report.status !== "pass"}>
-        <summary>View checks</summary>
         <p className="muted" style={{ fontSize: 13 }}>{report.dataset.scope}. Checked <time dateTime={report.generated_at}>{new Date(report.generated_at).toLocaleString()}</time>.</p>
         <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: 10 }}>
           {report.checks.map(check => <li key={check.name} style={{ borderTop: "1px solid var(--border)", paddingTop: 10 }}>
@@ -78,11 +78,11 @@ export function DataQualityReportView({ state, onRefresh }: { state: QualityStat
           </li>)}
         </ul>
         <p style={{ fontSize: 12, overflowWrap: "anywhere" }}>Dataset version: <code>{report.dataset.version}</code></p>
+        <p className="muted" style={{ fontSize: 12 }}>
+          These checks cover the play-type source, independent of preview filters. Model accuracy and the separate shot dataset have their own checks.
+        </p>
         </details>
       </>}
-      <p className="muted" style={{ fontSize: 12, marginBottom: 0 }}>
-        Checks cover all play-type source rows, regardless of the filters below. They do not measure prediction accuracy or validate the separate shot dataset.
-      </p>
     </section>
   );
 }
