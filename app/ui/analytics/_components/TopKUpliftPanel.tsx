@@ -74,8 +74,7 @@ export default function TopKUpliftPanel() {
 
   return <section aria-labelledby="uplift-heading">
     <h2 id="uplift-heading">Top-K uplift</h2>
-    <p className="muted">How much better the recommended Top-K play types score than the team&apos;s own season average,
-      in points per possession (PPP). Positive means the shortlist beats the team&apos;s usual offense.</p>
+    <p className="muted">Compare the shortlist’s modeled points per possession with the team’s recorded season average. A positive difference means the shortlist scored higher in the model.</p>
     <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "end" }}>
       {select("Season", season, seasons, setSeason, "Choose a season")}
       {select("Our team", our, teams, setOur, "Choose our team")}

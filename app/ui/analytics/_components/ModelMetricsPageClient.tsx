@@ -319,12 +319,6 @@ export default function ModelMetricsPage() {
     return "Loading…";
   }, [error, loading, loadingPipeline, loadingHoldout, loadingTuning]);
 
-  const topBadge = useMemo(() => {
-    if (!bestModel) return null;
-    const rmse = safeNum(bestModel.RMSE_mean);
-    return `Best holdout: ${prettyModelName(bestModel.model)} (RMSE ${fmt(rmse, 3)} PPP)`;
-  }, [bestModel]);
-
   const pillStyle = (active: boolean) => ({
     padding: "8px 12px",
     borderRadius: 999,
@@ -341,7 +335,6 @@ export default function ModelMetricsPage() {
   return (
     <section className={`card ${styles.workspace}`} style={{ padding: 0, overflow: "hidden" }}>
       <div className={styles.header}>
-        <div className={styles.eyebrow}>Model evaluation</div>
         <div
           style={{
             display: "flex",
@@ -357,22 +350,9 @@ export default function ModelMetricsPage() {
             </h1>
 
             <p className="muted" style={{ fontSize: 14, margin: "6px 0 0" }}>
-              Compare prediction error across models and inspect how each result was tested.
+              Compare how closely each model estimates points per possession (PPP).
             </p>
 
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-              <span className="badge blue" style={{ background: "rgba(29, 66, 138, 0.12)", color: "rgba(29,66,138,0.95)" }}>
-                PPP target
-              </span>
-              <span className="badge" style={{ background: "rgba(15, 23, 42, 0.06)" }}>
-                Season holdout
-              </span>
-              {topBadge ? (
-                <span className="badge blue" style={{ background: "rgba(59,130,246,0.12)", color: "rgba(30,64,175,0.95)" }}>
-                  {topBadge}
-                </span>
-              ) : null}
-            </div>
           </div>
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -572,41 +552,14 @@ export default function ModelMetricsPage() {
               <div style={{ marginTop: 14 }}>
                 <h2 style={{ margin: "8px 0 6px", fontSize: 16, fontWeight: 900 }}>Holdout scan</h2>
                 <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-                  Running season holdout… (this step computes the table + bars)
+                  Calculating holdout scores…
                 </p>
               </div>
             ) : null}
 
-            {/* KPI strip */}
-            <div className="grid" style={{ marginTop: 2 }}>
-              <div className="kpi">
-                <div className="label">What’s being predicted</div>
-                <div className="value" style={{ fontSize: 16, fontWeight: 900 }}>
-                  Play Type PPP
-                </div>
-                <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                  Points per possession by play type (team-level).
-                </div>
-              </div>
-
-              <div className="kpi">
-                <div className="label">Holdout method</div>
-                <div className="value" style={{ fontSize: 16, fontWeight: 900 }}>
-                  Season splits
-                </div>
-                <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                  Training and test rows use separate season groups.
-                </div>
-              </div>
-
-              <div className="kpi">
-                <div className="label">Folds</div>
-                <div className="value">{holdoutSplitsLabel}</div>
-                <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                  More folds = more repeated testing.
-                </div>
-              </div>
-            </div>
+            {rows.length > 0 && <p className="muted" style={{ fontSize: 13 }}>
+              Team play-type PPP · {holdoutSplitsLabel} season folds · Training and test seasons are separate.
+            </p>}
 
             {/* Model comparison panel */}
             <details
@@ -1028,7 +981,7 @@ export default function ModelMetricsPage() {
               <div>
                 <h2 style={{ margin: "2px 0 6px", fontSize: 18, fontWeight: 900 }}>Traceability</h2>
                 <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                  For the committee: what ran where, and what data steps were applied.
+                  Data sources, preparation steps and services behind the scores.
                 </p>
               </div>
               <button className="btn" type="button" onClick={() => setTab("scoreboard")}>
@@ -1043,8 +996,8 @@ export default function ModelMetricsPage() {
                 </div>
                 <ul className="muted" style={{ fontSize: 13, paddingLeft: 18, marginTop: 10 }}>
                   <li>Data Explorer: view dataset + columns used</li>
-                  <li>Matchup (Baseline): explainable baseline scoring</li>
-                  <li>Context Simulator (AI): ML-based context adjustments</li>
+                  <li>Baseline: five plays ranked by predicted PPP</li>
+                  <li>Game context: rankings adjusted for the game situation</li>
                   <li>Model Performance: holdout metrics + interpretation</li>
                   <li>Statistical Analysis: EDA + selection + tuning evidence</li>
                 </ul>
@@ -1084,15 +1037,6 @@ export default function ModelMetricsPage() {
               </div>
             </div>
 
-            <div style={{ marginTop: 12 }}>
-              <h3 style={{ margin: "8px 0 6px", fontSize: 16, fontWeight: 900 }}>Defense </h3>
-              <ol className="muted" style={{ fontSize: 13, paddingLeft: 18, margin: 0 }}>
-                <li>We compared baseline vs ML — not one default model.</li>
-                <li>Season holdout compares models retrospectively; it does not prove future accuracy.</li>
-                <li>We show tuning evidence (features + params) for transparency.</li>
-                <li>We explain improvements in basketball terms (PPP error → points per possessions).</li>
-              </ol>
-            </div>
           </>
         ) : null}
       </div>

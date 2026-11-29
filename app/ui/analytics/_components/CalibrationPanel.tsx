@@ -72,16 +72,18 @@ export default function CalibrationPanel({ nSplits }: { nSplits: number }) {
             <td>{format(bin.mean_predicted_ppp)}</td><td>{format(bin.mean_realized_ppp)}</td><td>{format(bin.bias_ppp)}</td>
           </tr>)}</tbody>
         </table></div>
-        <h3>Evaluation provenance</h3>
-        <p>{report.evaluation.method}; Ridge alpha {report.evaluation.model_parameters.alpha}.
-          Scaling uses {report.evaluation.scaler_fit}. {report.evaluation.weighting}.</p>
-        <div style={{ overflowX: "auto" }}><table className="table">
-          <caption>Each held-out season is strictly later than its training seasons.</caption>
-          <thead><tr><th scope="col">Training seasons</th><th scope="col">Test season</th><th scope="col">Test rows</th><th scope="col">Bias (PPP)</th><th scope="col">RMSE (PPP)</th></tr></thead>
-          <tbody>{report.folds.map(fold => <tr key={fold.test_season}>
-            <td>{fold.train_seasons.join(", ")}</td><td>{fold.test_season}</td><td>{fold.count}</td><td>{format(fold.bias_ppp)}</td><td>{format(fold.rmse_ppp)}</td>
-          </tr>)}</tbody>
-        </table></div>
+        <details>
+          <summary>Training seasons and evaluation method</summary>
+          <p>{report.evaluation.method}; Ridge alpha {report.evaluation.model_parameters.alpha}.
+            Scaling uses {report.evaluation.scaler_fit}. {report.evaluation.weighting}.</p>
+          <div style={{ overflowX: "auto" }}><table className="table">
+            <caption>Each held-out season is strictly later than its training seasons.</caption>
+            <thead><tr><th scope="col">Training seasons</th><th scope="col">Test season</th><th scope="col">Test rows</th><th scope="col">Bias (PPP)</th><th scope="col">RMSE (PPP)</th></tr></thead>
+            <tbody>{report.folds.map(fold => <tr key={fold.test_season}>
+              <td>{fold.train_seasons.join(", ")}</td><td>{fold.test_season}</td><td>{fold.count}</td><td>{format(fold.bias_ppp)}</td><td>{format(fold.rmse_ppp)}</td>
+            </tr>)}</tbody>
+          </table></div>
+        </details>
         <ul className="muted">{report.warnings.map(warning => <li key={warning}>{warning}</li>)}</ul>
       </>}
   </section>;
