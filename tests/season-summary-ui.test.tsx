@@ -18,10 +18,11 @@ const report: SummaryData = {
 };
 
 describe("season summary display", () => {
-  it("separates modeled and observed values, retaining a negative difference and full-season usage", () => {
+  it("shows how often the ranked plays were used, without the modeled PPP tiles", () => {
     const html = renderToStaticMarkup(<SeasonSummaryResults data={report} />);
-    for (const text of ["Observed team PPP", "1.700", "Modeled Top-K PPP", "0.900", "-0.800", "25.0%", "400", "1. Cut", "100 poss.", "2024-25 regular season", "not measured improvement or a forecast"])
+    for (const text of ["25.0%", "400", "1. Cut", "100 poss.", "2024-25 regular season"])
       expect(html).toContain(text);
+    expect(html).not.toContain("Modeled Top-K PPP");
     expect(html).not.toContain("100.0%");
     expect(html).toContain("width:25%");
     expect(html).toContain("Usage = play-type possessions ÷ all recorded offensive play-type possessions × 100");
