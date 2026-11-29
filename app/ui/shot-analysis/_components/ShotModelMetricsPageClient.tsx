@@ -44,14 +44,12 @@ export function ShotMetricsContent({ data, loading, error, onReload }: {
   }
   return <>
     <header className={styles.header}>
-      <div className={styles.eyebrow}>Model evaluation</div>
       <h1 className="h1">Shot Model Metrics</h1>
-      <p>Compare how well the models estimate points for a proposed shot.</p>
-      <p className={styles.notice}>Shot location and type must be supplied. These results do not measure pre-possession forecasts.</p>
-      <div style={{ display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-        <Link className="btn" href="/shot-plan">Shot Plan</Link>
-        <Link className="btn" href="/shot-statistical-analysis">Shot Statistical Analysis</Link>
+      <p>Errors are in points per shot, given its location and type. These results do not measure pre-possession forecasts.</p>
+      <div className={styles.toolbar}>
         <button type="button" className="btn btn--secondary" disabled={loading} onClick={onReload}>{loading ? "Loading results…" : "Reload results"}</button>
+        <Link href="/shot-plan">Shot Plan</Link>
+        <Link href="/shot-statistical-analysis">Shot Statistical Analysis</Link>
       </div>
     </header>
     {loading ? <p role="status" className="card">Loading saved results…</p> : error ?
@@ -61,7 +59,7 @@ export function ShotMetricsContent({ data, loading, error, onReload }: {
         <section className="card">
           <h2>Training-season cross-validation</h2>
           {best && <p>{shotModelName(best.model)} had the lowest average prediction error across {data?.n_splits} groups of games.</p>}
-          <p className="muted">RMSE and MAE measure error in points per shot; lower is better. R² measures improvement over predicting the mean; higher is better.</p>
+          <p className="muted">Lower RMSE and MAE are better. Higher R² is better.</p>
           <div style={{ overflowX: "auto" }}><table className="table">
             <thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th><th scope="col">R²</th></tr></thead>
             <tbody>{rows.map(row => <tr key={row.model}><th scope="row">{shotModelName(row.model)}</th><td>{fmt(row.RMSE_mean)}</td><td>{fmt(row.MAE_mean)}</td><td>{fmt(row.R2_mean)}</td></tr>)}</tbody>
@@ -71,11 +69,10 @@ export function ShotMetricsContent({ data, loading, error, onReload }: {
               <a className="btn btn--secondary" href={`/api/exports/shot-metrics?version=${data.source_sha256}`} target="_blank" rel="noopener noreferrer">Export training results (CSV)</a>}
             <button type="button" className="btn btn--secondary" disabled={!best} onClick={copySummary}>Copy training summary</button>
           </div>
-          <p role="status">{copyStatus}</p>
+          <div role="status">{copyStatus}</div>
           <details>
             <summary>Evaluation details</summary>
-            <p>Saved results use five folds grouped by game. Model fitting runs separately; reloading this page only retrieves the saved evaluation.</p>
-            <p>Mean ± standard deviation across training folds:</p>
+            <p>Folds are grouped by game. The table shows each mean and its standard deviation. R² compares the model with predicting the mean. Reload retrieves the saved results.</p>
             <div style={{ overflowX: "auto" }}><table className="table">
               <thead><tr><th scope="col">Model</th><th scope="col">RMSE</th><th scope="col">MAE</th><th scope="col">R²</th></tr></thead>
               <tbody>{rows.map(row => <tr key={row.model}><th scope="row">{shotModelName(row.model)}</th><td>{fmt(row.RMSE_mean)} ± {fmt(row.RMSE_std)}</td><td>{fmt(row.MAE_mean)} ± {fmt(row.MAE_std)}</td><td>{fmt(row.R2_mean)} ± {fmt(row.R2_std)}</td></tr>)}</tbody>
