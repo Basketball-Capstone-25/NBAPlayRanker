@@ -9,7 +9,7 @@ import { LatestRequest } from "../../../infrastructure/latest-request";
 import ReportExport from "../../_shared/components/ReportExport";
 import SeasonMultiSelect from "../../_shared/components/SeasonMultiSelect";
 import { linkedSeasons, seasonSelectionLabel } from "../../../domain/season-selection";
-import RankedPlayList from "./RankedPlayList";
+import RankedPlayList, { shotLabel } from "./RankedPlayList";
 import VoiceSituationButton from "./VoiceSituationButton";
 import PlayerMadeShotsPanel from "./PlayerMadeShotsPanel";
 import type { SituationField, VoiceSituation } from "../../../domain/voice-situation";
@@ -563,6 +563,22 @@ function ContextInner() {
           display: grid;
           gap: 6px;
         }
+        .pinnedShots {
+          display: grid;
+          gap: 4px;
+          margin: 4px 0;
+        }
+        .pinnedShot {
+          font-size: 13px;
+          padding: 4px 8px;
+          border-radius: 8px;
+          background: #fff;
+          border: 1px solid #e3def7;
+        }
+        .pinnedShotBest {
+          border-color: #6950d4;
+          font-weight: 700;
+        }
         .pinnedName {
           font-size: 20px;
           font-weight: 800;
@@ -1030,6 +1046,14 @@ function ContextInner() {
                   <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>#1 · Usual top pick</span>
                   <span className="pinnedName">{displayRows[0].playType}</span>
                   <span>{Number(displayRows[0].finalPPP_display).toFixed(2)} expected PPP</span>
+                  {displayRows[0].shotOptions?.length ? (
+                    <div className="pinnedShots" data-testid="pinned-best-shots">
+                      <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>Best shots</span>
+                      {displayRows[0].shotOptions.map((shot, j) => (
+                        <span key={`${shot.shot_type}-${shot.points}`} className={j === 0 ? "pinnedShot pinnedShotBest" : "pinnedShot"}>{shotLabel(shot)}</span>
+                      ))}
+                    </div>
+                  ) : null}
                   <span className="muted" style={{ fontSize: 13 }}>
                     This play leads in most matchups, so it stays here and the list focuses on the next best options.
                   </span>
