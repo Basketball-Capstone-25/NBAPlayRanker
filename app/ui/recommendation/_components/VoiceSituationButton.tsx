@@ -49,6 +49,9 @@ export function voiceErrorMessage(error?: string): string {
 }
 
 /** Speak the situation: records speech, parses it, and passes back only the fields understood. */
+/** Listening stops on its own after this long. */
+export const VOICE_CUTOFF_MS = 10_000;
+
 export default function VoiceSituationButton({
   onResult,
   parse = parseSpokenSituation,
@@ -63,6 +66,8 @@ export default function VoiceSituationButton({
   const [status, setStatus] = useState<Status>("idle");
   const [message, setMessage] = useState("");
   const recognitionRef = useRef<Recognition | null>(null);
+  const cutoffRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => { if (cutoffRef.current) clearTimeout(cutoffRef.current); }, []);
 
   useEffect(() => {
     if (supportedOverride === undefined) setSupported(speechRecognitionFor(window as never) !== null);
@@ -99,11 +104,17 @@ export default function VoiceSituationButton({
       setMessage(voiceErrorMessage(event.error));
       setStatus("idle");
     };
-    recognition.onend = () => setStatus((s) => (s === "listening" ? "idle" : s));
+    recognition.onend = () => {
+      if (cutoffRef.current) clearTimeout(cutoffRef.current);
+      setStatus((s) => (s === "listening" ? "idle" : s));
+    };
     recognitionRef.current = recognition;
     setMessage("");
     setStatus("listening");
     recognition.start();
+    // Stop listening after a short phrase so the microphone never stays open.
+    if (cutoffRef.current) clearTimeout(cutoffRef.current);
+    cutoffRef.current = setTimeout(() => recognition.stop(), VOICE_CUTOFF_MS);
   }
 
   function stop() {
@@ -129,7 +140,7 @@ export default function VoiceSituationButton({
         style={{ display: "inline-flex", alignItems: "center", gap: 6 }}
       >
         <MicIcon />
-        {status === "listening" ? "Listening… tap to stop" : status === "parsing" ? "Understanding…" : "Speak the situation"}
+        {status === "listening" ? "Listening (up to 10 s)… tap to stop" : status === "parsing" ? "Understanding…" : "Speak the situation"}
       </button>
       <span className="muted" style={{ fontSize: 12 }}>
         For example: “down 3, 40 seconds left, fourth quarter”
