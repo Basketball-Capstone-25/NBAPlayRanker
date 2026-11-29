@@ -47,12 +47,12 @@ function linkedValue(value: string | null, allowed: string[]) {
   return value && allowed.includes(value) ? value : "";
 }
 
-/** Situation buttons: late-clock spots where the Stage 2 shot model re-orders the plays. */
+/** Situation buttons. For TOR vs UTA (2024-25 + 2025-26) each one puts a different play
+ *  at the top of the "Next best plays" list (Post-up, Spot-up, Off screen). */
 const CLUTCH_PRESETS = [
-  { label: "Down 3 • 0:30 • Q4", margin: -3, period: 4, time: 30, text: "Down 3 with 30 seconds left in the 4th." },
-  { label: "Down 1 • 0:30 • Q4", margin: -1, period: 4, time: 30, text: "Down 1 with 30 seconds left in the 4th." },
-  { label: "Tied • 0:05 • Q4", margin: 0, period: 4, time: 5, text: "Tied with 5 seconds left in the 4th. Last shot." },
-  { label: "Tied • 0:20 • OT", margin: 0, period: 5, time: 20, text: "Tied with 20 seconds left in overtime." },
+  { label: "Down 9 • 0:30 • Q4", margin: -9, period: 4, time: 30, text: "Down 9 with 30 seconds left in the 4th." },
+  { label: "Up 15 • 1:00 • OT", margin: 15, period: 5, time: 60, text: "Up 15 with 1:00 left in overtime." },
+  { label: "Down 5 • 3:30 • OT", margin: -5, period: 5, time: 210, text: "Down 5 with 3:30 left in overtime." },
 ] as const;
 
 function secondsToClock(sec: number) {
@@ -815,8 +815,6 @@ function ContextInner() {
         <h1>Find the right play for this moment</h1>
         <p className="sub">Choose a matchup, add the score and clock, then compare your options.</p>
 
-        {/* Late-clock situations where the shot model moves the order the most
-            (docs/model/context-response.json: the order changed in 96-100% of sampled matchups). */}
         <div className="presetRow">
           {CLUTCH_PRESETS.map((p) => (
             <button key={p.label} className="chipBtn" type="button" onClick={() => applyPreset(p)}>
