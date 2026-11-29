@@ -35,7 +35,7 @@ describe("#1 play highlight (SCRUM-496)", () => {
     // SCRUM-795: Context ML passes its top picks to the large ranked list.
     const context = readFileSync(`${dir}/ContextPageClient.tsx`, "utf8");
     expect(context).toContain("topPickIndexes(");
-    expect(context).toContain("tied={topTied}");
+    expect(context).toContain('data-testid="pinned-top-pick"');
     const list = readFileSync(`${dir}/RankedPlayList.tsx`, "utf8");
     expect(list).toContain("topPickRow");
     expect(list).toContain("<TopPickBadge tied={tied} />");

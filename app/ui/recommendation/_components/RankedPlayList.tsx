@@ -51,6 +51,7 @@ export default function RankedPlayList({
   current,
   topPicks,
   tied = false,
+  startRank = 1,
 }: {
   plays: readonly RankedPlay[];
   /** False while the situation has changed and new results are loading. */
@@ -58,6 +59,8 @@ export default function RankedPlayList({
   /** Indexes of the #1 play, or of every play tied for #1. */
   topPicks: ReadonlySet<number>;
   tied?: boolean;
+  /** Number shown on the first row, e.g. 2 when #1 is shown separately. */
+  startRank?: number;
 }) {
   if (plays.length === 0) return null;
   return (
@@ -66,9 +69,9 @@ export default function RankedPlayList({
         const top = topPicks.has(i);
         return (
           <li className={top ? `${styles.play} topPickRow` : styles.play} key={`${play.playType}-${i}`}>
-            <span className={styles.rank}>{i + 1}</span>
+            <span className={styles.rank}>{i + startRank}</span>
             <div>
-              {i === 0 ? (
+              {i === 0 && startRank === 1 ? (
                 <TopPickCall className={styles.call} rows={plays.map((p) => ({ playType: p.playType }))} current={current} />
               ) : null}
               <div className={styles.playName}>

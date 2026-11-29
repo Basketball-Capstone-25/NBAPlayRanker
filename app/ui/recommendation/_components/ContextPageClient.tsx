@@ -2,7 +2,6 @@
 
 "use client";
 
-import Link from "next/link";
 import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { contextRank, fetchMetaOptions, recommendationSeasonsOf, type RankBy } from "../../../services/recommendation";
@@ -47,6 +46,14 @@ function fmt(n: any, digits = 3) {
 function linkedValue(value: string | null, allowed: string[]) {
   return value && allowed.includes(value) ? value : "";
 }
+
+/** Situation buttons: late-clock spots where the Stage 2 shot model re-orders the plays. */
+const CLUTCH_PRESETS = [
+  { label: "Down 3 • 0:30 • Q4", margin: -3, period: 4, time: 30, text: "Down 3 with 30 seconds left in the 4th." },
+  { label: "Down 1 • 0:30 • Q4", margin: -1, period: 4, time: 30, text: "Down 1 with 30 seconds left in the 4th." },
+  { label: "Tied • 0:05 • Q4", margin: 0, period: 4, time: 5, text: "Tied with 5 seconds left in the 4th. Last shot." },
+  { label: "Tied • 0:20 • OT", margin: 0, period: 5, time: 20, text: "Tied with 20 seconds left in overtime." },
+] as const;
 
 function secondsToClock(sec: number) {
   const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -183,9 +190,9 @@ function ContextInner() {
   const [season, setSeason] = useState("");
   const [our, setOur] = useState("");
   const [opp, setOpp] = useState("");
-  const [k, setK] = useState(5);
-  // SCRUM-978: expected PPP is the default order; edge is an option.
-  const [rankBy, setRankBy] = useState<RankBy>("ppp");
+  // Fixed for coaches: the top pick plus the next five, ranked by expected PPP.
+  const k = 6;
+  const rankBy = "ppp" as RankBy;
 
   // Game situation: blank until the coach sets it (SCRUM-824).
   const [marginIn, setMarginIn] = useState<number | null>(null);
@@ -201,8 +208,8 @@ function ContextInner() {
   const period = periodIn ?? 1;
   const timeRemaining = timeIn ?? 720;
 
-
-  const [liveMode, setLiveMode] = useState(false);
+  // Exact clock entry (m:ss) next to the slider, which moves in 10-second steps.
+  const [clockText, setClockText] = useState("");
 
   // Details toggle (hidden by default, matches “finished app” feel)
   const [showBreakdown, setShowBreakdown] = useState(false);
@@ -221,8 +228,6 @@ function ContextInner() {
   const requestsRef = useRef(new LatestRequest());
   const lastAttemptedKeyRef = useRef("");
 
-  const liveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
   useEffect(() => {
     let cancelled = false;
 
@@ -235,7 +240,6 @@ function ContextInner() {
         const qsSeason = params.get("season") ?? "";
         const qsOur = params.get("our") ?? "";
         const qsOpp = params.get("opp") ?? "";
-        const qsK = params.get("k") ?? "";
 
         const linkedSeason = linkedSeasons(qsSeason, recommendationSeasonsOf(m));
         const linkedOur = linkedValue(qsOur, m.teams ?? []);
@@ -250,7 +254,6 @@ function ContextInner() {
         setOur((prev) => prev || linkedOur);
         setOpp((prev) => prev || linkedOpp);
 
-        if (qsK && Number.isFinite(Number(qsK))) setK(Math.min(10, Math.max(1, Number(qsK))));
         if (qsMargin && Number.isFinite(Number(qsMargin))) setMarginIn(Number(qsMargin));
         if (qsPeriod && Number.isFinite(Number(qsPeriod))) setPeriodIn(Number(qsPeriod));
         if (qsTime && Number.isFinite(Number(qsTime))) setTimeIn(Number(qsTime));
@@ -285,10 +288,17 @@ function ContextInner() {
     return situationSet;
   }, [metaReady, season, our, opp, situationSet]);
 
-  const baselineHref = useMemo(() => {
-    const qs = new URLSearchParams({ season, our, opp, k: String(k) });
-    return `/matchup?${qs.toString()}`;
-  }, [season, our, opp, k]);
+  // Required inputs that are still missing, named for the message beside Run.
+  const missing = useMemo(() => {
+    const out: string[] = [];
+    if (!season) out.push("season");
+    if (!our) out.push("our team");
+    if (!opp) out.push("opponent");
+    if (marginIn === null) out.push("score margin");
+    if (periodIn === null) out.push("period");
+    if (timeIn === null) out.push("time remaining");
+    return out;
+  }, [season, our, opp, marginIn, periodIn, timeIn]);
 
   const matchupChip = useMemo(() => {
     const ourName = meta.teamNames?.[our];
@@ -303,7 +313,6 @@ function ContextInner() {
       season,
       our,
       opp,
-      k: String(k),
       ...(marginIn !== null ? { margin: String(marginIn) } : {}),
       ...(periodIn !== null ? { period: String(periodIn) } : {}),
       ...(timeIn !== null ? { timeRemaining: String(timeIn) } : {}),
@@ -360,21 +369,20 @@ function ContextInner() {
   }
 
 
+  // Keep the m:ss box in step with the slider, voice input and presets.
   useEffect(() => {
-    if (!liveMode) return;
-    if (!canRun) return;
-    if (loading || lastAttemptedKeyRef.current === currentKey) return;
+    setClockText(timeIn === null ? "" : secondsToClock(timeIn));
+  }, [timeIn]);
 
-    if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
-    liveTimerRef.current = setTimeout(() => {
-      runContext();
-    }, 450);
-
-    return () => {
-      if (liveTimerRef.current) clearTimeout(liveTimerRef.current);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [liveMode, currentKey, canRun, loading]);
+  function applyClockText(text: string) {
+    const t = text.trim();
+    if (!t) return;
+    const parts = t.split(":");
+    const secs = parts.length === 2 ? Number(parts[0]) * 60 + Number(parts[1]) : Number(t);
+    const max = periodIn === 5 ? 300 : 720;
+    if (Number.isFinite(secs) && secs >= 0) setTimeIn(Math.min(max, Math.round(secs)));
+    else setClockText(timeIn === null ? "" : secondsToClock(timeIn));
+  }
 
   // SCRUM-991: the PPP shown is the stacked model's own prediction (Stage 1 x Stage 2);
   // nothing is added in the browser.
@@ -525,8 +533,48 @@ function ContextInner() {
         label {
           display: grid;
           gap: 6px;
-          font-size: 12px;
-          color: rgba(15, 23, 42, 0.8);
+          font-size: 13px;
+          font-weight: 700;
+          color: rgba(15, 23, 42, 0.9);
+        }
+        label .input {
+          font-weight: 400;
+        }
+        .missing {
+          margin: 8px 0 0;
+          font-size: 13px;
+          color: #8a5a00;
+        }
+        .resultsLayout {
+          display: grid;
+          gap: 14px;
+        }
+        @media (min-width: 900px) {
+          .resultsLayout {
+            grid-template-columns: minmax(0, 1fr) 280px;
+            align-items: start;
+          }
+        }
+        .pinned {
+          border: 1px solid #e3def7;
+          background: #f8f6ff;
+          border-radius: 14px;
+          padding: 14px;
+          display: grid;
+          gap: 6px;
+        }
+        .pinnedName {
+          font-size: 20px;
+          font-weight: 800;
+        }
+        .clockNote {
+          border-left: 3px solid #f59e0b;
+          background: #fffaf0;
+          border-radius: 8px;
+          padding: 10px 12px;
+          font-size: 13px;
+          line-height: 1.5;
+          margin: 0 0 12px;
         }
 
         .input {
@@ -764,80 +812,17 @@ function ContextInner() {
 
       {/* Header */}
       <div className="hero">
-        <div className="heroTop">
-          <div className="badge">
-            <Icon name="spark" /> In-game planning
-          </div>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <Link className="btn" href={baselineHref}>
-              Compare Baseline
-            </Link>
-            <Link className="btn" href="/gameplan">
-              Gameplan
-            </Link>
-          </div>
-        </div>
-
         <h1>Find the right play for this moment</h1>
         <p className="sub">Choose a matchup, add the score and clock, then compare your options.</p>
 
+        {/* Late-clock situations where the shot model moves the order the most
+            (docs/model/context-response.json: the order changed in 96-100% of sampled matchups). */}
         <div className="presetRow">
-          <button
-            className="chipBtn"
-            type="button"
-            onClick={() =>
-              applyPreset({
-                margin: -2,
-                period: 4,
-                time: 180,
-                text: "Down 2 with 3:00 left in the 4th. We need a good look. After timeout.",
-              })
-            }
-          >
-            Down 2 • 3:00 • Q4
-          </button>
-          <button
-            className="chipBtn"
-            type="button"
-            onClick={() =>
-              applyPreset({
-                margin: -6,
-                period: 4,
-                time: 120,
-                text: "Down 6 with 2:00 left in the 4th. Need quick scores.",
-              })
-            }
-          >
-            Down 6 • 2:00 • Q4
-          </button>
-          <button
-            className="chipBtn"
-            type="button"
-            onClick={() =>
-              applyPreset({
-                margin: +4,
-                period: 4,
-                time: 90,
-                text: "Up 4 with 1:30 left in the 4th. Protect the lead and get a solid look.",
-              })
-            }
-          >
-            Up 4 • 1:30 • Q4
-          </button>
-          <button
-            className="chipBtn"
-            type="button"
-            onClick={() =>
-              applyPreset({
-                margin: 0,
-                period: 5,
-                time: 120,
-                text: "Tie game in OT. Need a reliable shot and good rebounding positions.",
-              })
-            }
-          >
-            Tie • 2:00 • OT
-          </button>
+          {CLUTCH_PRESETS.map((p) => (
+            <button key={p.label} className="chipBtn" type="button" onClick={() => applyPreset(p)}>
+              {p.label}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -845,30 +830,11 @@ function ContextInner() {
       <div className="card">
         <div className="sectionTitle">
           <h2>Choose your matchup</h2>
-          <span className="badge">{metaReady ? "Ready" : meta?._fallback ? "Data unavailable" : "Loading…"}</span>
+          {metaReady ? null : <span className="badge">{meta?._fallback ? "Data unavailable" : "Loading…"}</span>}
         </div>
 
         <div className="inputs">
           <SeasonMultiSelect seasons={recommendationSeasonsOf(meta)} value={season} onChange={setSeason} />
-
-          <label>
-            Plays to show <span className="muted" style={{ fontWeight: 400 }}>(model setting)</span>
-            <select className="input" value={k} onChange={(e) => setK(Number(e.target.value))}>
-              {[3, 5, 7, 10].map((x) => (
-                <option key={x} value={x}>
-                  {x}
-                </option>
-              ))}
-            </select>
-          </label>
-
-          <label>
-            Rank by
-            <select className="input" value={rankBy} onChange={(e) => setRankBy(e.target.value as RankBy)}>
-              <option value="ppp">Expected PPP</option>
-              <option value="edge">Matchup edge (vs league average)</option>
-            </select>
-          </label>
 
           <label>
             Our team
@@ -964,10 +930,21 @@ function ContextInner() {
               onChange={(e) => setTimeIn(Number(e.target.value))}
             />
 
-            <div style={{ display: "flex", justifyContent: "space-between", gap: 10, flexWrap: "wrap" }}>
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
               <div className="muted">
-                <Icon name="clock" /> <strong>{timeIn === null ? "Not set: drag to the time left" : secondsToClock(timeRemaining)}</strong>
+                <Icon name="clock" /> <strong>{timeIn === null ? "Not set: drag or type the time left" : secondsToClock(timeRemaining)}</strong>
               </div>
+              <input
+                className="input"
+                aria-label="Exact time remaining (m:ss)"
+                placeholder="m:ss, e.g. 0:04"
+                inputMode="numeric"
+                style={needsHand("timeRemaining", timeIn) ? { width: 130, ...handStyle } : { width: 130 }}
+                value={clockText}
+                onChange={(e) => setClockText(e.target.value)}
+                onBlur={(e) => applyClockText(e.target.value)}
+                onKeyDown={(e) => { if (e.key === "Enter") applyClockText((e.target as HTMLInputElement).value); }}
+              />
             </div>
           </div>
         </div>
@@ -982,15 +959,6 @@ function ContextInner() {
             </div>
             <textarea className="input" aria-label="Situation notes" placeholder="Optional notes, for example: need a good look after the timeout." value={situationText} onChange={(e) => setSituationText(e.target.value)} />
           </div>
-
-          <details className="advanced">
-            <summary>Live updates</summary>
-            <p className="muted">The ranking comes only from the two model stages; there are no manual adjustments.</p>
-            <label className="muted" style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
-              <input type="checkbox" checked={liveMode} onChange={(e) => setLiveMode(e.target.checked)} />
-              Live mode
-            </label>
-          </details>
         </div>
 
         <div className="row" style={{ marginTop: 10, paddingTop: 10 }}>
@@ -1012,6 +980,11 @@ function ContextInner() {
           </div>
         </div>
 
+        {missing.length && metaReady ? (
+          <p className="missing" role="status" data-testid="missing-inputs">
+            To run, add: {missing.join(", ")}.
+          </p>
+        ) : null}
         {error ? <div className="error" role="alert">{error}</div> : null}
         {toast ? <div className="toast" role="status">{toast}</div> : null}
 
@@ -1021,38 +994,55 @@ function ContextInner() {
               ? `${matchupChip} • ${period >= 5 ? "OT" : `Q${period}`} • ${secondsToClock(timeRemaining)} • margin ${margin >= 0 ? `+${margin}` : margin}`
               : "Choose the matchup and the game situation, then run."}
           </span>
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <Link className="btn" href={baselineHref}>
-              Compare Baseline
-            </Link>
-          </div>
         </div>
       </div>
 
       {/* Results */}
       <ContextResults current={loadedKey === currentKey && !loading && !error} loading={loading} hasRows={displayRows.length > 0} matchupLabel={`${our} vs ${opp} • ${seasonSelectionLabel(season)}`} rankBy={rankBy}>
-            {/* SCRUM-795: one large list, same style the Quick-Call screen used. */}
-            <RankedPlayList
-              plays={displayRows.map((r) => ({
-                playType: r.playType,
-                ppp: Number(r.finalPPP_display),
-                edge: r.edge_display,
-                leagueRef: r.leagueRef,
-                shotZone: r.shotZone,
-                reason: contextReason(Number(r.deltaPPP_display), r.contextLabel),
-                stage1Ppp: r.mlPPP,
-                contextMult: r.contextMult,
-                shots: r.shotOptions,
-              }))}
-              current={resultsCurrent}
-              topPicks={topPicks}
-              tied={topTied}
-            />
-            {topTied ? (
-              <p className="muted" style={{ fontSize: 12, marginTop: 8 }} data-testid="top-pick-tie">
-                #1 is tied with {[...topPicks].slice(1).map((i) => displayRows[i].playType).join(", ")} on {rankBy === "edge" ? "edge" : "expected PPP"}
+            {timeIn !== null && timeIn <= 30 ? (
+              <p className="clockNote" data-testid="clock-note">
+                <strong>Short clock.</strong> With {secondsToClock(timeRemaining)} left, favour plays that set up quickly
+                (spot-up, cut, transition, a quick pick and roll) over plays that need more time to run (post-ups,
+                off-screen actions, handoffs), even when their expected PPP is a little higher.
               </p>
             ) : null}
+            <div className="resultsLayout">
+              <div>
+                <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>Next best plays</h3>
+                {/* SCRUM-795: one large list, same style the Quick-Call screen used. */}
+                <RankedPlayList
+                  plays={displayRows.slice(1).map((r) => ({
+                    playType: r.playType,
+                    ppp: Number(r.finalPPP_display),
+                    edge: r.edge_display,
+                    leagueRef: r.leagueRef,
+                    shotZone: r.shotZone,
+                    reason: contextReason(Number(r.deltaPPP_display), r.contextLabel),
+                    stage1Ppp: r.mlPPP,
+                    contextMult: r.contextMult,
+                    shots: r.shotOptions,
+                  }))}
+                  current={resultsCurrent}
+                  topPicks={new Set<number>()}
+                  startRank={2}
+                />
+              </div>
+              {displayRows[0] ? (
+                <aside className="pinned" data-testid="pinned-top-pick">
+                  <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>#1 · Usual top pick</span>
+                  <span className="pinnedName">{displayRows[0].playType}</span>
+                  <span>{Number(displayRows[0].finalPPP_display).toFixed(2)} expected PPP</span>
+                  <span className="muted" style={{ fontSize: 13 }}>
+                    This play leads in most matchups, so it stays here and the list focuses on the next best options.
+                  </span>
+                  {topTied ? (
+                    <span className="muted" style={{ fontSize: 12 }} data-testid="top-pick-tie">
+                      Tied with {[...topPicks].slice(1).map((i) => displayRows[i].playType).join(", ")} on expected PPP.
+                    </span>
+                  ) : null}
+                </aside>
+              ) : null}
+            </div>
 
             {/* Optional breakdown table */}
             {showBreakdown ? (
