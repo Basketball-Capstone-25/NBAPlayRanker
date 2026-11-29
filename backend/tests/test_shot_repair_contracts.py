@@ -90,7 +90,9 @@ def test_shot_tools_allow_analyst_and_coach_without_other_coach_routes(api, monk
     monkeypatch.setattr(pbp_endpoints, "render_pbp_heatmap_base64", lambda **kw: {"image_base64": "fixture"})
     assert api.get(path, params={"season": "2024-25", "our": "TOR", "opp": "BOS"}).status_code == 200
     if role == "analyst":
-        assert api.get("/rank-plays/baseline", params={"season": "2024-25", "our": "TOR", "opp": "BOS"}).status_code == 403
+        # Baseline is open to analysts now; Context ML stays coach-only.
+        assert api.get("/rank-plays/context-ml", params={"season": "2024-25", "our": "TOR", "opp": "BOS",
+                                                          "margin": 0, "period": 2, "time_remaining": 360}).status_code == 403
 
 
 @pytest.mark.parametrize("path", ["/pbp/shotplan/rank", "/pbp/viz/shot-heatmap", "/metrics/shot-models", "/pbp/metrics/shot-models"])
