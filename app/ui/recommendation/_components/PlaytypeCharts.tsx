@@ -48,8 +48,8 @@ export function OpponentDefenseChart({ rows }: { rows: OpponentDefenseRow[] }) {
   return <svg viewBox={`0 0 800 ${height}`} role="img" aria-labelledby="defense-chart-title defense-chart-description">
     <title id="defense-chart-title">Opponent allowed PPP relative to league, sorted from highest to lowest difference</title>
     <desc id="defense-chart-description">Bars to the right mean more points allowed than the league for the same play type. Dashed bars mark small samples. Exact values and possessions appear in the table.</desc>
-    <text x="235" y="20" fontSize="13" fill="#b91c1c">Defends it better than league (harder for us)</text>
-    <text x="675" y="20" textAnchor="end" fontSize="13" fill="#15803d">Gives up more than league (good for us)</text>
+    <text x={center - 12} y="20" textAnchor="end" fontSize="13" fill="#b91c1c">← Defends it better (harder for us)</text>
+    <text x={center + 12} y="20" fontSize="13" fill="#15803d">Gives up more (good for us) →</text>
     <line x1={center} x2={center} y1="29" y2={height - 25} stroke="#64748b" />
     {rows.map((r, i) => {
       const y = 44 + i * 48, width = Math.abs(r.allowed_ppp_delta) * scale;
