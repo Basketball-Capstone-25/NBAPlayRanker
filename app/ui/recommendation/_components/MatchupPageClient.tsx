@@ -17,7 +17,7 @@ import { baselineNumber, formatBaselineNumber as fmt } from "../../../domain/bas
 import { normalizeWeights } from "../../../domain/weight-calculation";
 import { useAccountTeam } from "../../_shared/useAccountTeam";
 import ReportExport from "../../_shared/components/ReportExport";
-import TopPickCall from "../../_shared/components/TopPickCall";
+import { playtypeName } from "../../../domain/playtype-dashboard";
 import TopPickBadge from "../../_shared/components/TopPickBadge";
 import SeasonMultiSelect from "../../_shared/components/SeasonMultiSelect";
 import { linkedSeasons, parseSeasonSelection, seasonSelectionLabel } from "../../../domain/season-selection";
@@ -254,13 +254,6 @@ export default function MatchupPage() {
   const summaryReady = loadedKey === currentKey && !loading && !error;
   const exportPayload = resultsCurrent ? baselineReport(exportFilters, rows) : null;
 
-  const matchupLabel = useMemo(() => {
-    const ourName = meta.teamNames?.[our];
-    const oppName = meta.teamNames?.[opp];
-    const left = ourName ? `${our} (${ourName})` : our;
-    const right = oppName ? `${opp} (${oppName})` : opp;
-    return `${left} vs ${right}`;
-  }, [meta.teamNames, our, opp]);
 
   // Reset viz when matchup changes
   useEffect(() => {
@@ -398,7 +391,6 @@ export default function MatchupPage() {
 
   const selectedMapRow = rows.find(row => row.playType === vizPlayType);
   const mapNotice = courtMapNotice(selectedMapRow);
-  const bestMapNotice = courtMapNotice(bestRow ?? undefined);
   const vizReady = resultsCurrent && selectedMapRow?.courtMapAvailable === true;
 
   return (
@@ -631,6 +623,17 @@ export default function MatchupPage() {
           display: grid;
           gap: 2px;
         }
+        .scored summary {
+          cursor: pointer;
+          font-size: 12px;
+          color: #5b4bb0;
+        }
+        .scored p {
+          margin: 4px 0 0;
+          font-size: 12px;
+          line-height: 1.5;
+          color: rgba(15, 23, 42, 0.75);
+        }
 
         .meter {
           height: 10px;
@@ -862,7 +865,6 @@ export default function MatchupPage() {
               description="Export the displayed rankings and matchup settings." />
           </div>
 
-          {season && our && opp ? <span className="muted">{matchupLabel}</span> : null}
         </div>
 
         {error ? <div className="error" role="alert">{error}</div> : null}
@@ -881,52 +883,14 @@ export default function MatchupPage() {
           <p className="emptyState" role="status">Finding the strongest plays for this matchup…</p>
         ) : (
           <>
-            {/* Top 1 */}
-            {bestRow ? (
-              <div className="topRec">
-                <div className="topRecTitle">
-                  <div className="playName">
-                    #1 {bestRow.playType}
-                    <div><TopPickCall rows={rows} current={resultsCurrent} /></div>
-                    {topTied ? (
-                      <div className="muted" style={{ fontSize: 12 }} data-testid="top-pick-tie">
-                        <TopPickBadge tied /> Tied with {[...topPicks].slice(1).map((i) => rows[i].playType).join(", ")} on {rankBy === "edge" ? "edge" : "predicted PPP"}
-                      </div>
-                    ) : null}
-                  </div>
-                  <div className="badge">
-                    Estimated points / possession <span className="mono">{fmt(bestRow.pppPred, 3)}</span>
-                    {" "}= league avg <span className="mono">{fmt(bestRow.leagueRef, 3)}</span>
-                    {" "}<span className="mono">{fmtEdge(bestRow.edge, 3)}</span> edge
-                  </div>
-                </div>
-                <p className="muted" style={{ marginTop: 8 }}>
-                  {bestRow.rationale}
-                </p>
-
-                {bestMapNotice ? (
-                  <p className="muted">{bestMapNotice}</p>
-                ) : (
-                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
-                    <button
-                      className="btn"
-                      type="button"
-                      onClick={() => {
-                        setVizPlayType(bestRow.playType);
-                        runViz(bestRow.playType);
-                      }}
-                      disabled={!resultsCurrent || vizLoading}
-                    >
-                      <Icon name="map" /> {vizLoading ? "Generating…" : "Generate map"}
-                    </button>
-
-                    <button className="btn" type="button" disabled={!resultsCurrent} onClick={() => authenticatedDownload(getPdfUrlForPlayType(bestRow.playType)).catch(e => setError(String(e)))}>
-                      <Icon name="pdf" /> Download court diagram
-                    </button>
-                  </div>
-                )}
-              </div>
+            {topTied ? (
+              <p className="muted" style={{ fontSize: 12 }} data-testid="top-pick-tie">
+                <TopPickBadge tied /> #1 is tied with {[...topPicks].slice(1).map((i) => playtypeName(rows[i].playType)).join(", ")} on predicted PPP
+              </p>
             ) : null}
+            <p className="muted" style={{ margin: "0 0 4px", fontSize: 12 }}>
+              Bars show the baseline&apos;s predicted points per possession; ML is the machine-learning prediction for the same matchup.
+            </p>
 
             {/* Top-K bars */}
             <div className="barList" style={{ marginTop: 12 }}>
@@ -937,12 +901,21 @@ export default function MatchupPage() {
                   <div key={`${r.playType}-${idx}`} className={topPicks.has(idx) ? "barRow topPickRow" : "barRow"}>
                     <div className="barLabel">
                       <div style={{ fontWeight: 900, fontSize: 12 }}>
-                        {r.pppPred === null ? "Unranked" : `#${idx + 1}`} {r.playType}
+                        {r.pppPred === null ? "Unranked" : `#${idx + 1}`} {playtypeName(r.playType)}
                         {topPicks.has(idx) ? <TopPickBadge tied={topTied} /> : null}
                       </div>
                       <div className="muted">
                         league avg <span className="mono">{fmt(r.leagueRef, 3)}</span> <span className="mono">{fmtEdge(r.edge, 3)}</span> edge
                       </div>
+                      <details className="scored">
+                        <summary>How this was scored</summary>
+                        <p>
+                          {(norm.wOff * 100).toFixed(0)}% × our offense <span className="mono">{fmt(r.pppOff, 3)}</span> + {(norm.wDef * 100).toFixed(0)}% × their allowed{" "}
+                          <span className="mono">{fmt(r.pppDef, 3)}</span> = <span className="mono">{fmt(r.pppPred, 3)}</span>. Both sides are pulled toward the league
+                          average by their shrink weights (ours <span className="mono">{fmt(r.raw?.SHRINK_WEIGHT_OFF ?? r.raw?.RELIABILITY_WEIGHT_OFF, 2)}</span>,
+                          theirs <span className="mono">{fmt(r.raw?.SHRINK_WEIGHT_DEF ?? r.raw?.RELIABILITY_WEIGHT_DEF, 2)}</span>); a smaller weight means fewer possessions.
+                        </p>
+                      </details>
                     </div>
 
                     {width === null ? <span /> : (
@@ -951,7 +924,10 @@ export default function MatchupPage() {
                       </div>
                     )}
 
-                    <div className="mono">{fmt(r.pppPred, 3)}</div>
+                    <div className="mono">
+                      {fmt(r.pppPred, 3)}
+                      <div className="muted" style={{ fontSize: 11 }} data-testid="ml-ppp">ML {fmt(r.pppMl, 3)}</div>
+                    </div>
                   </div>
                 );
               })}
@@ -976,7 +952,7 @@ export default function MatchupPage() {
                       {rows.length ? (
                         rows.map((rr) => (
                           <option key={rr.playType} value={rr.playType}>
-                            {rr.playType}
+                            {playtypeName(rr.playType)}
                           </option>
                         ))
                       ) : (
@@ -1026,7 +1002,7 @@ export default function MatchupPage() {
                     </div>
                   ) : (
                     <div className="imgFrame">
-                      <img src={`data:image/png;base64,${currentViz.image_base64}`} alt={`Court map for ${vizPlayType}`} />
+                      <img src={`data:image/png;base64,${currentViz.image_base64}`} alt={`Court map for ${playtypeName(vizPlayType)}`} />
                     </div>
                   )}
                 </div>
@@ -1054,6 +1030,7 @@ export default function MatchupPage() {
                       <th>Edge</th>
                       <th>League avg</th>
                       <th>Pred PPP</th>
+                      <th>ML PPP</th>
                       <th>Our PPP (shrunk)</th>
                       <th>Opp Allowed (shrunk)</th>
                       <th>Gap</th>
@@ -1076,10 +1053,11 @@ export default function MatchupPage() {
                       return (
                         <tr key={`${r.playType}-${idx}`} className={topPicks.has(idx) ? "topPickRow" : undefined}>
                           <td>{r.pppPred === null ? "Unranked" : idx + 1}</td>
-                          <td style={{ fontWeight: 900 }}>{r.playType}</td>
+                          <td style={{ fontWeight: 900 }}>{playtypeName(r.playType)}</td>
                           <td>{fmtEdge(r.edge, 3)}</td>
                           <td>{fmt(r.leagueRef, 3)}</td>
                           <td>{fmt(r.pppPred, 3)}</td>
+                          <td>{fmt(r.pppMl, 3)}</td>
                           <td>{fmt(r.pppOff, 3)}</td>
                           <td>{fmt(r.pppDef, 3)}</td>
                           <td>{fmt(r.pppGap, 3)}</td>
