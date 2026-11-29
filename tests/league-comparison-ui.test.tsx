@@ -94,15 +94,24 @@ describe("league readouts", () => {
     expect(html).toContain("20.0%"); expect(html).toContain("10 possessions");
   });
 
+  it("leaves out offensive rebounds and other, which a coach cannot call", () => {
+    const data = report();
+    data.rows = [...data.rows, { ...data.rows[0], play_type: "OffRebound" }, { ...data.rows[0], play_type: "Misc" }];
+    const html = mainView(data, "fg_pct");
+    expect(html).not.toContain("Offensive rebound");
+    expect(html).not.toContain(">Other<");
+    expect(html).toContain("Choose what to compare with the league");
+  });
+
   it("uses the selected rate denominator for warnings and the headline", () => {
     const data = report(); data.rows[0].team!.possessions = 25;
     const shooting = mainView(data, "fg_pct", 20);
     expect(shooting).toContain("Small sample");
-    expect(shooting).toContain("More data is needed");
+    expect(shooting).not.toContain("One thing to notice");
     expect(shooting).toContain("50.0%");
     const turnovers = mainView(data, "tov_pct", 20);
     expect(turnovers).not.toContain('>Small sample</span>');
-    expect(turnovers).toContain("Cut: turns the ball over more often");
+    expect(turnovers).toContain("Turns the ball over more often");
     expect(turnovers).toContain("25 possessions");
   });
 
@@ -114,13 +123,11 @@ describe("league readouts", () => {
     expect(html).toContain("120.0%"); expect(html).toContain("60.0 pp above league");
     expect(html).toContain('style="width:80%"'); expect(html).toContain('style="width:40%"');
     expect(html).toContain("Gets more scoring value from shots");
-    expect(html).toContain("extra value of three-pointers");
   });
 
   it("explains free-throw possession rates without confusing them with shooting accuracy", () => {
     const data = report();
     expect(mainView(data, "ft_pct")).toContain("Gets free throws less often");
-    expect(mainView(data, "ft_pct")).toContain("not free-throw shooting accuracy");
     data.filters.side = "defense";
     const html = mainView(data, "ft_pct");
     expect(html).toContain("Allows fewer free-throw possessions");
@@ -131,7 +138,6 @@ describe("league readouts", () => {
     const data = report(); data.rows[0].team = null; data.rows[0].difference_pp.fg_pct = null;
     const html = mainView(data, "fg_pct");
     expect(html).toContain("Comparison unavailable");
-    expect(html).toContain("More data is needed");
     expect(html).not.toContain("<strong>0.0%</strong>");
     expect(html).toContain("<small>Unavailable</small>");
     expect(html.match(/aria-hidden="true"/g)).toHaveLength(1);

@@ -30,15 +30,18 @@ export function PossessionOutcomesTable({ data, minimum = 20 }: { data: Possessi
         <label className={reading.label}>Play type<select value={focus.play_type} onChange={event => setSelected(event.target.value)}>
           {data.rows.map(row => <option value={row.play_type} key={row.play_type}>{playtypeName(row.play_type)}</option>)}
         </select></label>
-        <p>{focus.possessions < minimum ? "Small sample — treat these rates cautiously." : `${count(focus.possessions)} recorded possessions.`}
-          {focus.rates.scoring.value !== null ? ` About ${(focus.rates.scoring.value * 100).toFixed(1)} out of every 100 produced points.` : " The scoring rate is unavailable."}
-          {focus.rates.turnover.value !== null ? ` About ${(focus.rates.turnover.value * 100).toFixed(1)} ended in a turnover.` : " The turnover rate is unavailable."}</p>
+        {/* Keyed by play: a new choice collapses the old bars and opens the new ones. */}
+        <div key={focus.play_type} className={reading.reveal}>
         <div className={reading.bars}>{OUTCOME_METRICS.map(metric => {
           const rate = focus.rates[metric.key];
           return <div key={metric.key}><div className={reading.barLabel}><span>{metric.label}</span><strong>{display(rate)}</strong></div>
             {rate.value !== null ? <div className={reading.track}><span className={reading.fill} style={{ width: `${rate.value * 100}%` }} /></div> : null}
           </div>;
         })}</div>
+        <p>{focus.possessions < minimum ? "Small sample — treat these rates cautiously." : `${count(focus.possessions)} recorded possessions.`}
+          {focus.rates.scoring.value !== null ? ` About ${(focus.rates.scoring.value * 100).toFixed(1)} out of every 100 produced points.` : " The scoring rate is unavailable."}
+          {focus.rates.turnover.value !== null ? ` About ${(focus.rates.turnover.value * 100).toFixed(1)} ended in a turnover.` : " The turnover rate is unavailable."}</p>
+        </div>
         <p className={reading.quiet}>Check scoring alongside turnovers before relying on a play. Each bar has its own 0–100% scale; a scoring possession can also include a foul or an and-one.</p>
       </div> : null}
       <p className={styles.note}>Approximate rates from rounded source data. — means unavailable.</p>
@@ -60,7 +63,7 @@ export function PossessionOutcomesTable({ data, minimum = 20 }: { data: Possessi
         </table>
       </div>
       </details>
-      <p className={styles.note}>Small sample: fewer than {count(minimum)} possessions. The cutoff flags rows; it does not remove or change them.</p>
+      <p className={styles.note}>Small sample: fewer than {count(minimum)} possessions.</p>
     </> : <p role="status">No recorded offensive data for {filters.team} in {filters.season}.</p>}
     <details className={styles.details}><summary>Rate definitions and calculations</summary>
       <dl>{OUTCOME_METRICS.map(metric => <React.Fragment key={metric.key}>

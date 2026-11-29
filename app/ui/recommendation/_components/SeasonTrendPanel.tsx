@@ -30,6 +30,15 @@ function TrendView({ data, minimum }: { data: SeasonTrend; minimum: number }) {
   return <section className={styles.card} aria-labelledby="trend-title">
     <h2 id="trend-title">Has {data.filters.team}’s {play} changed?</h2>
     <p className={styles.note}>Compare scoring and usage across all available regular seasons. This view follows one team; it does not use the selected opponent.</p>
+    <div className={trendStyles.controls}>
+      <div className={styles.tabs} role="group" aria-label="Trend metric">
+        <button type="button" aria-pressed={metric === "ppp"} onClick={() => setMetric("ppp")}>Scoring (PPP)</button>
+        <button type="button" aria-pressed={metric === "usage_pct"} onClick={() => setMetric("usage_pct")}>Usage</button>
+      </div>
+      <label className={trendStyles.scaleControl}><input type="checkbox" checked={startAtZero} onChange={event => setStartAtZero(event.target.checked)} />Start chart at zero</label>
+    </div>
+    <SeasonTrendChart data={data} metric={metric} minimum={minimum} scale={startAtZero ? "zero" : "focused"} />
+    <p className={styles.note}>Hollow circles mark fewer than {minimum.toLocaleString("en-US")} possessions. Missing seasons stay as gaps.</p>
     {data.status === "no_data" ? <p role="status">No recorded possessions for this selection across the available seasons.</p> : null}
     {data.status !== "no_data" ? <div className={trendStyles.summary} aria-live="polite">
       {change ? <p className={trendStyles.period}>{change.first.season} → {change.last.season} · first and last available seasons</p> : null}
@@ -45,15 +54,6 @@ function TrendView({ data, minimum }: { data: SeasonTrend; minimum: number }) {
       {change?.missingBetween ? <p className={trendStyles.explanation}>Some seasons in between are missing. The line leaves those gaps open.</p> : null}
       {partialSeason ? <p className={trendStyles.partial}>2026–27 is a partial season in this dataset. Its rates can still change as more games are played.</p> : null}
     </div> : null}
-    <div className={trendStyles.controls}>
-      <div className={styles.tabs} role="group" aria-label="Trend metric">
-        <button type="button" aria-pressed={metric === "ppp"} onClick={() => setMetric("ppp")}>Scoring (PPP)</button>
-        <button type="button" aria-pressed={metric === "usage_pct"} onClick={() => setMetric("usage_pct")}>Usage</button>
-      </div>
-      <label className={trendStyles.scaleControl}><input type="checkbox" checked={startAtZero} onChange={event => setStartAtZero(event.target.checked)} />Start chart at zero</label>
-    </div>
-    <SeasonTrendChart data={data} metric={metric} minimum={minimum} scale={startAtZero ? "zero" : "focused"} />
-    <p className={styles.note}>Hollow circles mark fewer than {minimum.toLocaleString("en-US")} possessions. Missing seasons stay as gaps.</p>
     <details className={styles.details}><summary>View exact season values</summary><SeasonTrendTable data={data} minimum={minimum} /></details>
     <details className={styles.details}><summary>How this trend is calculated</summary>
       <p>PPP = play-type points ÷ play-type possessions. Usage = play-type possessions ÷ all recorded team offensive possessions that season × 100.</p>

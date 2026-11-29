@@ -37,7 +37,6 @@ export function TeamComparisonTable({ data, minimum = 20, initialMetric = "ppp" 
   data: TeamComparison; minimum?: number; initialMetric?: ProfileMetric;
 }) {
   const titleId = useId();
-  const metricId = useId();
   const [metric, setMetric] = useState<ProfileMetric>(initialMetric);
   const { filters } = data;
   const missingTeams = [data.team_possessions === null ? filters.team : null,
@@ -54,25 +53,16 @@ export function TeamComparisonTable({ data, minimum = 20, initialMetric = "ppp" 
     <header className={readout.heading}><div><p className={readout.eyebrow}>Team profiles</p>
       <h2 id={titleId}>{filters.team} and {filters.opponent}: how they play</h2>
       <p>{filters.season} · Recorded regular-season offense</p>
-    </div><label className={readout.selector} htmlFor={metricId}>Compare
-      <select id={metricId} value={metric} onChange={event => setMetric(event.target.value as ProfileMetric)}>
-        <option value="ppp">Scoring rate</option><option value="usage">Play mix</option>
-      </select>
-    </label></header>
-    <p className={readout.metricHelp}>{metric === "ppp"
-      ? "Points per 100 possessions of each play type. This puts the two teams on the same scale even when they recorded different numbers of possessions."
-      : "How often each team used a play, as a share of its recorded play-type possessions. This shows style, not which team is better."}</p>
+    </div></header>
+    <div className={readout.metricPicker}>
+      <span className={readout.metricPickerLabel}>Choose what to compare</span>
+      <div className={styles.tabs} role="group" aria-label="Choose what to compare">
+        <button type="button" aria-pressed={metric === "ppp"} onClick={() => setMetric("ppp")}>Scoring rate</button>
+        <button type="button" aria-pressed={metric === "usage"} onClick={() => setMetric("usage")}>Play mix</button>
+      </div>
+    </div>
     {missingTeams.length ? <p className={readout.notice} role="status">No recorded offensive data for {missingTeams.join(" or ")} in {filters.season}.</p> : null}
     {data.rows.length ? <>
-      <div className={readout.headline} aria-live="polite"><span className={readout.eyebrow}>One thing to notice</span>
-        {standout && standoutDelta !== null && Number(standoutText) !== 0 ? <>
-          <strong>{playtypeName(standout.play_type)}: {observation(data, standout, metric)}.</strong>
-          <p>{metric === "usage" ? `${magnitude(standoutText)} percentage points apart. ` : ""}
-            The largest {metric === "usage" ? "play-mix" : "scoring-rate"} gap among categories with at least {count(minimum)} recorded possessions for each team.
-            {" "}{metric === "usage" ? "Use this to compare what each team tends to run." : "Use this to choose a play type to review on film, not to predict extra points."}</p>
-        </> : <><strong>{eligible.length ? "The two profiles are close on this measure." : "More shared data is needed for a clear comparison."}</strong>
-          <p>{eligible.length ? "All eligible differences round to less than 0.1 on this scale." : `No play type has an available rate and at least ${count(minimum)} recorded possessions for both teams.`}</p></>}
-      </div>
       <div className={`${readout.tableWrap} ${readout.mainTableWrap}`} tabIndex={0} role="region" aria-label="Team profile comparison table">
         <table className={readout.readoutTable} role="table"><caption>{metric === "usage" ? "Share of recorded possessions (%)" : "Points per 100 play-type possessions"} · bars start at zero</caption>
           <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader">Play type</th><th scope="col" role="columnheader">{filters.team}</th><th scope="col" role="columnheader">{filters.opponent}</th><th scope="col" role="columnheader">What it shows</th></tr></thead>
@@ -100,6 +90,18 @@ export function TeamComparisonTable({ data, minimum = 20, initialMetric = "ppp" 
           })}</tbody>
         </table>
       </div>
+      <div className={readout.headline} aria-live="polite"><span className={readout.eyebrow}>One thing to notice</span>
+        {standout && standoutDelta !== null && Number(standoutText) !== 0 ? <>
+          <strong>{playtypeName(standout.play_type)}: {observation(data, standout, metric)}.</strong>
+          <p>{metric === "usage" ? `${magnitude(standoutText)} percentage points apart. ` : ""}
+            The largest {metric === "usage" ? "play-mix" : "scoring-rate"} gap among categories with at least {count(minimum)} recorded possessions for each team.
+            {" "}{metric === "usage" ? "Use this to compare what each team tends to run." : "Use this to choose a play type to review on film, not to predict extra points."}</p>
+        </> : <><strong>{eligible.length ? "The two profiles are close on this measure." : "More shared data is needed for a clear comparison."}</strong>
+          <p>{eligible.length ? "All eligible differences round to less than 0.1 on this scale." : `No play type has an available rate and at least ${count(minimum)} recorded possessions for both teams.`}</p></>}
+      </div>
+      <p className={readout.metricHelp}>{metric === "ppp"
+        ? "Points per 100 possessions of each play type. This puts the two teams on the same scale even when they recorded different numbers of possessions."
+        : "How often each team used a play, as a share of its recorded play-type possessions. This shows style, not which team is better."}</p>
       <p className={readout.footnote}>These are separate team profiles, not results from games against each other or a forecast.
         {" "}{metric === "ppp" ? "A higher play-type rate does not mean running more of that play will raise team scoring." : "pp = percentage points. A more common play is not necessarily a better play."}
         {" "}Small sample: fewer than {count(minimum)} recorded possessions.</p>
