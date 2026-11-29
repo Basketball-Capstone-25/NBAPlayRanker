@@ -1,4 +1,4 @@
-// How the Context ML shot model was chosen and what drives it (SCRUM-991).
+// How the Context ML shot model was chosen and what drives it, on the analyst Model Metrics page (SCRUM-991).
 
 "use client";
 
@@ -9,13 +9,6 @@ function pct(x: number, digits = 1) {
   return `${(x * 100).toFixed(digits)}%`;
 }
 
-/** Inputs the coach changes on this page, and which model input each one feeds. */
-const COACH_INPUTS: { control: string; feeds: string }[] = [
-  { control: "Score margin", feeds: "Score margin (Stage 2)" },
-  { control: "Period", feeds: "Period and seconds left in the game (Stage 2)" },
-  { control: "Time remaining", feeds: "Seconds left in the period and in the game (Stage 2)" },
-  { control: "Seasons and teams", feeds: "Stage 1 play-type PPP and each play's shot mix" },
-];
 
 export default function ContextModelSummaryPanel() {
   const [data, setData] = useState<ContextModelSummary | null>(null);
@@ -50,26 +43,6 @@ export function ModelSummaryView({ data }: { data: ContextModelSummary }) {
 
   return (
     <div style={{ display: "grid", gap: 10 }} data-testid="context-model-summary">
-      <div className="card" style={{ padding: 12 }}>
-        <div className="sectionTitle" style={{ marginBottom: 6 }}>
-          <h2>Stacked model</h2>
-          <span className="badge">2 stages</span>
-        </div>
-        <ol className="muted" style={{ paddingLeft: 18, margin: 0, lineHeight: 1.65 }}>
-          <li>
-            <strong>Stage 1:</strong> the ML play-type model predicts each play&apos;s PPP for the matchup.
-          </li>
-          <li>
-            <strong>Stage 2:</strong> {data.chosen_model.toLowerCase()} predicts the make chance of each shot the play
-            usually produces, in this score and clock.
-          </li>
-          <li>
-            Situation multiplier = expected points in this situation ÷ the play&apos;s usual expected points. Final PPP =
-            Stage 1 × multiplier.
-          </li>
-        </ol>
-      </div>
-
       <div className="card" style={{ padding: 12 }}>
         <div className="sectionTitle" style={{ marginBottom: 6 }}>
           <h2>Model selection</h2>
@@ -189,19 +162,6 @@ export function ModelSummaryView({ data }: { data: ContextModelSummary }) {
         </p>
       </div>
 
-      <div className="card" style={{ padding: 12 }}>
-        <div className="sectionTitle" style={{ marginBottom: 6 }}>
-          <h2>What you can change</h2>
-          <span className="badge">Inputs</span>
-        </div>
-        <ul className="muted" style={{ paddingLeft: 18, margin: 0, lineHeight: 1.65 }}>
-          {COACH_INPUTS.map((i) => (
-            <li key={i.control}>
-              <strong>{i.control}</strong> → {i.feeds}
-            </li>
-          ))}
-        </ul>
-      </div>
     </div>
   );
 }

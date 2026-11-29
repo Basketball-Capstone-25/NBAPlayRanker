@@ -3,6 +3,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import ContextModelSummaryPanel from "../../recommendation/_components/ContextModelSummaryPanel";
 import {
   fetchContextModelMetrics,
   type ContextModelMetrics,
@@ -100,5 +101,7 @@ export default function ContextModelPanel() {
       <p className="muted">The gain is the average drop in log loss per shot when game context is added. Its
         interval comes from resampling whole games, so a range above zero means the improvement is not chance.</p>
     </> : null}
+    {/* How the Stage 2 model was chosen and what drives it (the notebook has the full walk-through). */}
+    <div style={{ marginTop: 16 }}><ContextModelSummaryPanel /></div>
   </section>;
 }

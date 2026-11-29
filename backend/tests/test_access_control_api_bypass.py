@@ -105,6 +105,16 @@ class TestCoachCannotBypassToAnalystEndpoints:
         )
         assert resp.status_code == 403
 
+    @DEV_BYPASS_PATCH
+    @_patch_role("coach")
+    def test_coach_blocked_from_context_model_summary(self, _decode, _secret):
+        """The model-selection summary is analyst evidence: a coach calling /meta/context-model gets 403."""
+        resp = client.get(
+            "/meta/context-model",
+            headers={"Authorization": "Bearer fake.coach.token"},
+        )
+        assert resp.status_code == 403
+
 
 class TestAnalystCannotBypassToCoachEndpoints:
     """An analyst token sent directly to coach-only endpoints must get 403."""
@@ -124,15 +134,6 @@ class TestAnalystCannotBypassToCoachEndpoints:
         )
         assert resp.status_code == 403
 
-    @DEV_BYPASS_PATCH
-    @_patch_role("analyst")
-    def test_analyst_blocked_from_context_model_summary(self, _decode, _secret):
-        """Analyst calls /meta/context-model directly → 403."""
-        resp = client.get(
-            "/meta/context-model",
-            headers={"Authorization": "Bearer fake.analyst.token"},
-        )
-        assert resp.status_code == 403
 
 
 class TestUnauthenticatedRequestsBlocked:

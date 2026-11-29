@@ -23,7 +23,7 @@ def test_context_model_metrics_report_the_holdout_season():
     assert gain["ci95"][0] <= gain["mean"] <= gain["ci95"][1]
 
 
-def test_coaches_can_read_what_drives_the_context_model():
+def test_analysts_can_read_what_drives_the_context_model():
     response = client.get("/meta/context-model")
     assert response.status_code == 200
     body = response.json()

@@ -741,9 +741,9 @@ def context_model_metrics() -> Dict[str, Any]:
     except (OSError, ValueError):
         raise HTTPException(status_code=503, detail="Context model metrics are not available. Run data/etl/build_context_shot_model.py.")
 
-@app.get("/meta/context-model", dependencies=[Depends(require_role("recommendation"))])
+@app.get("/meta/context-model", dependencies=[Depends(require_role("analytics"))])
 def context_model_summary() -> Dict[str, Any]:
-    """What the Context ML shot model is and what drives it, for the Game context page (SCRUM-991)."""
+    """How the Context ML shot model was chosen and what drives it, for the analyst Model Metrics page (SCRUM-991)."""
     folder = Path(__file__).resolve().parents[2] / "data" / "context_model"
     try:
         selection = json.loads((folder / "model_selection.json").read_text(encoding="utf-8"))
