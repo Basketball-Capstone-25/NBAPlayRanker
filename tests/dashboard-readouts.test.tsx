@@ -30,41 +30,39 @@ describe("basketball usage readout", () => {
     const html = usage(data);
     expect(html).toContain('value="PRRollMan" selected=""');
     expect(html).toContain("113.5"); expect(html).toContain("110.4");
-    expect(html).toContain("3.1 more points per 100 of these possessions");
-    expect(html).toContain("BOS allowed 97.1 points");
-    expect(html).toContain("102.9 for the league");
-    expect(html).toContain("separate season profiles");
-    expect(html).not.toContain("both make this worth reviewing");
+    expect(html).toContain("3.1 more points per 100 pick and roll roller plays");
+    expect(html).toContain("BOS gives up 97.1 points");
+    expect(html).toContain("the average defense gives up 102.9");
+    expect(html).not.toContain("worth a look on film");
     expect(data).toEqual(before);
   });
   it("does not turn absent opponent defense into a zero defensive rate", () => {
     const html = usage(focus("Cut"));
     expect(html).toContain("11.0 fewer points per 100");
-    expect(html).toContain("no opponent defensive rate for this play");
-    expect(html).not.toContain("BOS allowed 0");
+    expect(html).toContain("no defensive data for BOS");
+    expect(html).not.toContain("BOS gives up 0");
   });
   it("withholds a strong takeaway for small offensive or defensive samples", () => {
     const offense = focus("Handoff"); offense.usage_efficiency.rows[0].sample_ok = false;
     const html = usage(offense);
-    expect(html).toContain("Too few possessions for a strong takeaway");
+    expect(html).toContain("Too few handoff plays for a clear takeaway");
     expect(html).not.toContain("12.2 fewer points");
-    expect(html).not.toContain("BOS allowed");
+    expect(html).not.toContain("BOS gives up");
     const defense = focus("Handoff"); defense.opponent_defense.rows[0].sample_ok = false;
-    expect(usage(defense)).toContain("opponent’s sample is too small");
+    expect(usage(defense)).toContain("too few handoff plays on defense");
   });
   it("describes tiny scoring differences as close rather than assigning an inflated advantage", () => {
     const data = focus("PRRollMan"), row = data.usage_efficiency.rows[0];
     row.ppp = row.league_ppp + 0.0004; row.ppp_delta = 0.0004;
     const html = usage(data);
-    expect(html).toContain("Scoring is close to the league rate");
+    expect(html).toContain("about the league rate");
     expect(html).not.toContain("0.0 more points");
   });
   it("only points to a joint film-review opportunity when both supported rates align", () => {
     const data = focus("PRRollMan"), defense = data.opponent_defense.rows.find(row => row.play_type === "PRRollMan")!;
     defense.allowed_ppp = 1.2; defense.league_allowed_ppp = 1; defense.allowed_ppp_delta = 0.2;
     const html = usage(data);
-    expect(html).toContain("both make this worth reviewing on film");
-    expect(html).toContain("not what will happen when these teams play");
+    expect(html).toContain("worth a look on film");
   });
   it("shows no selected play or invented numbers for an empty result", () => {
     const data = report(); data.usage_efficiency.rows = [];

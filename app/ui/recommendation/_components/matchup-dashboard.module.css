@@ -5,16 +5,16 @@
 .header p, .sectionHeading p { margin: 0; color: #536176; line-height: 1.6; }
 .kicker { color: #65528e; font-size: 12px; font-weight: 700; letter-spacing: .05em; }
 .link { color: #5b21b6; font-weight: 650; white-space: nowrap; }
-.filters { display: grid; grid-template-columns: .8fr 1.4fr 1.4fr 1fr; gap: 16px; padding: 20px; background: #f4f3fa; border-radius: 16px; }
+.filters { display: grid; grid-template-columns: .8fr 1.4fr 1.4fr; gap: 16px; padding: 20px; background: #f4f3fa; border-radius: 16px; }
 .filters label { display: grid; gap: 7px; font-size: 13px; font-weight: 650; }
 .filters select { min-width: 0; width: 100%; border: 1px solid #cbd5e1; border-radius: 9px; padding: 10px; color: #172033; background: white; font: inherit; }
-.tabs { display: flex; gap: 8px; margin-top: 23px; flex-wrap: wrap; }
+.tabs { display: flex; gap: 8px; margin: 0 0 16px; flex-wrap: wrap; }
 .tabs button, .button { border: 1px solid #cbd5e1; border-radius: 10px; background: white; padding: 11px 17px; font: inherit; font-weight: 650; cursor: pointer; color: #334155; }
 .tabs button[aria-pressed=true], .button { color: white; background: #5b21b6; border-color: #5b21b6; }
 .page button:focus-visible, .page select:focus-visible, .page a:focus-visible, .page summary:focus-visible { outline: 3px solid #8b5cf6; outline-offset: 4px; }
 .scope { font-size: 13px; color: #536176; margin: 16px 1px; }
 .card { background: white; border: 1px solid #e2e8f0; border-radius: 17px; padding: 24px; box-shadow: 0 6px 22px #17203305; }
-.card h2 { font-size: 21px; margin: 0 0 8px; letter-spacing: -.35px; }
+.card h2 { font-size: 26px; margin: 0 0 8px; letter-spacing: -.35px; }
 .sectionHeading { display: flex; gap: 18px; justify-content: space-between; align-items: flex-start; margin-bottom: 15px; }
 .sectionHeading p { font-size: 14px; }
 .pill { flex-shrink: 0; background: #f1f5f9; color: #475569; padding: 7px 10px; border-radius: 8px; font-size: 12px; }
@@ -42,3 +42,7 @@
 .details summary { cursor: pointer; color: #334155; font-weight: 650; }
 .details code { overflow-wrap: anywhere; font-size: 11px; }
 @media (max-width: 760px) { .page { padding: 22px 14px 45px; } .header, .sectionHeading { flex-direction: column; gap: 12px; align-items: flex-start; } .filters { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 15px; } .card { padding: 18px 14px; } .weakSpots { grid-template-columns: 1fr; } }
+.filters { margin-bottom: 18px; }
+.prompt { color: #8a5a00; background: #fffaf0; border-color: #fde7b0; }
+.results { animation: dashFade .25s ease-out; }
+@keyframes dashFade { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }

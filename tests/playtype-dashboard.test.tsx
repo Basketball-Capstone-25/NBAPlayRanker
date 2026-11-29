@@ -54,7 +54,7 @@ describe("play-type comparison contract", () => {
     const html = display(data, "defense");
     expect(html).toContain("No above-league defensive weak spot meets this possession cutoff");
     expect(html).toContain("2,939");
-    expect(html).toContain("Small sample");
+    expect(html).toContain("Dashed bars have fewer than");
     expect(html).not.toContain('aria-label="Supported defensive weak spots"');
   });
   it("does not turn positive floating-point noise into a weak spot", () => {
@@ -163,7 +163,8 @@ describe("dashboard evidence displayed to a coach", () => {
     expect(html).toContain("8.7%"); expect(html).toContain("1.197"); expect(html).toContain("1.307");
     expect(html).toContain("Cut"); expect(html).toContain("League usage");
     expect(html).toContain("regular season"); expect(html).toContain("percentage points");
-    expect(html).toContain("not proof that using the play more will improve results");
+    expect(html).toContain("Hollow dots have fewer than");
+    expect(html).not.toContain("What if we changed the play mix");
     expect(html).toContain('role="img"'); expect(html).toContain('<th scope="row">');
   });
   it("shows supported positive weak spots and never invents missing defensive categories", () => {
