@@ -18,9 +18,11 @@ MATCHUP = {"season": SEASON, "our": "TOR", "opp": "BOS", "k": 3}
 
 
 def _get(path, params):
+    # Baseline rankings belong to analysts; Context ML rankings to coaches.
+    role = "analyst" if "/baseline" in path else "coach"
     client = TestClient(app_module.app)
     with patch(f"{AUTH_SERVICE}.decode_supabase_jwt", return_value={"sub": "test-user"}), patch(
-        f"{AUTH_SERVICE}.get_profile_role", return_value="coach",
+        f"{AUTH_SERVICE}.get_profile_role", return_value=role,
     ):
         return client.get(path, params=params, headers=HEADERS)
 

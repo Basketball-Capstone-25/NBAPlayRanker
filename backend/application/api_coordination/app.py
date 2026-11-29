@@ -497,7 +497,7 @@ def team_playtypes_csv(
 
 # Baseline endpoint (transparent + explainable)
 
-@app.get("/rank-plays/baseline", dependencies=[Depends(require_role("recommendation")), Depends(data_quality_gate)])
+@app.get("/rank-plays/baseline", dependencies=[Depends(require_role("baseline")), Depends(data_quality_gate)])
 def rank_baseline(
     season: str = Query(...),
     our: str = Query(..., description="Our team abbreviation."),
@@ -546,7 +546,7 @@ def rank_baseline(
         }
     )
 
-@app.get("/rank-plays/baseline.csv", dependencies=[Depends(require_role("recommendation")), Depends(data_quality_gate)])
+@app.get("/rank-plays/baseline.csv", dependencies=[Depends(require_role("baseline")), Depends(data_quality_gate)])
 def rank_baseline_csv(
     season: str = Query(...),
     our: str = Query(...),

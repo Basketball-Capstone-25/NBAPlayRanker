@@ -17,7 +17,10 @@ logger = logging.getLogger(__name__)
 # Values are the set of roles that may access it.
 _ROLE_PERMISSIONS: Dict[str, set] = {
     "recommendation": {"coach"},
-    "viz": {"coach"},
+    # The Baseline page is in the analyst workspace; Gameplan still uses baseline
+    # rankings as a fallback for coaches.
+    "baseline": {"coach", "analyst"},
+    "viz": {"coach", "analyst"},
     "shotplan": {"coach"},
     "shot_tools": {"coach", "analyst"},
     "analytics": {"analyst"},

@@ -5,9 +5,10 @@ type UserRole = "coach" | "analyst" | null;
 
 const signedInOnly = ["/glossary", "/data-dictionary", "/account"];
 
-const coachOnly = ["/matchup", "/matchup-dashboard", "/context", "/gameplan"];
+const coachOnly = ["/matchup-dashboard", "/context", "/gameplan"];
 
 const analystOnly = [
+  "/baseline",
   "/data-explorer",
   "/model-metrics",
   "/statistical-analysis",
@@ -24,7 +25,7 @@ function matchesRoute(pathname: string, routes: string[]) {
 }
 
 function defaultPathForRole(role: UserRole) {
-  if (role === "coach") return "/matchup";
+  if (role === "coach") return "/matchup-dashboard";
   if (role === "analyst") return "/data-explorer";
   return "/";
 }

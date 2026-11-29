@@ -44,7 +44,6 @@ export default function NavBar() {
 
   const coachWorkspaceLinks = useMemo<NavItem[]>(
     () => [
-      { href: "/matchup", label: "Baseline" },
       { href: "/matchup-dashboard", label: "Matchup dashboard" },
       { href: "/context", label: "Game context" },
       { href: "/gameplan", label: "Gameplan" },
@@ -55,6 +54,7 @@ export default function NavBar() {
   const analystWorkspaceLinks = useMemo<NavItem[]>(
     () => [
       { href: "/data-explorer", label: "Data Explorer" },
+      { href: "/baseline", label: "Baseline" },
       { href: "/model-metrics", label: "Model Metrics" },
       { href: "/statistical-analysis", label: "Statistical Analysis" },
       { href: "/request-log", label: "Request Log" },

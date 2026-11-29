@@ -20,7 +20,7 @@ const PRODUCT_LINKS: WhereLink[] = [
   { label: "Data Dictionary", href: "/data-dictionary" },
   { label: "Home", href: "/" },
   { label: "Data Explorer (Dataset1)", href: "/data-explorer" },
-  { label: "Matchup (Baseline)", href: "/matchup" },
+  { label: "Baseline", href: "/baseline" },
   { label: "AI Context Simulator", href: "/context" },
   { label: "Model Performance", href: "/model-metrics" },
   { label: "Statistical Analysis", href: "/statistical-analysis" },
@@ -69,7 +69,7 @@ const TERMS: Array<{
     whyItMatters:
       "This is the trust anchor: it’s repeatable and easy to defend before showing any AI adjustments.",
     tags: ["Pages", "Models", "Dataset1"],
-    where: [{ label: "Matchup (Baseline)", href: "/matchup" }],
+    where: [{ label: "Baseline", href: "/baseline" }],
     aliases: ["Baseline page", "Baseline"],
   },
   {
@@ -172,7 +172,7 @@ const TERMS: Array<{
     tags: ["Data", "Dataset1", "Core"],
     where: [
       { label: "Data Explorer", href: "/data-explorer" },
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
       { label: "AI Context", href: "/context" },
     ],
     aliases: ["Synergy", "Playtype data"],
@@ -208,7 +208,7 @@ const TERMS: Array<{
       "Keeps the UI aligned with whatever data is actually available (and avoids hard-coded lists).",
     tags: ["Engineering", "Data"],
     where: [
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
       { label: "AI Context", href: "/context" },
       { label: "Shot Plan", href: "/shot-plan" },
       { label: "Shot Heatmap", href: "/shot-heatmap" },
@@ -283,7 +283,7 @@ const TERMS: Array<{
       "Most outputs are matchup-dependent: the best play types or shots can change versus different opponents.",
     tags: ["Core", "Context"],
     where: [
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
       { label: "AI Context", href: "/context" },
       { label: "Shot Plan", href: "/shot-plan" },
       { label: "Shot Heatmap", href: "/shot-heatmap" },
@@ -299,7 +299,7 @@ const TERMS: Array<{
       "Keeps the output coach-friendly: a short ranked list is easier to act on than a long table.",
     tags: ["Core", "Models"],
     where: [
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
       { label: "AI Context", href: "/context" },
     ],
     aliases: ["k"],
@@ -314,7 +314,7 @@ const TERMS: Array<{
     tags: ["Core", "Dataset1"],
     where: [
       { label: "Data Explorer", href: "/data-explorer" },
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
       { label: "AI Context", href: "/context" },
       { label: "Gameplan", href: "/gameplan" },
     ],
@@ -328,7 +328,7 @@ const TERMS: Array<{
     tags: ["Data", "Dataset1"],
     where: [
       { label: "Data Explorer", href: "/data-explorer" },
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
     ],
   },
   {
@@ -340,7 +340,7 @@ const TERMS: Array<{
     tags: ["Data", "Dataset1"],
     where: [
       { label: "Data Explorer", href: "/data-explorer" },
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
     ],
   },
   {
@@ -352,7 +352,7 @@ const TERMS: Array<{
     tags: ["Data", "Dataset1"],
     where: [
       { label: "Data Explorer", href: "/data-explorer" },
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
     ],
     aliases: ["POSS%", "Usage"],
   },
@@ -364,7 +364,7 @@ const TERMS: Array<{
       "PPP is the primary efficiency metric used to rank play types.",
     tags: ["Metrics", "Dataset1", "Core"],
     where: [
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
       { label: "AI Context", href: "/context" },
     ],
   },
@@ -375,7 +375,7 @@ const TERMS: Array<{
     whyItMatters:
       "Team play-type numbers bounce around by chance. Shrinking them keeps a small or noisy sample from deciding the ranking. Baseline and Context ML both use it.",
     tags: ["Stats", "Dataset1"],
-    where: [{ label: "Matchup (Baseline)", href: "/matchup" }],
+    where: [{ label: "Baseline", href: "/baseline" }],
   },
   {
     term: "Shrink weight (k)",
@@ -385,7 +385,7 @@ const TERMS: Array<{
       "k comes from the data instead of a chosen formula. A play type where teams barely differ gets a large k, so its team values are pulled strongly toward the league average.",
     tags: ["Stats", "Dataset1"],
     where: [
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
       { label: "AI Context", href: "/context" },
     ],
     aliases: ["SHRINK_WEIGHT", "SHRINK_K", "Empirical Bayes"],
@@ -398,7 +398,7 @@ const TERMS: Array<{
       "It tells the model how large each team's sample is.",
     tags: ["Stats", "Dataset1"],
     where: [
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
       { label: "Data Explorer", href: "/data-explorer" },
     ],
     aliases: ["RELIABILITY_WEIGHT"],
@@ -410,7 +410,7 @@ const TERMS: Array<{
     whyItMatters:
       "It’s the transparent reference model used to validate and contextualize the AI page.",
     tags: ["Models", "Dataset1", "Core"],
-    where: [{ label: "Matchup (Baseline)", href: "/matchup" }],
+    where: [{ label: "Baseline", href: "/baseline" }],
     aliases: ["Baseline ranking"],
   },
   {
@@ -420,7 +420,7 @@ const TERMS: Array<{
     whyItMatters:
       "Shown next to the edge so a coach can see how many points a play is expected to score. The ranking order comes from the edge.",
     tags: ["Models", "Metrics", "Dataset1"],
-    where: [{ label: "Matchup (Baseline)", href: "/matchup" }],
+    where: [{ label: "Baseline", href: "/baseline" }],
     aliases: ["pppPred", "PPP_PRED"],
   },
   {
@@ -431,7 +431,7 @@ const TERMS: Array<{
       "It is the reference for what a typical team gets from a play type. Without it, the play type that is efficient for everyone would always rank first.",
     tags: ["Metrics", "Dataset1", "Core"],
     where: [
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
       { label: "AI Context", href: "/context" },
     ],
     aliases: ["PPP_LEAGUE_REF", "leagueRef", "PPP_LEAGUE_OFF", "PPP_LEAGUE_DEF"],
@@ -441,10 +441,10 @@ const TERMS: Array<{
     meaning:
       "How much higher a play type's predicted points per possession is in this matchup than the league average for that play type: predicted PPP minus the league average. With the default weights this is 0.5 x (our offence PPP - league offence PPP) + 0.5 x (opponent PPP allowed - league PPP allowed). On the context page, the context adjustments are included.",
     whyItMatters:
-      "Both recommendation pages rank plays by predicted PPP by default and show the edge beside it, so you can see how much of the PPP is this matchup and how much is the play type itself. Choose Rank by: Matchup edge to put the plays where this matchup is unusually good first. A positive edge means better than usual; a negative edge means worse than usual.",
+      "Both recommendation pages rank plays by predicted PPP and show the edge beside it, so you can see how much of the PPP is this matchup and how much is the play type itself. A positive edge means better than usual; a negative edge means worse than usual.",
     tags: ["Metrics", "Models", "Dataset1", "Core"],
     where: [
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
       { label: "AI Context", href: "/context" },
     ],
     aliases: ["EDGE", "edge_display", "Matchup edge"],
@@ -456,7 +456,7 @@ const TERMS: Array<{
     whyItMatters:
       "Helps explain why a play type rises or falls in a matchup beyond just the final rank.",
     tags: ["Metrics", "Dataset1"],
-    where: [{ label: "Matchup (Baseline)", href: "/matchup" }],
+    where: [{ label: "Baseline", href: "/baseline" }],
     aliases: ["pppGap"],
   },
   {
@@ -466,7 +466,7 @@ const TERMS: Array<{
     whyItMatters:
       "Lets you emphasize what you trust more (your offense or their defense) while keeping the formula explainable.",
     tags: ["Models", "Dataset1"],
-    where: [{ label: "Matchup (Baseline)", href: "/matchup" }, { label: "AI Context", href: "/context" }],
+    where: [{ label: "Baseline", href: "/baseline" }, { label: "AI Context", href: "/context" }],
     aliases: ["w_off", "w_def"],
   },
   {
@@ -486,7 +486,7 @@ const TERMS: Array<{
     whyItMatters:
       "Keeps interpretation stable and prevents accidental ‘double counting’ in the formula.",
     tags: ["Engineering", "Models"],
-    where: [{ label: "Matchup (Baseline)", href: "/matchup" }],
+    where: [{ label: "Baseline", href: "/baseline" }],
   },
   {
     term: "Rationale",
@@ -496,7 +496,7 @@ const TERMS: Array<{
       "Improves trust: reviewers can see the ‘reason’ in words, not just numbers.",
     tags: ["Core", "Explainability"],
     where: [
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
       { label: "AI Context", href: "/context" },
       { label: "Gameplan", href: "/gameplan" },
     ],
@@ -763,7 +763,7 @@ const TERMS: Array<{
     whyItMatters:
       "Adds a real visual layer to recommendations so results feel coach-ready, not just numbers.",
     tags: ["Viz", "Exports", "Dataset1"],
-    where: [{ label: "Matchup (Baseline)", href: "/matchup" }],
+    where: [{ label: "Baseline", href: "/baseline" }],
     aliases: ["Court map", "Playtype viz"],
   },
   {
@@ -784,7 +784,7 @@ const TERMS: Array<{
     tags: ["Exports", "Core"],
     where: [
       { label: "Data Explorer", href: "/data-explorer" },
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
       { label: "Shot Explorer", href: "/shot-explorer" },
       { label: "Shot Model Metrics", href: "/shot-model-metrics" },
     ],
@@ -796,7 +796,7 @@ const TERMS: Array<{
     whyItMatters:
       "Makes the product feel complete and presentation-ready for real stakeholders.",
     tags: ["Exports", "Viz", "Dataset1"],
-    where: [{ label: "Matchup (Baseline)", href: "/matchup" }],
+    where: [{ label: "Baseline", href: "/baseline" }],
   },
   // Dataset2 (shots) terminology
   {
@@ -939,7 +939,7 @@ const TERMS: Array<{
       "Makes the capstone defensible: stakeholders can validate the baseline and then assess what AI changes (and why).",
     tags: ["Core", "Explainability"],
     where: [
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
       { label: "Model Performance", href: "/model-metrics" },
     ],
   },
@@ -953,7 +953,7 @@ const TERMS: Array<{
     where: [
       { label: "Data Explorer", href: "/data-explorer" },
       { label: "Shot Explorer", href: "/shot-explorer" },
-      { label: "Matchup (Baseline)", href: "/matchup" },
+      { label: "Baseline", href: "/baseline" },
     ],
   },
 ];

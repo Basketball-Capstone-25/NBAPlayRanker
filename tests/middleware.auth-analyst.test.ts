@@ -52,7 +52,7 @@ describe("Analyst access control in middleware", () => {
 
     expect(res.status).toBeGreaterThanOrEqual(300);
     expect(res.status).toBeLessThan(400);
-    expect(res.headers.get("location")).toContain("/matchup");
+    expect(res.headers.get("location")).toContain("/matchup-dashboard");
   });
 
   it("redirects unauthenticated user to /login with next", async () => {
@@ -66,6 +66,13 @@ describe("Analyst access control in middleware", () => {
     const location = res.headers.get("location") || "";
     expect(location).toContain("/login");
     expect(location).toContain("next=%2Fdata-explorer%3Fx%3D1");
+  });
+
+  it("lets an analyst open the Baseline page", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "a2" } } });
+    mockSingle.mockResolvedValue({ data: { role: "analyst" } });
+    const res = await middleware(new NextRequest("http://localhost:3000/baseline"));
+    expect(res.status).toBe(200);
   });
 
   it.each([null, "analyst", "coach"])("protects matchup dashboard for role %s", async role => {

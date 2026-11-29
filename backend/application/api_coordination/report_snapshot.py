@@ -10,7 +10,7 @@ from application.api_coordination.export_contract import ExportPayload
 
 MAX_SNAPSHOT_BYTES = 256 * 1024
 SNAPSHOT_ROLES = {
-    "baseline_rankings": "recommendation",
+    "baseline_rankings": "baseline",
     "context_rankings": "recommendation",
     "model_metrics": "analytics",
 }

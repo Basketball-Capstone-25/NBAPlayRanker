@@ -40,7 +40,7 @@ def _post(body=None, role="coach", headers=None, content=None):
 
 
 @pytest.mark.parametrize("report,role", [
-    ("baseline_rankings", "coach"), ("context_rankings", "coach"), ("model_metrics", "analyst"),
+    ("baseline_rankings", "analyst"), ("context_rankings", "coach"), ("model_metrics", "analyst"),
 ])
 @pytest.mark.parametrize("fmt,media", [("csv", "text/csv"), ("json", "application/json"), ("pdf", "application/pdf")])
 def test_report_formats_keep_the_displayed_results(report, role, fmt, media):
@@ -62,7 +62,7 @@ def test_report_formats_keep_the_displayed_results(report, role, fmt, media):
 
 
 @pytest.mark.parametrize("report,role", [
-    ("baseline_rankings", "analyst"), ("context_rankings", "analyst"),
+    ("baseline_rankings", "pending"), ("context_rankings", "analyst"),
     ("model_metrics", "coach"), ("model_metrics", "pending"),
 ])
 def test_role_mismatch_never_returns_an_attachment(report, role):

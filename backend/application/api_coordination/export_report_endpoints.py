@@ -31,7 +31,7 @@ from application.api_coordination.report_snapshot import (
 
 # Each report keeps the role check of the page endpoint that shows the same data.
 REPORT_ROLES: Dict[str, str] = {
-    "baseline_rankings": "recommendation",
+    "baseline_rankings": "baseline",
     "team_playtypes": "data",
     "topk_uplift": "analytics",
 }

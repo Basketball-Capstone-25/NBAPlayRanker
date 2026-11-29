@@ -17,7 +17,7 @@ SEASON = app_module.RECOMMENDATION_SEASONS[-1]
 MATCHUP = {"season": SEASON, "our": "TOR", "opp": "BOS", "k": 3, "w_off": 0.7}
 
 
-def _get(path, params, role="coach", headers=HEADERS):
+def _get(path, params, role="analyst", headers=HEADERS):
     client = TestClient(app_module.app)
     with patch(f"{AUTH_SERVICE}.decode_supabase_jwt", return_value={"sub": "test-user"}), patch(
         f"{AUTH_SERVICE}.get_profile_role", return_value=role,
@@ -54,7 +54,7 @@ def test_json_carries_the_same_rows_as_csv():
 
 
 @pytest.mark.parametrize("report,role,params", [
-    ("baseline_rankings", "coach", MATCHUP),
+    ("baseline_rankings", "analyst", MATCHUP),
     ("team_playtypes", "analyst", {"season": SEASON, "side": "offense"}),
     ("topk_uplift", "analyst", MATCHUP),
 ])
@@ -84,12 +84,12 @@ def test_topk_uplift_export_includes_the_summary_figures():
     {"report": "team_playtypes", "format": "csv", "season": SEASON, "side": "middle"},
 ])
 def test_invalid_requests_return_400(params):
-    role = "analyst" if params["report"] == "team_playtypes" else "coach"
+    role = "analyst" if params["report"] in ("team_playtypes", "baseline_rankings") else "coach"
     assert _get("/export/report", params, role=role).status_code == 400
 
 
 @pytest.mark.parametrize("report,role", [
-    ("baseline_rankings", "analyst"),
+    ("baseline_rankings", None),
     ("team_playtypes", "coach"),
     ("topk_uplift", "coach"),
 ])

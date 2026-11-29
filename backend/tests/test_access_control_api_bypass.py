@@ -111,21 +111,6 @@ class TestAnalystCannotBypassToCoachEndpoints:
 
     @DEV_BYPASS_PATCH
     @_patch_role("analyst")
-    def test_analyst_blocked_from_baseline_ranking(self, _decode, _secret):
-        """Analyst calls /rank-plays/baseline directly → 403."""
-        resp = client.get(
-            "/rank-plays/baseline",
-            params={
-                "season": "2019-20",
-                "our": "TOR",
-                "opp": "BOS",
-            },
-            headers={"Authorization": "Bearer fake.analyst.token"},
-        )
-        assert resp.status_code == 403
-
-    @DEV_BYPASS_PATCH
-    @_patch_role("analyst")
     def test_analyst_blocked_from_context_ml(self, _decode, _secret):
         """Analyst calls /rank-plays/context-ml directly → 403."""
         resp = client.get(
@@ -141,11 +126,10 @@ class TestAnalystCannotBypassToCoachEndpoints:
 
     @DEV_BYPASS_PATCH
     @_patch_role("analyst")
-    def test_analyst_blocked_from_viz(self, _decode, _secret):
-        """Analyst calls /viz/playtype-zones directly → 403."""
+    def test_analyst_blocked_from_context_model_summary(self, _decode, _secret):
+        """Analyst calls /meta/context-model directly → 403."""
         resp = client.get(
-            "/viz/playtype-zones",
-            params={"season": "2019-20", "our": "TOR", "opp": "BOS"},
+            "/meta/context-model",
             headers={"Authorization": "Bearer fake.analyst.token"},
         )
         assert resp.status_code == 403
@@ -188,9 +172,9 @@ class TestAuthorizedRolesSucceed:
         assert resp.status_code == 200
 
     @DEV_BYPASS_PATCH
-    @_patch_role("coach")
-    def test_coach_can_access_baseline(self, _decode, _secret):
-        """Coach calls /rank-plays/baseline → 200."""
+    @_patch_role("analyst")
+    def test_analyst_can_access_baseline(self, _decode, _secret):
+        """Analyst calls /rank-plays/baseline → 200."""
         resp = client.get(
             "/rank-plays/baseline",
             params={
@@ -198,6 +182,6 @@ class TestAuthorizedRolesSucceed:
                 "our": "TOR",
                 "opp": "BOS",
             },
-            headers={"Authorization": "Bearer fake.coach.token"},
+            headers={"Authorization": "Bearer fake.analyst.token"},
         )
         assert resp.status_code == 200

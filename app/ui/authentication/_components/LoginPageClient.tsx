@@ -26,7 +26,7 @@ function LoginPageContent() {
 
     try {
       const { role } = await signIn(email, password);
-      router.push(next || (role === "coach" ? "/matchup" : "/data-explorer"));
+      router.push(next || (role === "coach" ? "/matchup-dashboard" : "/data-explorer"));
       router.refresh();
     } catch (err: unknown) {
       setMessage(err instanceof Error ? err.message : "Unable to log in right now.");

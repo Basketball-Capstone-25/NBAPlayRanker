@@ -68,6 +68,6 @@ describe("Request log page access", () => {
     mockGetUser.mockResolvedValue({ data: { user: { id: "c1" } } });
     mockSingle.mockResolvedValue({ data: { role: "coach" } });
     const res = await middleware(new NextRequest("http://localhost:3000/request-log"));
-    expect(res.headers.get("location")).toContain("/matchup");
+    expect(res.headers.get("location")).toContain("/matchup-dashboard");
   });
 });

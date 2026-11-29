@@ -28,7 +28,7 @@ describe("Coach access control in middleware", () => {
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "test-key";
   });
 
-  it("redirects signed-in coach from auth page to /matchup", async () => {
+  it("redirects signed-in coach from auth page to /matchup-dashboard", async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: "c1", user_metadata: { role: "coach" } } },
     });
@@ -39,16 +39,23 @@ describe("Coach access control in middleware", () => {
 
     expect(res.status).toBeGreaterThanOrEqual(300);
     expect(res.status).toBeLessThan(400);
-    expect(res.headers.get("location")).toContain("/matchup");
+    expect(res.headers.get("location")).toContain("/matchup-dashboard");
   });
 
-  it("allows coach to access /matchup", async () => {
+  it("redirects coach away from the analyst Baseline page", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "c4" } } });
+    mockSingle.mockResolvedValue({ data: { role: "coach" } });
+    const res = await middleware(new NextRequest("http://localhost:3000/baseline"));
+    expect(res.headers.get("location")).toContain("/matchup-dashboard");
+  });
+
+  it("allows coach to access /context", async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: "c2", user_metadata: { role: "coach" } } },
     });
     mockSingle.mockResolvedValue({ data: { role: "coach" } });
 
-    const req = new NextRequest("http://localhost:3000/matchup");
+    const req = new NextRequest("http://localhost:3000/context");
     const res = await middleware(req);
 
     expect(res.status).toBe(200);
@@ -66,7 +73,7 @@ describe("Coach access control in middleware", () => {
 
     expect(res.status).toBeGreaterThanOrEqual(300);
     expect(res.status).toBeLessThan(400);
-    expect(res.headers.get("location")).toContain("/matchup");
+    expect(res.headers.get("location")).toContain("/matchup-dashboard");
   });
 
   it("ignores a self-assigned coach claim when the profile is pending", async () => {
@@ -74,7 +81,7 @@ describe("Coach access control in middleware", () => {
       data: { user: { id: "pending", user_metadata: { role: "coach" } } },
     });
     mockSingle.mockResolvedValue({ data: { role: null } });
-    const res = await middleware(new NextRequest("http://localhost:3000/matchup"));
+    const res = await middleware(new NextRequest("http://localhost:3000/context"));
     expect(res.headers.get("location")).toBe("http://localhost:3000/login?access=pending");
   });
 
@@ -93,7 +100,7 @@ describe("Coach access control in middleware", () => {
       data: { user: { id: "offline", user_metadata: { role: "coach" } } },
     });
     mockSingle.mockRejectedValue(new Error("offline"));
-    const res = await middleware(new NextRequest("http://localhost:3000/matchup"));
+    const res = await middleware(new NextRequest("http://localhost:3000/context"));
     expect(res.headers.get("location")).toBe("http://localhost:3000/login?access=pending");
   });
 });
