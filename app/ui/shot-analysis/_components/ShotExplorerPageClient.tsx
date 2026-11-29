@@ -1,7 +1,7 @@
 "use client";
 // Shot explorer page UI.
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import styles from "../../data-explorer/AnalystWorkspace.module.css";
 import { useShotResult } from "./useShotResult";
@@ -22,22 +22,6 @@ type Meta = {
   zones: string[];
   teamNames?: Record<string, string>;
 };
-
-function chip(text: string) {
-  // Small “filter summary” badges so you can screenshot the exact query context for defense/docs.
-  return (
-    <span
-      key={text}
-      className="badge"
-      style={{
-        background: "rgba(255,255,255,0.06)",
-        border: "1px solid rgba(255,255,255,0.10)",
-      }}
-    >
-      {text}
-    </span>
-  );
-}
 
 /** Keeps the preview and CSV tied to the last completed search so changing a filter cannot export different shots by mistake. */
 export default function ShotExplorerPage() {
@@ -153,36 +137,11 @@ export default function ShotExplorerPage() {
   const columns = data?.columns ?? [];
   const rows = data?.rows ?? [];
 
-  const summaryChips = useMemo(() => {
-    // Visual “receipt” of the query settings (useful for screenshots + clarity).
-    const chips: React.ReactNode[] = [];
-    if (season) chips.push(chip(`Season: ${season}`));
-    if (team) chips.push(chip(`Team: ${team}`));
-    if (opp) chips.push(chip(`Opp: ${opp}`));
-    if (shotType) chips.push(chip(`ShotType: ${shotType}`));
-    if (zone) chips.push(chip(`Zone: ${zone}`));
-    chips.push(chip(`Preview: ${limit} rows`));
-    return chips;
-  }, [season, team, opp, shotType, zone, limit]);
-
   return (
     <div className={`page ${styles.workspace}`}>
-      {/* Hero header: sets context + points users to the recommendation page */}
       <header className={styles.header}>
-        <div className={styles.eyebrow}>Shot analysis</div>
-        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <h1 style={{ margin: 0 }}>Shots Explorer</h1>
-
-          <span className="badge">One row per shot</span>
-        </div>
-
-        <p className="muted" style={{ marginTop: 8 }}>
-          Find recorded shots by team, opponent and court zone. Includes regular-season and playoff games.
-        </p>
-
-        <p className="muted" style={{ margin: 0 }}>
-          Compare shot choices in <Link href="/shot-plan">Shot Plan</Link>.
-        </p>
+        <h1>Shot Explorer</h1>
+        <p className="muted">Browse individual attempts from regular-season and playoff games, or compare recommendations in <Link href="/shot-plan">Shot Plan</Link>.</p>
       </header>
 
       {/* Filters: all user inputs + actions live here */}
@@ -296,10 +255,6 @@ export default function ShotExplorerPage() {
           </div>
         </div>
 
-        {/* Chips act like a “receipt” of the current filter state */}
-        <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12 }}>
-          {summaryChips}
-        </div>
         {query.changed && <p role="status">Filters changed. Run again to see and export the updated rows.</p>}
 
         {/* Error panel keeps failures obvious without breaking the page */}
@@ -318,50 +273,25 @@ export default function ShotExplorerPage() {
       <section className="card">
         <h2>Preview</h2>
 
-        {/* Header chips show the final interpreted query (nice for screenshots) */}
-        {data && <p className="muted" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-          {chip(data.team)}
-          {chip(data.season)}
-          {chip(data.opp ? `vs ${data.opp}` : "All opponents")}
-          {chip(data.shot_type || "All shot types")}
-          {chip(data.zone || "All zones")}
+        {data && <p className="muted">
+          <strong>{data.returned_rows.toLocaleString()} of {data.total_rows.toLocaleString()} matching attempts</strong>
+          {" · "}{[data.season, data.team, data.opp ? `vs ${data.opp}` : "All opponents", data.shot_type, data.zone].filter(Boolean).join(" · ")}
         </p>}
 
-        {/* Empty state: tells you what to do next */}
-        {!data && !loading ? (
-          <div className="card" style={{ background: "rgba(255,255,255,0.03)" }}>
-            <div className="muted">
-              Run a query to see rows. This preview is intentionally small for speed.
-            </div>
-          </div>
-        ) : null}
+        {!data && !loading && !error && !query.changed && <p className="muted">Choose a season and team, then select Run.</p>}
+        {loading && <p role="status">Loading preview…</p>}
 
-        {/* Loading state: keeps page from looking “frozen” */}
-        {loading ? (
-          <div className="card" style={{ background: "rgba(255,255,255,0.03)" }}>
-            <div className="muted">Loading preview…</div>
-          </div>
-        ) : null}
-
-        {/* Results state: show row counts + table */}
         {data ? (
           <>
-            {/* Backend returns both returned_rows (preview) and total_rows (matched) */}
-            <div className="card" style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {chip(`Returned: ${data.returned_rows}`)}
-              {chip(`Total matched: ${data.total_rows}`)}
-              {data.shot_type ? chip(`shot_type=${data.shot_type}`) : null}
-              {data.zone ? chip(`zone=${data.zone}`) : null}
-            </div>
             {rows.length === 0 && <p>No shot attempts match these filters. Try a different matchup or clear the shot type and zone.</p>}
 
             {/* Table: uses server-sent column list so UI doesn’t break if schema changes */}
-            <div className="card" style={{ padding: 0, overflowX: "auto", marginTop: 12 }}>
+            <div className={styles.tableWrap}>
               <table className="table">
                 <thead>
                   <tr>
                     {columns.map((c) => (
-                      <th key={c}>{c}</th>
+                      <th key={c} scope="col">{c}</th>
                     ))}
                   </tr>
                 </thead>
@@ -377,9 +307,6 @@ export default function ShotExplorerPage() {
               </table>
             </div>
 
-            <p className="muted" style={{ marginTop: 10 }}>
-              Showing {rows.length} row(s). Columns follow the canonical Dataset2 shot schema.
-            </p>
           </>
         ) : null}
       </section>
