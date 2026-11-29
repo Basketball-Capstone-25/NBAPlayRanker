@@ -104,8 +104,8 @@ export default function SavedQueriesPanel({ definition, options, onOpen, service
   }
 
   return (
-    <section className="card" aria-label="Saved queries" style={{ marginTop: 14 }}>
-      <h2 style={{ margin: "6px 0 4px", fontSize: 16 }}>Saved queries</h2>
+    <details className="card" aria-label="Saved queries" style={{ marginTop: 14 }}>
+      <summary style={{ fontWeight: 700 }}>Saved queries</summary>
       <p className="muted" style={{ fontSize: 13, margin: 0 }}>
         Save the current dataset, filters and sorting under the question they answer, then open them again on any device.
       </p>
@@ -184,6 +184,6 @@ export default function SavedQueriesPanel({ definition, options, onOpen, service
           ))}
         </ul>
       ) : null}
-    </section>
+    </details>
   );
 }
