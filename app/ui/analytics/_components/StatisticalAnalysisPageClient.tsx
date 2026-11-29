@@ -89,7 +89,7 @@ function corrBg(v: number) {
 type TabKey = "overview" | "eda" | "correlations" | "selection" | "models" | "raw";
 
 /** ===== session cache (fast load without backend) ===== */
-const CACHE_PREFIX = "statAnalysis:v1:";
+const CACHE_PREFIX = "statAnalysis:v2:";
 
 function makeCacheKey(nSplits: number, minPoss: number) {
   return `${CACHE_PREFIX}nSplits=${nSplits}&minPoss=${minPoss}`;
@@ -472,7 +472,10 @@ export default function StatisticalAnalysisPage() {
   // When params change: show cached version instantly if it exists, otherwise prompt user to Run
   useEffect(() => {
     if (loading) return;
-    loadFromCacheIfPresent();
+    if (!loadFromCacheIfPresent()) {
+      setData(null);
+      setErr(null);
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nSplits, minPoss]);
 

@@ -373,9 +373,10 @@ function normalizeFeatureSelection(fs: any): any {
     : {};
 
   out.correlation_filter = {
+    ...cfRaw,
     threshold: cfRaw.threshold ?? null,
     kept: Array.isArray(cfRaw.kept) ? cfRaw.kept : [],
-    removed: Array.isArray(cfRaw.removed) ? cfRaw.removed : [],
+    dropped: Array.isArray(cfRaw.dropped) ? cfRaw.dropped : Array.isArray(cfRaw.removed) ? cfRaw.removed : [],
   };
 
   // You can extend normalization here if pages rely on other keys.
