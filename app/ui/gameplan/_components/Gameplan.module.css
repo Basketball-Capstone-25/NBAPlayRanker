@@ -681,3 +681,6 @@
   .grid { grid-template-columns: 1fr; }
   .panel, .hero { box-shadow: none; }
 }
+
+.voiceRow { margin: 10px 0 4px; }
+.buildRow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 16px; }

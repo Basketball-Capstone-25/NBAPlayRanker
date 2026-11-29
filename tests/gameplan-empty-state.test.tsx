@@ -6,11 +6,13 @@ vi.mock("../lib/supabase/client", () => ({ createClient: () => ({}) }));
 import Gameplan, { GameplanShotAdvice, GameplanDiagramCaption } from "../app/ui/gameplan/_components/GameplanClient";
 
 describe("Gameplan before a matchup is built", () => {
-  it("distinguishes the ranking pool from the three visible Quick Call options", () => {
+  it("uses a fixed ML ranking with an offence/defence focus and the generate button after the inputs", () => {
     const html = renderToStaticMarkup(<Gameplan />);
-    expect(html).toContain('aria-label="Ranked options"');
-    expect(html).toContain("Quick Call shows the top 3.");
-    expect(html).not.toContain('aria-label="Plays to show"');
+    expect(html).not.toContain('aria-label="Ranked options"');
+    expect(html).not.toContain('aria-label="Ranking method"');
+    expect(html).toContain("Offence");
+    expect(html).toContain("Defence");
+    expect(html.indexOf("Describe the game situation")).toBeLessThan(html.indexOf("Generate gameplan"));
   });
 
   it("does not export shot advice before a completed gameplan", () => {

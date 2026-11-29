@@ -8,7 +8,8 @@ import { loadShotsForSeason } from "./shot-coverage";
 import { gameplanSelectionKey, selectGameplanResult, type GameplanSelection } from "./gameplan-result";
 import TopPickCall from "../../_shared/components/TopPickCall";
 import { periodLabel, periodSeconds, resolveGameSituation, type ParsedSituation, type ResolvedSituation } from "../../../domain/gameplan-context";
-import { FIELD_LABEL, situationFromParse, type ParseReply, type SituationField } from "../../../domain/voice-situation";
+import { FIELD_LABEL, situationFromParse, type ParseReply, type SituationField, type VoiceSituation } from "../../../domain/voice-situation";
+import VoiceSituationButton from "../../recommendation/_components/VoiceSituationButton";
 
 import {
   baselineRank,
@@ -215,8 +216,9 @@ export default function GameplanClient() {
   const [parsing, setParsing] = useState(false);
 
   // Controls
-  const [showPlays, setShowPlays] = useState(5);
-  const [recommendationStyle, setRecommendationStyle] = useState<"smart" | "baseline">("smart");
+  // Fixed for coaches: the top 5 plays, always ranked by the ML model with game context.
+  const showPlays = 5;
+  const recommendationStyle = "smart" as "smart" | "baseline";
 
   // Results
   const [loading, setLoading] = useState(false);
@@ -482,6 +484,15 @@ export default function GameplanClient() {
   }
 
   /** Only called once the period, time left and score are all set. */
+  // Speaking fills the text box and the period, clock and score it understood;
+  // Build still reads the text, so spoken coaching needs are kept too.
+  function applyVoice(result: VoiceSituation, heard: string) {
+    setNlText(heard);
+    if (result.period !== null) setQuarter(result.period);
+    if (result.timeRemaining !== null) setTimeLeft(result.timeRemaining);
+    if (result.margin !== null) setMargin(result.margin);
+  }
+
   function currentSituation(): ResolvedSituation {
     const period = quarter ?? 0, time_remaining = timeLeft ?? 0, score = margin ?? 0;
     return resolveGameSituation({
@@ -838,15 +849,6 @@ export default function GameplanClient() {
               Print / Save PDF
             </button>
 
-            <button
-              className={styles.primaryBtn}
-              type="button"
-              onClick={buildGameplan}
-              disabled={loading || parsing || !matchupChosen}
-              title={matchupChosen ? undefined : "Choose a season and two different teams first."}
-            >
-              {loading ? "Building…" : "Build Gameplan"}
-            </button>
           </div>
         </div>
 
@@ -897,7 +899,7 @@ export default function GameplanClient() {
 
           <div className={styles.sitBlockWide}>
             <div className={styles.sitLabel}>
-              Focus <span className={styles.sitHint}>Ranking preference</span>
+              Focus <span className={styles.sitHint}>Offence or defence</span>
             </div>
             <input
               className={styles.slider}
@@ -910,40 +912,11 @@ export default function GameplanClient() {
               onChange={(e) => setFocus(Number(e.target.value))}
             />
             <div className={styles.sliderEnds}>
-              <span>Bucket</span>
-              <span>Stop</span>
+              <span>Offence</span>
+              <span>Defence</span>
             </div>
           </div>
 
-          <div className={styles.sitBlock}>
-            <div className={styles.sitLabel}>Ranked options</div>
-            <select
-              className={styles.select}
-              aria-label="Ranked options"
-              value={showPlays}
-              onChange={(e) => setShowPlays(Number(e.target.value))}
-            >
-              {[3, 5, 7, 10].map((n) => (
-                <option key={n} value={n}>
-                  {n}
-                </option>
-              ))}
-            </select>
-            <div className={styles.sitHint}>Quick Call shows the top 3.</div>
-          </div>
-
-          <div className={styles.sitBlock}>
-            <div className={styles.sitLabel}>Ranking method</div>
-            <select
-              className={styles.select}
-              aria-label="Ranking method"
-              value={recommendationStyle}
-              onChange={(e) => setRecommendationStyle(e.target.value as "smart" | "baseline")}
-            >
-              <option value="smart">Smart (ML + context)</option>
-              <option value="baseline">Baseline</option>
-            </select>
-          </div>
         </div>
 
         {/* Natural language input */}
@@ -962,6 +935,10 @@ export default function GameplanClient() {
             onChange={(e) => setNlText(e.target.value)}
             placeholder="Example: 'Tied, 0:38 left in Q4. Need a good look. They are switching.'"
           />
+
+          <div className={styles.voiceRow} data-testid="gameplan-voice">
+            <VoiceSituationButton onResult={applyVoice} />
+          </div>
 
           <div className={styles.cardBtns}>
             <button className={styles.btnSoft} type="button" disabled={loading || parsing} onClick={() => { void runNlpParse().catch(() => {}); }}>
@@ -1084,6 +1061,19 @@ export default function GameplanClient() {
           </div>
         </div>
 
+        <div className={styles.buildRow}>
+          <button
+            className={styles.primaryBtn}
+            type="button"
+            onClick={buildGameplan}
+            disabled={loading || parsing || !matchupChosen}
+            title={matchupChosen ? undefined : "Choose a season and two different teams first."}
+          >
+            {loading ? "Building…" : "Generate gameplan"}
+          </button>
+          {!matchupChosen ? <span className={styles.smallMuted} role="status">Missing input: choose a season, our team and an opponent.</span> : null}
+        </div>
+
         {optError ? (
           <div className={styles.warn}>
             Team and season options are unavailable. Refresh the page to try again.
@@ -1104,7 +1094,7 @@ export default function GameplanClient() {
               </span>
             </div>
 
-            {resultState.changed ? <p className={styles.warn} role="status">Inputs changed. Build Gameplan again to update the recommendations.</p> : null}
+            {resultState.changed ? <p className={styles.warn} role="status">Inputs changed. Generate gameplan again to update the recommendations.</p> : null}
             {resultState.current && rankingNote ? <p className={styles.warn} role="status">{rankingNote}</p> : null}
             {top3.length > 0 && recommendationStyle === "smart" && !smartPlays.length && !rankingNote ? (
               <p className={styles.smallMuted} role="status">
@@ -1119,7 +1109,7 @@ export default function GameplanClient() {
             ) : null}
             {!top3.length ? (
               <div className={styles.empty}>
-                {resultState.current ? "No play-type data is available for this matchup and season. Try another season or team." : <>Choose a matchup and situation, then select <b>Build Gameplan</b>.</>}
+                {resultState.current ? "No play-type data is available for this matchup and season. Try another season or team." : <>Choose a matchup and situation, then select <b>Generate gameplan</b>.</>}
               </div>
             ) : (
               <div className={styles.quickCards}>
