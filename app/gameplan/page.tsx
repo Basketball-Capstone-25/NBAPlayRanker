@@ -1,10 +1,10 @@
 // app/gameplan/page.tsx
-import GameplanClient from "../ui/gameplan/_components/GameplanClient";
+import PregamePlanClient from "../ui/gameplan/_components/PregamePlanClient";
 
 export const metadata = {
   title: "Gameplan | NBA Play Ranker",
 };
 
 export default function GameplanPage() {
-  return <GameplanClient />;
+  return <PregamePlanClient />;
 }
