@@ -11,7 +11,7 @@
 .npr-desktop, .npr-primary-nav, .npr-auth-combo, .npr-auth-group { display: flex; align-items: center; gap: 8px; }
 .npr-link, .npr-auth-combo-link, .npr-cta-signout, .npr-shots summary { display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #506078; font-size: 13px; font-weight: 650; white-space: nowrap; line-height: 1.3; cursor: pointer; }
 .npr-link:hover, .npr-auth-combo-link:hover, .npr-cta-signout:hover, .npr-shots summary:hover { background: #f3f4f8; color: #293755; }
-.npr-link-active, .npr-link-active:hover { background: #eeebfb; color: #48349b; }
+.npr-link-active, .npr-link-active:hover { background: #4e3aab; color: #fff; box-shadow: 0 2px 8px #4e3aab33; }
 .npr-cta-signout { border-color: #dce1e9; }
 .npr-auth-combo-link-primary { background: #4e3aab; color: #fff; }
 .npr-auth-combo-link-primary:hover { background: #3f2d94; color: #fff; }

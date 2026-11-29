@@ -1,5 +1,5 @@
 .page { padding: 8px 0 24px; }
-.hero { display: grid; grid-template-columns: 1.35fr 1fr; overflow: hidden; border-radius: 24px; background: #142138; color: white; }
+.hero { display: grid; grid-template-columns: 1.35fr 1fr; overflow: hidden; border-radius: 24px; color: white; background: linear-gradient(120deg, #142138, #1f1a46, #142138); background-size: 220% 220%; animation: heroShift 14s ease-in-out infinite; }
 .copy { padding: 62px 48px; }
 .eyebrow, .kicker { font-size: 10px; font-weight: 750; letter-spacing: .16em; margin: 0 0 24px; }
 .eyebrow { color: #b7a8ee; }
@@ -45,4 +45,25 @@
   .sectionHeading p { margin-top: 5px; }
   .workflow { padding: 28px 0; }
   .access { line-height: 1.7; }
+}
+
+/* Motion: a rotating headline word and a play that draws itself on the court. */
+@keyframes heroShift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+.rotator { display: inline-grid; color: #bcaaf5; }
+.rotator > span { grid-area: 1 / 1; opacity: 0; animation: rotateWord 9s infinite; }
+@keyframes rotateWord { 0% { opacity: 0; transform: translateY(10px); } 4%, 30% { opacity: 1; transform: none; } 34%, 100% { opacity: 0; transform: translateY(-10px); } }
+.cut { stroke-dashoffset: 300; animation: drawCut 4s ease-in-out infinite; }
+@keyframes drawCut { 0% { stroke-dashoffset: 300; } 45%, 100% { stroke-dashoffset: 0; } }
+.pass { opacity: 0; animation: showPass 4s ease-in-out infinite; }
+@keyframes showPass { 0%, 45% { opacity: 0; } 55%, 85% { opacity: 1; } 100% { opacity: 0; } }
+.player { animation: cutMove 4s ease-in-out infinite; }
+@keyframes cutMove { 0% { transform: translate(0, 0); } 45%, 85% { transform: translate(107px, -128px); } 100% { transform: translate(0, 0); } }
+.ball { animation: ballMove 4s ease-in-out infinite; }
+@keyframes ballMove { 0%, 45% { transform: translate(0, 0); } 70%, 85% { transform: translate(-107px, -85px); } 100% { transform: translate(0, 0); } }
+.step { transition: border-color .15s ease, box-shadow .15s ease, transform .15s ease; }
+.step:hover { transform: translateY(-3px); }
+@media (prefers-reduced-motion: reduce) {
+  .hero, .rotator > span, .cut, .pass, .player, .ball { animation: none; }
+  .rotator > span:first-child { opacity: 1; }
+  .pass { opacity: 1; }
 }
