@@ -520,6 +520,8 @@ export async function baselineRank(opts: {
     playType: string;
     courtMapAvailable?: boolean;
     pppPred: number | null;
+    /** The ML play-type prediction for the same matchup, for comparison. */
+    pppMl: number | null;
     edge: number | null;
     leagueRef: number | null;
     pppOff: number | null;
@@ -552,6 +554,7 @@ export async function baselineRank(opts: {
     playType: r.PLAY_TYPE,
     courtMapAvailable: data.court_map_play_types?.includes(r.PLAY_TYPE),
     pppPred: baselineNumber(r.PPP_PRED),
+    pppMl: baselineNumber(r.PPP_ML),
     edge: baselineNumber(r.EDGE),
     leagueRef: baselineNumber(r.PPP_LEAGUE_REF),
     pppOff: baselineNumber(r.PPP_OFF_SHRUNK),

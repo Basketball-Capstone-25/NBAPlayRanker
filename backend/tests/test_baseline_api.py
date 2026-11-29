@@ -30,8 +30,19 @@ def test_rank_baseline_api_returns_top_k_rows():
     assert len(payload["rankings"]) == 3
 
     first_row = payload["rankings"][0]
-    for key in ["PLAY_TYPE", "PPP_PRED", "PPP_GAP"]:
+    for key in ["PLAY_TYPE", "PPP_PRED", "PPP_GAP", "PPP_ML"]:
         assert key in first_row
+
+
+def test_rank_baseline_api_includes_the_ml_prediction_for_comparison():
+    """Each baseline row carries the ML play-type prediction for the same matchup."""
+    response = client.get(
+        "/rank-plays/baseline",
+        params={"season": "2024-25", "our": "TOR", "opp": "BOS", "k": 5},
+    )
+    assert response.status_code == 200
+    rows = response.json()["rankings"]
+    assert any(isinstance(row["PPP_ML"], float) for row in rows)
 
 
 def test_rank_baseline_api_rejects_same_team_matchup():

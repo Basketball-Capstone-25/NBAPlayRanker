@@ -36,6 +36,7 @@ Important design choices:
 """
 
 from pathlib import Path
+import logging
 import os
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -769,6 +770,23 @@ def build_ml_matchup_table(
         "ml_predictions": ml_df.attrs.get("dataset_version", "unavailable"),
     }
     return merged.reset_index(drop=True)
+
+
+def with_ml_comparison(baseline: pd.DataFrame, season: str, our_team: str, opp_team: str,
+                       w_off: float = 0.5) -> pd.DataFrame:
+    """Add PPP_ML, the ML play-type prediction for the same matchup and weights, to baseline rows.
+
+    Used by the analyst Baseline page and its export so the transparent baseline can be
+    compared with the ML model. Plays without a prediction get null.
+    """
+    try:
+        ml = build_ml_matchup_table(season, our_team, opp_team, w_off=float(w_off), w_def=float(1.0 - w_off))
+        ml_ppp = dict(zip(ml["PLAY_TYPE"], ml["PPP_ML_BLEND"]))
+        values = [ml_ppp.get(play) for play in baseline["PLAY_TYPE"]]
+    except Exception:  # the comparison is optional; the baseline must still load
+        logging.getLogger(__name__).warning("ML comparison unavailable for the baseline ranking", exc_info=True)
+        values = [None] * len(baseline)
+    return baseline.assign(PPP_ML=[None if v is None or pd.isna(v) else float(v) for v in values])
 
 
 def _situation_label(period: int, time_remaining: float, margin: float) -> str:

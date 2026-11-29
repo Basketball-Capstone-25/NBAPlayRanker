@@ -116,7 +116,8 @@ def create_export_report_router(
             if season == in_progress_season():
                 # SCRUM-986: the season in progress is for accuracy checks only.
                 raise HTTPException(status_code=400, detail=f"Season '{season}' is still in progress. Choose a completed season.")
-            df = _baseline(season, our, opp, k, w_off, rank_by)
+            from domain.context_ml_recommendation.ml_context_recommender import with_ml_comparison
+            df = with_ml_comparison(_baseline(season, our, opp, k, w_off, rank_by), season, our, opp, w_off=w_off)
             return ExportPayload(
                 report=report,
                 filters={"season": season, "our": our, "opp": opp, "k": k, "w_off": w_off, "rank_by": rank_by},
