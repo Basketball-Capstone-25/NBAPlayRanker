@@ -550,22 +550,12 @@ export default function StatisticalAnalysisPage() {
     const missing = data.eda?.missing_counts ?? {};
     const missingTotal = Object.values(missing).reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
 
-    const minPossFilter = data.dataset?.min_poss_filter ?? minPoss;
-    const nSeasons = data.dataset?.n_seasons ?? data.dataset?.seasons?.length ?? 0;
-
-    return {
-      target,
-      top3,
-      missingTotal,
-      minPossFilter,
-      nSeasons,
-    };
-  }, [data, minPoss]);
+    return { target, top3, missingTotal };
+  }, [data]);
 
   return (
     <section className={`card ${styles.workspace}`} style={{ padding: 0, overflow: "hidden" }}>
       <div className={styles.header}>
-        <div className={styles.eyebrow}>Model evaluation</div>
         <div
           style={{
             display: "flex",
@@ -578,38 +568,12 @@ export default function StatisticalAnalysisPage() {
           <div style={{ maxWidth: 820 }}>
             <h1 className="h1" style={{ marginBottom: 6 }}>
               Statistical Analysis
-
             </h1>
 
             <p className="muted" style={{ fontSize: 14, margin: 0 }}>
               Explore the play-type data, compare useful inputs and review model tuning.
             </p>
 
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-              <span
-                className="badge blue"
-                style={{ background: "rgba(59,130,246,0.12)", color: "rgba(30,64,175,0.95)" }}
-              >
-                Play-type data
-              </span>
-
-              {bestModel ? (
-                <span
-                  className="badge blue"
-                  style={{
-                    background: "rgba(16,185,129,0.12)",
-                    color: "rgba(5,150,105,0.95)",
-                  }}
-                >
-                  Best tuned: {bestModel.name} (RMSE {fmt(bestModel.rmse, 3)})
-                </span>
-              ) : null}
-              {cacheLabel ? (
-                <span className="badge" style={{ background: "rgba(255,255,255,0.65)" }}>
-                  Cached: {cacheLabel}
-                </span>
-              ) : null}
-            </div>
           </div>
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
@@ -671,13 +635,14 @@ export default function StatisticalAnalysisPage() {
 
             <details>
               <summary>Analysis tools</summary>
+              {cacheLabel && <p className="muted">Stored in this browser at {cacheLabel}.</p>}
               <div className={styles.toolbar}>
             <button
               className="btn"
               type="button"
               onClick={() => runAnalysis({ refresh: true })}
               disabled={loading}
-              title="Forces backend to recompute (slow). Use only if you changed the backend logic or caches."
+              title="Recalculate these results on the server. This can take longer than loading a saved result."
             >
               Force recompute
             </button>
@@ -748,8 +713,7 @@ export default function StatisticalAnalysisPage() {
           >
             <div style={{ fontWeight: 900, marginBottom: 6 }}>No results loaded for these settings.</div>
             <div className="muted" style={{ fontSize: 13 }}>
-              If the backend is slow on first run, use <strong>Run</strong> once (it should cache after). Next time,
-              this page will load instantly from cache.
+              Select <strong>Run</strong> to calculate the results.
             </div>
           </div>
         ) : null}
@@ -791,77 +755,26 @@ export default function StatisticalAnalysisPage() {
                     {bestModel ? `${bestModel.name}` : "—"}
                   </div>
                   <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                    Picked by lowest tuned RMSE
+                    {bestModel ? `Lowest tuned RMSE: ${fmt(bestModel.rmse, 3)} PPP` : "No tuning result available."}
                   </div>
                 </div>
               </div>
             ) : null}
 
-            <div
-              style={{
-                marginTop: 14,
-                borderRadius: 18,
-                border: "1px solid rgba(15,23,42,0.10)",
-                background:
-                  "radial-gradient(900px 280px at 15% 10%, rgba(59,130,246,0.10), transparent 55%), radial-gradient(900px 280px at 85% 0%, rgba(16,185,129,0.10), transparent 55%), rgba(255,255,255,0.7)",
-                padding: 14,
-                boxShadow: "0 16px 30px rgba(15,23,42,0.06)",
-              }}
-            >
-              <details>
+            {takeaways && <div style={{ margin: "16px 0" }}>
+              <h2 style={{ fontSize: 16 }}>Dataset summary</h2>
+              <p>Most correlated with {takeaways.target}: <strong>{takeaways.top3.length ? takeaways.top3.join(", ") : "—"}</strong>.</p>
+              <p className="muted">{fmtInt(takeaways.missingTotal)} missing cells across the filtered columns.</p>
+            </div>}
+            <details>
               <summary>What each analysis shows</summary>
-              <ol className="muted" style={{ fontSize: 13, paddingLeft: 18, margin: 0 }}>
-                <li>
-                  <strong>Distributions</strong> shows the spread of values and missing data.
-                </li>
-                <li>
-                  <strong>Correlations</strong> shows which statistics move together.
-                </li>
-                <li>
-                  <strong>Feature selection</strong> compares the inputs retained by three selection methods.
-                </li>
-                <li>
-                  <strong>Model tuning</strong> compares prediction error for the tested model settings.
-                </li>
-              </ol>
-
-              </details>
-
-              {takeaways ? (
-                <div style={{ marginTop: 12 }}>
-                  <div style={{ fontWeight: 900, fontSize: 13, marginBottom: 6 }}>Dataset summary</div>
-                  <ul className="muted" style={{ fontSize: 13, paddingLeft: 18, margin: 0 }}>
-                    <li>
-                      Target is <strong>{takeaways.target}</strong> (points per possession for a play type).
-                    </li>
-                    <li>
-                      Reliability filter: <strong>POSS ≥ {fmtInt(takeaways.minPossFilter)}</strong> to reduce small-sample
-                      noise.
-                    </li>
-                    <li>
-                      Top correlated features:{" "}
-                      <strong>{takeaways.top3?.length ? takeaways.top3.join(", ") : "—"}</strong>
-                    </li>
-                    <li>
-                      Missingness after filters: <strong>{fmtInt(takeaways.missingTotal)}</strong> total missing cells (across
-                      columns).
-                    </li>
-                  </ul>
-                </div>
-              ) : null}
-
-              <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <button className="btn" type="button" onClick={() => setTab("eda")} disabled={!data}>
-                  View distributions
-                </button>
-                <button className="btn" type="button" onClick={() => setTab("correlations")} disabled={!data}>
-                  Go to Correlations
-                </button>
-                <button className="btn" type="button" onClick={() => setTab("models")} disabled={!data}>
-                  Go to Model Tuning
-                </button>
-              </div>
-            </div>
+              <ul>
+                <li>Distributions show the spread of values and missing data.</li>
+                <li>Correlations show which statistics move together.</li>
+                <li>Feature Selection compares the inputs kept by three methods.</li>
+                <li>Model Tuning compares prediction error across settings.</li>
+              </ul>
+            </details>
           </>
         ) : null}
 
@@ -880,7 +793,7 @@ export default function StatisticalAnalysisPage() {
               <div>
                 <h2 style={{ margin: "2px 0 6px", fontSize: 18, fontWeight: 900 }}>Distributions</h2>
                 <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                  Distributions + missingness so reviewers can trust the dataset quality and filters.
+                  Check how possessions and PPP are distributed and which columns have missing values.
                 </p>
               </div>
               <button className="btn" type="button" onClick={() => setTab("overview")}>
