@@ -1000,3 +1000,14 @@ summary { cursor: pointer; }
 .auth-role-card.active { background: #f0edf9; border-color: #a18bcd; box-shadow: none; }
 @media (max-width: 700px) { .container { padding: 18px 14px 32px; } .auth-stage { padding: 25px; } .auth-point-grid { display: none; } .auth-title { font-size: 30px; } .auth-panel { padding: 25px; } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; } }
+
+/* Sign-up: role cards show an icon instead of a description, and the left panel shows a court. */
+.auth-role-card { display: grid; justify-items: center; gap: 8px; text-align: center; color: #5b4bb0; }
+.auth-role-card .auth-role-title { color: inherit; }
+.auth-stage-court { width: 100%; max-width: 360px; margin-top: 24px; }
+.auth-stage-path { stroke-dashoffset: 260; animation: authDraw 3.5s ease-in-out infinite; }
+@keyframes authDraw { 0% { stroke-dashoffset: 260; } 50%, 100% { stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .auth-stage-path { animation: none; stroke-dashoffset: 0; } }
+
+/* Printing the pre-game plan: hide the site header. */
+@media print { .npr-header { display: none !important; } }

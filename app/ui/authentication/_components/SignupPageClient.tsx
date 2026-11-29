@@ -6,7 +6,25 @@ import Link from "next/link";
 import { useState } from "react";
 import { signUp, type UserRole } from "../../../infrastructure/auth";
 
-/** Sends the chosen role as a request and explains the email verification and administrator approval steps. */
+/** Coach or analyst icon for the role cards. */
+function RoleIcon({ role }: { role: UserRole }) {
+  return role === "coach" ? (
+    <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <rect x="14" y="10" width="36" height="46" rx="5" />
+      <path d="M24 10v-3h16v3" />
+      <circle cx="25" cy="25" r="4" /><path d="M37 21l6 6M43 21l-6 6" />
+      <path d="M27 29q6 12 14 10" strokeDasharray="3 3" /><path d="M38 36l3 3-4 2" />
+      <path d="M22 47h20" />
+    </svg>
+  ) : (
+    <svg viewBox="0 0 64 64" width="56" height="56" aria-hidden="true" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M10 54h44" /><rect x="14" y="34" width="8" height="20" rx="2" /><rect x="28" y="24" width="8" height="30" rx="2" /><rect x="42" y="14" width="8" height="40" rx="2" />
+      <path d="M12 26l12-8 10 6 18-14" /><path d="M46 10h6v6" />
+    </svg>
+  );
+}
+
+/** Sends the chosen role with the new account and explains the email verification step. */
 export default function SignupPageClient() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -24,7 +42,7 @@ export default function SignupPageClient() {
 
     try {
       await signUp(email, password, role);
-      setMessage("Check your email to verify your account. A project administrator must approve your requested role before you can access a workspace.");
+      setMessage("Check your email to verify your account, then log in.");
       setSuccess(true);
     } catch (err: unknown) {
       setMessage(err instanceof Error ? err.message : "Sign-up failed.");
@@ -40,43 +58,33 @@ export default function SignupPageClient() {
         <div className="auth-stage">
           <div className="auth-badge">NBA Play Ranker • Account setup</div>
 
-          <h1 className="auth-title">Choose your workspace.</h1>
+          <h1 className="auth-title">Join your team&apos;s bench.</h1>
 
           <p className="auth-copy">
-            Coaches compare plays and plan for a matchup. Analysts explore the data and check model results.
+            One account, built around your role on an NBA staff.
           </p>
 
-          <div className="auth-point-grid">
-            <div className="auth-point">
-              <div className="auth-point-title">Coach access</div>
-              <div className="auth-point-copy">
-                Compare recommendations and save gameplans.
-              </div>
-            </div>
-
-            <div className="auth-point">
-              <div className="auth-point-title">Analyst access</div>
-              <div className="auth-point-copy">
-                Explore datasets, heatmaps and model results.
-              </div>
-            </div>
-
-          </div>
+          <svg className="auth-stage-court" viewBox="0 0 320 220" fill="none" aria-hidden="true">
+            <g stroke="#47607c" strokeWidth="1.5">
+              <path d="M10 10H310V210H10Z M110 10V110H210V10 M10 50C10 250 310 250 310 50" />
+              <circle cx="160" cy="110" r="32" /><circle cx="160" cy="34" r="8" />
+            </g>
+            <path className="auth-stage-path" d="M60 170Q110 150 160 42" stroke="#b4a5ff" strokeWidth="3" strokeDasharray="7 7" />
+            <circle cx="60" cy="170" r="12" fill="#b4a5ff" />
+            <circle cx="250" cy="150" r="12" fill="#20334f" stroke="#b4a5ff" strokeWidth="2" />
+          </svg>
         </div>
 
         <div className="auth-panel">
           <div className="auth-panel-kicker">Sign up</div>
           <h2 className="auth-panel-title">Create your account</h2>
           <p className="auth-panel-copy">
-            Request a role and create your account. Access begins after administrator approval.
-          </p>
-          <p className="auth-panel-copy">
-            Coaches can choose their team under Account after signing in, so pages start with it filled in.
+            Choose your role for your NBA team. Are you a coach or an analyst?
           </p>
 
           <form className="auth-form" onSubmit={handleSignup}>
             <div className="auth-field">
-              <span className="auth-label">Requested role</span>
+              <span className="auth-label">Your role</span>
 
               <div className="auth-role-grid">
                 <button
@@ -85,10 +93,8 @@ export default function SignupPageClient() {
                   onClick={() => setRole("coach")}
                   aria-pressed={role === "coach"}
                 >
+                  <RoleIcon role="coach" />
                   <div className="auth-role-title">Coach</div>
-                  <div className="auth-role-copy">
-                    Matchup, context recommendations, and gameplan workflow.
-                  </div>
                 </button>
 
                 <button
@@ -97,10 +103,8 @@ export default function SignupPageClient() {
                   onClick={() => setRole("analyst")}
                   aria-pressed={role === "analyst"}
                 >
+                  <RoleIcon role="analyst" />
                   <div className="auth-role-title">Analyst</div>
-                  <div className="auth-role-copy">
-                    Data explorer, model metrics, shot views, and statistical analysis.
-                  </div>
                 </button>
               </div>
             </div>
