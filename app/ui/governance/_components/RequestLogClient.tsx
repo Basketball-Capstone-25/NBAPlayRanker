@@ -31,6 +31,7 @@ export default function RequestLogClient() {
   const [result, setResult] = useState<RequestLogPage | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [message, setMessage] = useState("");
+  const [showQuery, setShowQuery] = useState(false);
   const inFlight = useRef<AbortController | null>(null);
 
   useEffect(() => {
@@ -81,9 +82,7 @@ export default function RequestLogClient() {
   return (
     <div className={`${styles.page} ${workspace.workspace}`} aria-label="Request log">
       <header className={workspace.header}>
-        <div className={workspace.eyebrow}>Analyst workspace</div>
         <h1 className={styles.title}>Request Log</h1>
-        <p className={styles.sub}>Review recent requests, response times and errors.</p>
       </header>
 
       <form className={`card ${styles.filters}`} onSubmit={search} aria-label="Filter the request log">
@@ -98,12 +97,12 @@ export default function RequestLogClient() {
                  onChange={(e) => setDraft({ ...draft, endpoint: e.target.value })} />
         </label>
         <label className={styles.field}>
-          From
+          From (UTC)
           <input className={styles.input} type="date" value={draft.dateFrom}
                  onChange={(e) => setDraft({ ...draft, dateFrom: e.target.value })} />
         </label>
         <label className={styles.field}>
-          To
+          To (UTC)
           <input className={styles.input} type="date" value={draft.dateTo}
                  onChange={(e) => setDraft({ ...draft, dateTo: e.target.value })} />
         </label>
@@ -114,14 +113,19 @@ export default function RequestLogClient() {
         {badRange ? <p className={styles.error} role="alert">The To date must be on or after the From date.</p> : null}
       </form>
 
-      <p className={styles.sub}>Newest first · Times use your local timezone · Date filters use UTC days</p>
-      <div className={styles.status} role="status" aria-live="polite">
-        {status === "loading" ? "Loading requests…" : null}
-        {status === "ready" && result
-          ? result.total === 0
-            ? "No requests match these filters."
-            : `${result.total ?? items.length} request${result.total === 1 ? "" : "s"} • page ${result.page}${totalPages ? ` of ${totalPages}` : ""}`
-          : null}
+      <div className={styles.tableTools}>
+        <div className={styles.status} role="status" aria-live="polite">
+          {status === "loading" ? "Loading requests…" : null}
+          {status === "ready" && result
+            ? result.total === 0
+              ? "No requests match these filters."
+              : `${result.total ?? items.length} request${result.total === 1 ? "" : "s"} • page ${result.page}${totalPages ? ` of ${totalPages}` : ""}`
+            : null}
+        </div>
+        <label className={styles.queryToggle}>
+          <input type="checkbox" checked={showQuery} onChange={event => setShowQuery(event.target.checked)} />
+          Show query parameters
+        </label>
       </div>
 
       {status === "error" ? <div className={styles.error} role="alert">{message}</div> : null}
@@ -131,19 +135,17 @@ export default function RequestLogClient() {
           <table className={styles.table}>
             <thead>
               <tr>
-                <th scope="col">Time</th><th scope="col">User</th><th scope="col">Role</th><th scope="col">Method</th>
-                <th scope="col">Endpoint</th><th scope="col">Query</th><th scope="col">Status</th><th scope="col">Duration (ms)</th>
+                <th scope="col" aria-sort="descending">Time (local)</th><th scope="col">User and role</th><th scope="col">Request</th>
+                {showQuery && <th scope="col">Query parameters</th>}<th scope="col">Status</th><th scope="col">Duration (ms)</th>
               </tr>
             </thead>
             <tbody>
               {items.map((row) => (
                 <tr key={row.id}>
                   <td>{formatTime(row.created_at)}</td>
-                  <td>{row.user_email ?? "—"}</td>
-                  <td>{row.user_role}</td>
-                  <td>{row.method}</td>
-                  <td>{row.endpoint}</td>
-                  <td className={styles.query} title={row.query}>{row.query || "—"}</td>
+                  <td>{row.user_email ?? "—"}<span className={styles.role}>{row.user_role}</span></td>
+                  <td><span className={styles.method}>{row.method}</span> {row.endpoint}</td>
+                  {showQuery && <td className={styles.query}>{row.query || "—"}</td>}
                   <td className={row.status_code >= 400 ? styles.bad : undefined}>{row.status_code}</td>
                   <td>{row.duration_ms}</td>
                 </tr>
