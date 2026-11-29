@@ -5,7 +5,6 @@
 
 "use client";
 
-import Link from "next/link";
 import styles from "./AnalystWorkspace.module.css";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import DataQualityPanel from "./DataQualityPanel";
@@ -13,11 +12,10 @@ import DatasetReloadPanel from "./DatasetReloadPanel";
 import type { ReloadDataset } from "../../domain/dataset-reload";
 import DatasetMetadataPanel from "./DatasetMetadataPanel";
 import ShotDataExplorer from "./ShotDataExplorer";
-import AnalystSeasonSummary from "./AnalystSeasonSummary";
+import { playtypeName } from "../../domain/playtype-dashboard";
 import SavedQueriesPanel from "./SavedQueriesPanel";
 import type { FilterOptions, QueryDefinition, SavedQuery } from "../../domain/saved-query";
 import {
-  API_BASE,
   authenticatedDownload,
   fetchMetaOptions,
   fetchPipelineInfo,
@@ -348,7 +346,7 @@ export default function DataExplorerClient() {
 
     const filtered = q
       ? list.filter((r) => {
-          const pt = String(r.PLAY_TYPE ?? "").toLowerCase();
+          const pt = `${String(r.PLAY_TYPE ?? "")} ${playtypeName(String(r.PLAY_TYPE ?? ""))}`.toLowerCase();
           const sd = String(r.SIDE ?? "").toLowerCase();
           const tm = String(r.TEAM_ABBREVIATION ?? "").toLowerCase();
           return pt.includes(q) || sd.includes(q) || tm.includes(q);
@@ -394,18 +392,6 @@ export default function DataExplorerClient() {
       minPPP,
     };
   }, [viewRows]);
-  // Reproducible API URL for the current filters.
-  const apiExample = useMemo(() => {
-    const parts: string[] = [];
-    parts.push(`${API_BASE}/data/team-playtypes?season=${season}`);
-    if (team) parts.push(`team=${team}`);
-    if (side) parts.push(`side=${side}`);
-    if (playType) parts.push(`play_type=${encodeURIComponent(playType)}`);
-    if (minPoss) parts.push(`min_poss=${minPoss}`);
-    if (limit) parts.push(`limit=${limit}`);
-    const [first, ...rest] = parts;
-    return rest.length ? `${first}&${rest.join("&")}` : first;
-  }, [season, team, side, playType, minPoss, limit]);
 
   // SCRUM-771: the current Synergy view as a saved query, and opening one back.
   const synergyQuery = useMemo<QueryDefinition>(
@@ -484,12 +470,6 @@ export default function DataExplorerClient() {
             </p>
             <DatasetSwitch value={dataset} onChange={switchDataset} />
           </div>
-
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <Link className="btn" href="/model-metrics">
-              Model Metrics
-            </Link>
-          </div>
         </div>
       </header>
 
@@ -498,6 +478,13 @@ export default function DataExplorerClient() {
         <button className="btn btn--secondary" type="button" onClick={() => setSynergyRevision(value => value + 1)}>Retry view</button></section>
         : synergyBlocked ? <p className="card" role="status">{synergyReloading ? "Reloading play-type data…" : "Refreshing play-type options…"}</p> : null}
       {!synergyBlocked && <DataQualityPanel key={`quality-${synergyRevision}`} />}
+      {/* Version, pull date, coverage and rows stay visible (versioned tables and audit metadata use cases). */}
+      {!synergyBlocked && <DatasetMetadataPanel key={`metadata-${synergyRevision}-${shotsRevision}`}
+        preparation={pipeline?.cleaning_and_aggregation ?? [
+          "Combine player records into team play-type totals, weighted by possessions.",
+          "Recalculate each play type's share of team possessions.",
+          "Reduce the influence of small samples when preparing recommendations.",
+        ]} />}
 
       {/* FILTERS */}
       <section className="card" style={{ marginTop: 14 }}>
@@ -532,7 +519,7 @@ export default function DataExplorerClient() {
           </button>
         </div>
 
-        <form className="form-grid" onSubmit={(e) => e.preventDefault()} style={{ marginTop: 10 }}>
+        <form className={`form-grid ${styles.boldLabels}`} onSubmit={(e) => e.preventDefault()} style={{ marginTop: 10 }}>
           <label>
             Season
             <select className="input" value={season} onChange={(e) => setSeason(e.target.value)}>
@@ -563,7 +550,7 @@ export default function DataExplorerClient() {
               <option value="">Both sides</option>
               {(meta.sides?.length ? meta.sides : ["offense", "defense"]).map((s) => (
                 <option key={s} value={s}>
-                  {s}
+                  {s.charAt(0).toUpperCase() + s.slice(1)}
                 </option>
               ))}
             </select>
@@ -575,7 +562,7 @@ export default function DataExplorerClient() {
               <option value="">All play types</option>
               {(meta.playTypes?.length ? meta.playTypes : []).map((pt) => (
                 <option key={pt} value={pt}>
-                  {pt}
+                  {playtypeName(pt)}
                 </option>
               ))}
             </select>
@@ -696,12 +683,11 @@ export default function DataExplorerClient() {
         </div>
         {season && !loading && !error && !synergyBlocked ? <>
           <p className="muted">
-            {season} · {teamLabel} · {side || "Both sides"} · {fmtInt(returnedRows)} of {fmtInt(totalRows)} rows loaded
+            {season} · {teamLabel} · {side ? side.charAt(0).toUpperCase() + side.slice(1) : "Both sides"} · {fmtInt(returnedRows)} of {fmtInt(totalRows)} rows loaded
           </p>
           {viewRows.length ? <div className={styles.statGrid} style={{ marginBottom: 12 }}>
             <div className={styles.stat}><span>Visible rows</span><strong>{fmtInt(viewRows.length)}</strong></div>
             <div className={styles.stat}><span>Possessions in view</span><strong>{fmtInt(kpis.sumPoss)}</strong></div>
-            <div className={styles.stat}><span>Avg PPP per visible row</span><strong>{fmtNum(kpis.avgPPP, 3)}</strong></div>
             <div className={styles.stat}><span>PPP range</span><strong>{fmtNum(kpis.minPPP, 3)} – {fmtNum(kpis.maxPPP, 3)}</strong></div>
           </div> : rows.length > 0 ? <p role="status">No preview rows match your search.</p> : null}
         </> : null}
@@ -764,6 +750,8 @@ export default function DataExplorerClient() {
                         return <td key={c.key}>{fmtNum(v, 3)}</td>;
                       }
 
+                      if (c.key === "PLAY_TYPE") return <td key={c.key}>{playtypeName(String(v ?? ""))}</td>;
+                      if (c.key === "SIDE" && typeof v === "string") return <td key={c.key}>{v.charAt(0).toUpperCase() + v.slice(1)}</td>;
                       return <td key={c.key}>{String(v ?? "—")}</td>;
                     })}
                   </tr>
@@ -776,28 +764,11 @@ export default function DataExplorerClient() {
 
       <SavedQueriesPanel definition={synergyQuery} options={synergyOptions} onOpen={openSynergyQuery} />
 
-      <AnalystSeasonSummary season={season} team={team} side={side} teams={meta.teams}
-        teamNames={meta.teamNames} refreshVersion={synergyRevision} refreshing={synergyBlocked} />
-
       <details className={`card ${styles.tools}`}>
-        <summary>Dataset tools and source</summary>
+        <summary>Dataset tools</summary>
         <DatasetReloadPanel key="dataset-reload" onReloaded={afterReload} onPendingChange={updatePending} />
-        {!synergyBlocked && <DatasetMetadataPanel key={`metadata-${synergyRevision}-${shotsRevision}`} />}
       </details>
 
-      <details className="card">
-        <summary>How this data is prepared</summary>
-        <p className="muted">Player records are combined into team totals. The preview table shows recorded statistics, not model predictions.</p>
-        <p className="muted">Source: {pipeline?.dataSource || "Unavailable"}</p>
-        <ul className="muted">
-          {(pipeline?.cleaning_and_aggregation ?? [
-            "Combine player records into team play-type totals, weighted by possessions.",
-            "Recalculate each play type's share of team possessions.",
-            "Reduce the influence of small samples when preparing recommendations.",
-          ]).map((step, index) => <li key={index}>{step}</li>)}
-        </ul>
-        <details><summary>API request</summary><code style={{ overflowWrap: "anywhere" }}>{apiExample}</code></details>
-      </details>
     </div>
   );
 }
