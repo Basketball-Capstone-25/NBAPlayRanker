@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../lib/supabase/client", () => ({ createClient: () => ({ auth: { getSession: async () => ({ data: { session: { access_token: "test-session" } } }) } }) }));
-import { fetchShotHeatmap, getShotPlanPdfUrl } from "../app/infrastructure/api-client";
+import { fetchShotHeatmap, getShotPlanPdfUrl, NoMatchingShotsError } from "../app/infrastructure/api-client";
 
 const filters = { season: "2024-25", team: "TOR", opp: "BOS", shotType: "Layup", zone: "rim", maxShots: 1000 };
 const fetchMock = vi.fn();
@@ -24,6 +24,13 @@ describe("shot heatmap route and export contract", () => {
     fetchMock.mockResolvedValue(Response.json({ image_base64: "legacy blank court" }));
     await expect(fetchShotHeatmap(filters)).rejects.toThrow(status === 404 ? "No shots match" : /.+/);
     expect(fetchMock).toHaveBeenCalledOnce();
+  });
+
+  it("distinguishes an empty shot selection from a missing endpoint", async () => {
+    fetchMock.mockResolvedValueOnce(Response.json({ detail: { message: "No shots matched these heatmap filters." } }, { status: 404 }));
+    await expect(fetchShotHeatmap(filters)).rejects.toBeInstanceOf(NoMatchingShotsError);
+    fetchMock.mockResolvedValueOnce(new Response("Not found", { status: 404 }));
+    await expect(fetchShotHeatmap(filters)).rejects.toThrow("service is unavailable");
   });
 
   it("does not present an invalid response or network failure as a heatmap", async () => {

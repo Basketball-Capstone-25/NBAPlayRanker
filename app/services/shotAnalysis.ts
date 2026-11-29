@@ -6,6 +6,7 @@ export {
   fetchPbpShotsPreview,
   getPbpShotsCsvUrl,
   fetchShotHeatmap,
+  NoMatchingShotsError,
   fetchShotPlanRank,
   getShotPlanPdfUrl,
   fetchShotModelMetrics,

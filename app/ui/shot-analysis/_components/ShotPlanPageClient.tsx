@@ -15,6 +15,7 @@ import { loadShotOptions } from "./shotOptions";
 import { ShotHeatmapCounts } from "./ShotHeatmapCounts";
 import {
   fetchShotHeatmap,
+  NoMatchingShotsError,
   fetchShotPlanRank,
   getShotPlanPdfUrl,
   authenticatedDownload,
@@ -104,11 +105,16 @@ export default function ShotPlanPage() {
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const inputs = { season, our, opp, k, wOff, shotType, zone, maxShots };
-  const query = useShotResult<typeof inputs, { rank: ShotPlanRankResponse; heatmap: ShotHeatmapResponse }>(inputs);
+  const query = useShotResult<typeof inputs, {
+    rank: ShotPlanRankResponse;
+    heatmap: ShotHeatmapResponse | null;
+    mapIssue?: { empty: boolean; message: string };
+  }>(inputs);
   const { loading } = query;
   const error = metadataError ?? inputError ?? query.error;
   const rank = !error ? query.result?.rank : null;
   const heatmap = !error ? query.result?.heatmap : null;
+  const mapIssue = !error ? query.result?.mapIssue : null;
 
   // Load meta options once:
   // - Keep Dataset1 teamNames (nice labels)
@@ -148,7 +154,7 @@ export default function ShotPlanPage() {
     return name ? `${abbr} (${name})` : abbr;
   };
 
-  const pdfUrl = rank && query.inputs ? getShotPlanPdfUrl({ ...query.inputs,
+  const pdfUrl = rank && (heatmap || mapIssue?.empty) && query.inputs ? getShotPlanPdfUrl({ ...query.inputs,
     shotType: query.inputs.shotType || undefined, zone: query.inputs.zone || undefined,
   }) : "";
 
@@ -196,19 +202,28 @@ export default function ShotPlanPage() {
       return;
     }
     await query.run(async ({ season, our, opp, k, wOff, shotType, zone, maxShots }) => {
-      const [r, h] = await Promise.all([
+      const [rank, map] = await Promise.all([
         fetchShotPlanRank({ season, our, opp, k, wOff }),
         fetchShotHeatmap({
           season,
-          team: our, // Dataset2 endpoint uses `team` (utils supports team OR our)
+          team: our,
           opp,
           shotType: shotType || undefined,
           zone: zone || undefined,
           maxShots,
-        }),
+        }).then(
+          heatmap => ({ heatmap }),
+          (reason: unknown) => ({
+            heatmap: null,
+            mapIssue: {
+              empty: reason instanceof NoMatchingShotsError,
+              message: reason instanceof Error ? reason.message : "The heatmap could not be loaded. Try again.",
+            },
+          }),
+        ),
       ]);
 
-      return { rank: r, heatmap: h };
+      return { rank, ...map };
     });
   }
 
@@ -539,7 +554,8 @@ export default function ShotPlanPage() {
 
         {/* Heatmap is only available after Run() */}
         {!heatmap ? (
-          <p className="muted">{loading ? "Loading heatmap…" : "Run to display shot attempts for this matchup."}</p>
+          mapIssue ? <p role={mapIssue.empty ? "status" : "alert"}>{mapIssue.message}</p>
+            : <p className="muted">{loading ? "Loading heatmap…" : "Run to display shot attempts for this matchup."}</p>
         ) : (
           <>
             {/* Caption is optional because backend may return only image_base64 */}

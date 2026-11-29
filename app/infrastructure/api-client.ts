@@ -877,6 +877,12 @@ export async function fetchShotPlanRank(opts: {
   return safe;
 }
 
+export class NoMatchingShotsError extends Error {
+  constructor() {
+    super("No shots match these filters. Try a different matchup or clear the shot type and zone.");
+  }
+}
+
 /** Render a shot-attempt heatmap image for a team and opponent. */
 export async function fetchShotHeatmap(opts: {
   season: string;
@@ -909,7 +915,15 @@ export async function fetchShotHeatmap(opts: {
     if (reason instanceof ApiError) {
       if (reason.status === 401) throw new Error("Sign in again to view shot heatmaps.");
       if (reason.status === 403) throw new Error("An analyst or coach account is required to view shot heatmaps.");
-      if (reason.status === 404) throw new Error("No shots match these filters. Try a different matchup or clear the shot type and zone.");
+      if (reason.status === 404) {
+        let detail;
+        try {
+          detail = JSON.parse(reason.body)?.detail;
+        } catch {
+          // A missing service can return an HTML 404 instead of matchup data.
+        }
+        if (detail?.message === "No shots matched these heatmap filters.") throw new NoMatchingShotsError();
+      }
       if (reason.status === 400 || reason.status === 422) throw new Error("Check the season, teams and heatmap filters, then try again.");
       throw new Error("The heatmap service is unavailable. Please try again.");
     }

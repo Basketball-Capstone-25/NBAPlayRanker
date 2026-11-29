@@ -48,6 +48,26 @@ describe("shot page result and export guards", () => {
     expect(html).not.toContain("opponent-specific weaknesses");
   });
 
+  it.each([true, false])("retains season rankings when the map cannot render (empty=%s)", empty => {
+    mocks.query.inputs = saved;
+    const message = empty ? "No shots match these filters." : "The heatmap service is unavailable.";
+    mocks.query.result = {
+      rank: { season: saved.season, our_team: saved.our, opp_team: saved.opp, k: saved.k, w_off: .4, w_def: .6,
+        top_shot_types: [{ SHOT_TYPE: "Layup", EPA_PRED: 1.2 }], top_zones: [] },
+      heatmap: null, mapIssue: { empty, message },
+    };
+    const html = renderToStaticMarkup(<ShotPlan />);
+    expect(html).toContain("Top Shot Types");
+    expect(html).toContain("1.200");
+    expect(html).toContain(message);
+    expect(html).not.toContain('alt="Shot heatmap"');
+    if (empty) expect(mocks.pdf).toHaveBeenCalledWith(saved);
+    else {
+      expect(mocks.pdf).not.toHaveBeenCalled();
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Export PDF/);
+    }
+  });
+
   it("labels and names a heatmap download using its successful request", () => {
     mocks.query.inputs = saved; mocks.query.result = { image_base64: "test", caption: "Saved matchup", n_shots: 1000, dataset_version: `sha256:${"a".repeat(64)}` };
     const html = renderToStaticMarkup(<ShotHeatmap />);
