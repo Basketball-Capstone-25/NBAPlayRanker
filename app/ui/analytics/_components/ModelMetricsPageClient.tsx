@@ -2,13 +2,11 @@
 
 "use client";
 
-import Link from "next/link";
 import styles from "../../data-explorer/AnalystWorkspace.module.css";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchModelMetrics, fetchPipelineInfo, fetchMlAnalysis } from "../../../services/analytics";
 import CalibrationPanel from "./CalibrationPanel";
 import ContextModelPanel from "./ContextModelPanel";
-import TopKUpliftPanel from "./TopKUpliftPanel";
 import ReportExport from "../../_shared/components/ReportExport";
 import { metricsReport } from "../../../infrastructure/report-export";
 import { LatestRequest } from "../../../infrastructure/latest-request";
@@ -92,7 +90,7 @@ function prettyModelName(m: string) {
   return s;
 }
 
-type TabKey = "scoreboard" | "holdout" | "calibration" | "context" | "uplift" | "tuning" | "trace";
+type TabKey = "scoreboard" | "calibration" | "context" | "tuning";
 
 /** Keeps the holdout results tied to the fold count that produced them so the export matches the displayed table. */
 export default function ModelMetricsPage() {
@@ -165,11 +163,6 @@ export default function ModelMetricsPage() {
     }, opts?.force);
   }
 
-  async function refreshAll() {
-    // Force reload everything. Tuning only reloads if it’s been requested (or already present).
-    await Promise.all([loadPipeline({ force: true }), loadHoldout({ force: true })]);
-    if (tuningRequested || ml) await loadTuning({ force: true });
-  }
 
   // Initial + changes: keep page snappy (pipeline + holdout first)
   useEffect(() => {
@@ -355,14 +348,6 @@ export default function ModelMetricsPage() {
 
           </div>
 
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <Link className="btn" href="/data-explorer">
-              Data Explorer
-            </Link>
-            <Link className="btn" href="/statistical-analysis">
-              Statistical Analysis
-            </Link>
-          </div>
         </div>
 
         {/* Controls row */}
@@ -394,12 +379,8 @@ export default function ModelMetricsPage() {
               </select>
             </label>
 
-            <button className="btn" type="button" onClick={refreshAll} disabled={loading}>
-              {loading ? "Refreshing…" : "Refresh"}
-            </button>
-
             <ReportExport payload={exportPayload}
-              disabledReason={loadingHoldout ? "Wait for the holdout results to finish." : data && data.n_splits !== nSplits ? "Refresh the selected season folds before exporting." : undefined}
+              disabledReason={loadingHoldout ? "Wait for the holdout results to finish." : data && data.n_splits !== nSplits ? "Wait for the selected season folds to finish." : undefined}
               description="Export the loaded holdout metrics table. Tuning and calibration are separate reports." />
 
             {statusLine ? (
@@ -411,9 +392,6 @@ export default function ModelMetricsPage() {
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
             <button type="button" style={pillStyle(tab === "scoreboard")} onClick={() => setTab("scoreboard")} aria-pressed={tab === "scoreboard"}>
-              Scoreboard
-            </button>
-            <button type="button" style={pillStyle(tab === "holdout")} onClick={() => setTab("holdout")} aria-pressed={tab === "holdout"}>
               Holdout
             </button>
             <button type="button" style={pillStyle(tab === "calibration")} onClick={() => setTab("calibration")} aria-pressed={tab === "calibration"}>
@@ -422,14 +400,8 @@ export default function ModelMetricsPage() {
             <button type="button" style={pillStyle(tab === "context")} onClick={() => setTab("context")} aria-pressed={tab === "context"}>
               Context model
             </button>
-            <button type="button" style={pillStyle(tab === "uplift")} onClick={() => setTab("uplift")} aria-pressed={tab === "uplift"}>
-              Top-K uplift
-            </button>
             <button type="button" style={pillStyle(tab === "tuning")} onClick={() => setTab("tuning")} aria-pressed={tab === "tuning"}>
               Tuning
-            </button>
-            <button type="button" style={pillStyle(tab === "trace")} onClick={() => setTab("trace")} aria-pressed={tab === "trace"}>
-              Traceability
             </button>
           </div>
         </div>
@@ -457,8 +429,7 @@ export default function ModelMetricsPage() {
       {/* BODY */}
       <div style={{ padding: 18 }}>
         <p className="muted" style={{ fontSize: 13, margin: "0 0 14px" }}>
-          These retrospective results use statistics from the season being evaluated. Separating
-          seasons does not remove that timing limitation; this is not a pre-game or future forecast test.
+          Features come from the season being scored, so these results measure fit, not a pre-game forecast.
         </p>
         {/* SCOREBOARD TAB */}
         {tab === "scoreboard" ? (
@@ -539,14 +510,51 @@ export default function ModelMetricsPage() {
                   })}
                 </div>
 
-                <div style={{ marginTop: 12, display: "flex", gap: 10, flexWrap: "wrap" }}>
-                  <button className="btn" type="button" onClick={() => setTab("holdout")} disabled={!rows.length}>
-                    Open full holdout table
-                  </button>
-                  <button className="btn" type="button" onClick={() => setTab("tuning")}>
-                    Open tuning evidence
-                  </button>
-                </div>
+                <details style={{ marginTop: 12 }}>
+                  <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 900 }}>Full holdout table (RMSE, MAE, R²)</summary>
+              <div style={{ marginTop: 12, overflowX: "auto" }}>
+                    <table className="table">
+                      <thead>
+                        <tr>
+                          <th>Model</th>
+                          <th>RMSE (mean ± std)</th>
+                          <th>MAE (mean ± std)</th>
+                          <th>R² (mean ± std)</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {rows.map((r) => {
+                          const isBest = bestModel?.model === r.model;
+                          return (
+                            <tr key={r.model}>
+                              <td>
+                                <strong>{prettyModelName(r.model)}</strong>{" "}
+                                {isBest ? (
+                                  <span className="badge blue" style={{ marginLeft: 8, background: "rgba(59,130,246,0.12)", color: "rgba(30,64,175,0.95)" }}>
+                                    best
+                                  </span>
+                                ) : null}
+                              </td>
+                              <td>
+                                {fmt(r.RMSE_mean, 3)} ± {fmt(r.RMSE_std, 3)}
+                              </td>
+                              <td>
+                                {fmt(r.MAE_mean, 3)} ± {fmt(r.MAE_std, 3)}
+                              </td>
+                              <td>
+                                {fmt(r.R2_mean, 3)} ± {fmt(r.R2_std, 3)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+
+                    <div className="muted" style={{ marginTop: 10, fontSize: 12 }}>
+                      <strong>Quick read:</strong> RMSE/MAE = prediction error on PPP. R² = how much variation the model explains.
+                    </div>
+                  </div>
+                </details>
               </div>
             ) : loadingHoldout ? (
               <div style={{ marginTop: 14 }}>
@@ -762,77 +770,6 @@ export default function ModelMetricsPage() {
 
         {tab === "calibration" ? <CalibrationPanel nSplits={nSplits} /> : null}
         {tab === "context" ? <ContextModelPanel /> : null}
-        {tab === "uplift" ? <TopKUpliftPanel /> : null}
-
-        {/* HOLDOUT TAB */}
-        {tab === "holdout" ? (
-          <>
-            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-              <div>
-                <h2 style={{ margin: "2px 0 6px", fontSize: 18, fontWeight: 900 }}>Holdout metrics table</h2>
-                <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                  Retrospective results using observed season statistics. Lower RMSE/MAE is better.
-                </p>
-              </div>
-              <button className="btn" type="button" onClick={() => setTab("scoreboard")}>
-                Back to Scoreboard
-              </button>
-            </div>
-
-            {rows.length ? (
-              <div style={{ marginTop: 12, overflowX: "auto" }}>
-                <table className="table">
-                  <thead>
-                    <tr>
-                      <th>Model</th>
-                      <th>RMSE (mean ± std)</th>
-                      <th>MAE (mean ± std)</th>
-                      <th>R² (mean ± std)</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {rows.map((r) => {
-                      const isBest = bestModel?.model === r.model;
-                      return (
-                        <tr key={r.model}>
-                          <td>
-                            <strong>{prettyModelName(r.model)}</strong>{" "}
-                            {isBest ? (
-                              <span className="badge blue" style={{ marginLeft: 8, background: "rgba(59,130,246,0.12)", color: "rgba(30,64,175,0.95)" }}>
-                                best
-                              </span>
-                            ) : null}
-                          </td>
-                          <td>
-                            {fmt(r.RMSE_mean, 3)} ± {fmt(r.RMSE_std, 3)}
-                          </td>
-                          <td>
-                            {fmt(r.MAE_mean, 3)} ± {fmt(r.MAE_std, 3)}
-                          </td>
-                          <td>
-                            {fmt(r.R2_mean, 3)} ± {fmt(r.R2_std, 3)}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-
-                <div className="muted" style={{ marginTop: 10, fontSize: 12 }}>
-                  <strong>Quick read:</strong> RMSE/MAE = prediction error on PPP. R² = how much variation the model explains.
-                </div>
-              </div>
-            ) : loadingHoldout ? (
-              <p className="muted" style={{ marginTop: 12 }}>
-                Running holdout evaluation…
-              </p>
-            ) : (
-              <p className="muted" style={{ marginTop: 12 }}>
-                No holdout metrics loaded.
-              </p>
-            )}
-          </>
-        ) : null}
 
         {/* TUNING TAB */}
         {tab === "tuning" ? (
@@ -975,70 +912,6 @@ export default function ModelMetricsPage() {
         ) : null}
 
         {/* TRACEABILITY TAB */}
-        {tab === "trace" ? (
-          <>
-            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-              <div>
-                <h2 style={{ margin: "2px 0 6px", fontSize: 18, fontWeight: 900 }}>Traceability</h2>
-                <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                  Data sources, preparation steps and services behind the scores.
-                </p>
-              </div>
-              <button className="btn" type="button" onClick={() => setTab("scoreboard")}>
-                Back to Scoreboard
-              </button>
-            </div>
-
-            <div className="grid" style={{ marginTop: 12 }}>
-              <div className="kpi">
-                <div className="label">
-                  <strong style={{ color: "rgba(15,23,42,0.9)" }}>Frontend (Next.js)</strong>
-                </div>
-                <ul className="muted" style={{ fontSize: 13, paddingLeft: 18, marginTop: 10 }}>
-                  <li>Data Explorer: view dataset + columns used</li>
-                  <li>Baseline: five plays ranked by predicted PPP</li>
-                  <li>Game context: rankings adjusted for the game situation</li>
-                  <li>Model Performance: holdout metrics + interpretation</li>
-                  <li>Statistical Analysis: EDA + selection + tuning evidence</li>
-                </ul>
-              </div>
-
-              <div className="kpi">
-                <div className="label">
-                  <strong style={{ color: "rgba(15,23,42,0.9)" }}>Backend (FastAPI)</strong>
-                </div>
-                <ul className="muted" style={{ fontSize: 13, paddingLeft: 18, marginTop: 10 }}>
-                  <li>/metrics/baseline-vs-ml (holdout metrics per model)</li>
-                  <li>/analysis/ml (EDA, feature selection, tuning)</li>
-                  <li>/meta/pipeline (data source + preprocessing summary)</li>
-                </ul>
-              </div>
-
-              <div className="kpi">
-                <div className="label">
-                  <strong style={{ color: "rgba(15,23,42,0.9)" }}>Data + preprocessing</strong>
-                </div>
-                <p className="muted" style={{ fontSize: 13, marginTop: 10 }}>
-                  {pipeline?.dataSource
-                    ? pipeline.dataSource
-                    : loadingPipeline
-                    ? "Loading pipeline summary…"
-                    : "Data source not loaded (backend may be offline)."}
-                </p>
-                <ul className="muted" style={{ fontSize: 13, paddingLeft: 18, marginTop: 8 }}>
-                  {(pipeline?.cleaning_and_aggregation ?? [
-                    "Aggregate player rows into team-level rows (possession-weighted).",
-                    "Recompute team usage % to avoid double-counting (POSS_PCT).",
-                    "Add reliability weights (shrinkage) to reduce noise from small sample sizes.",
-                  ]).map((x, i) => (
-                    <li key={i}>{x}</li>
-                  ))}
-                </ul>
-              </div>
-            </div>
-
-          </>
-        ) : null}
       </div>
     </section>
   );
