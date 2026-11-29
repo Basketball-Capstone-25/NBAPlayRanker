@@ -220,19 +220,6 @@ export default function ShotHeatmapPage() {
     setZone(filters.zone);
   }
 
-  const chipStyle = (active: boolean): React.CSSProperties => ({
-    // Preset chips: lightweight, no external UI libs.
-    borderRadius: 999,
-    padding: "8px 12px",
-    border: "1px solid rgba(255,255,255,0.16)",
-    background: active ? "rgba(99,102,241,0.18)" : "rgba(255,255,255,0.06)",
-    cursor: "pointer",
-    fontSize: 13,
-    lineHeight: "16px",
-    userSelect: "none",
-    whiteSpace: "nowrap",
-  });
-
   const presets = useMemo(
     () => [
       { key: "ALL" as const, label: "All shots" },
@@ -249,73 +236,13 @@ export default function ShotHeatmapPage() {
   return (
     <div className={`page ${styles.workspace}`} style={{ paddingBottom: 56 }}>
       <header className={styles.header}>
-        <div className={styles.eyebrow}>Shot analysis</div>
-        <div style={{ display: "flex", gap: 14, alignItems: "flex-start", justifyContent: "space-between", flexWrap: "wrap" }}>
-          <div style={{ minWidth: 0, flex: "1 1 300px" }}>
-            <h1 style={{ margin: 0 }}>Shot Heatmap</h1>
-            <p className="muted" style={{ marginTop: 6, marginBottom: 0 }}>
-              Shot-attempt density against this opponent, including regular-season and playoff games.
-              For ranked recommendations, use{" "}
-              <Link href="/shot-plan" style={{ textDecoration: "underline" }}>
-                Shot Plan
-              </Link>
-              .
-            </p>
-            <p className={styles.notice}>Color shows attempt counts, not shooting percentage. Makes and misses are both included.</p>
-            <details><summary>How shots are shown</summary><p>Shots face the attacking basket. Attempts beyond the displayed half court are counted separately; color does not show expected points.</p></details>
-          </div>
-
-          <div className={styles.toolbar}>
-            <Link className="btn btn--secondary" href="/shot-plan">
-              Back to Shot Plan
-            </Link>
-            <button className="btn" onClick={() => run()} disabled={loading || !canRun}>
-              {loading ? "Rendering…" : "Render"}
-            </button>
-          </div>
-        </div>
-
-        <div style={{ marginTop: 12, display: "flex", gap: 10, alignItems: "center", flexWrap: "wrap" }}>
-          <div className="muted" style={{ fontSize: 13 }}>
-            Quick presets:
-          </div>
-          {presets.map((p) => (
-            <button
-              key={p.key}
-              type="button"
-              style={chipStyle(false)}
-              onClick={() => applyPreset(p.key)}
-              disabled={!meta || !heatmapPresetFilters(p.key, meta.zones)}
-              title={meta && heatmapPresetFilters(p.key, meta.zones) ? "Show all shot types in this zone" : "This zone is not available in the shot data"}
-            >
-              {p.label}
-            </button>
-          ))}
-
-          <div style={{ marginLeft: "auto", display: "flex", gap: 10, alignItems: "center" }}>
-            <label style={{ display: "flex", gap: 8, alignItems: "center", fontSize: 13 }}>
-              <input
-                type="checkbox"
-                checked={autoRender}
-                onChange={(e) => setAutoRender(e.target.checked)}
-              />
-              Auto-render on change
-            </label>
-            <button className="btn btn--secondary" type="button" onClick={resetFilters} disabled={!meta}>
-              Reset
-            </button>
-          </div>
-        </div>
+        <h1>Shot Heatmap</h1>
+        <p className="muted">See where a team took its shots against one opponent, including regular-season and playoff games.</p>
+        <Link href="/shot-plan">Back to Shot Plan</Link>
       </header>
 
-      <section className="card" style={{ marginTop: 14 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
-          <h2 style={{ marginBottom: 8 }}>Filters</h2>
-          <div className="muted" style={{ fontSize: 13 }}>
-            Choose a matchup, then render the court.
-          </div>
-        </div>
-
+      <section className="card">
+        <h2>Filters</h2>
         <div className="form-grid">
           <label>
             Season
@@ -389,7 +316,7 @@ export default function ShotHeatmapPage() {
           </label>
 
           <label>
-            Max shots (downsample)
+            Max shots
             <input
               type="number"
               className="input"
@@ -400,8 +327,35 @@ export default function ShotHeatmapPage() {
               onChange={(e) => setMaxShots(clamp(Number(e.target.value || "0"), 1000, 100000))}
             />
             <div className="help">
-              If there are more shots than this, the backend samples for speed.
+              Larger sets are sampled to this limit.
             </div>
+          </label>
+        </div>
+
+        <div className={styles.tools} role="group" aria-label="Zone presets">
+          <div className={styles.toolbar}>
+            <strong>Zone presets</strong>
+            {presets.map(p => {
+              const filters = meta && heatmapPresetFilters(p.key, meta.zones);
+              const selected = Boolean(filters && filters.shotType === shotType && filters.zone === zone);
+              return <button key={p.key} type="button" className={selected ? "btn primary" : "btn btn--secondary"}
+                aria-pressed={selected} disabled={!filters} onClick={() => applyPreset(p.key)}
+                title={!filters ? "This zone is unavailable" : undefined}>
+                {p.label}
+              </button>;
+            })}
+          </div>
+        </div>
+        <div className={styles.toolbar} style={{ marginTop: 16 }}>
+          <button className="btn primary" onClick={() => run()} disabled={loading || !canRun}>
+            {loading ? "Rendering…" : "Render"}
+          </button>
+          <button className="btn btn--secondary" type="button" onClick={resetFilters} disabled={!meta}>
+            Reset
+          </button>
+          <label>
+            <input type="checkbox" checked={autoRender} onChange={e => setAutoRender(e.target.checked)} />
+            {" "}Auto-render on change
           </label>
         </div>
 
@@ -418,9 +372,7 @@ export default function ShotHeatmapPage() {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, flexWrap: "wrap" }}>
           <div>
             <h2 style={{ marginBottom: 6 }}>Heatmap</h2>
-            <p className="muted" style={{ marginTop: 0 }}>
-              {subtitle || "Render a heatmap to see the selected matchup."}
-            </p>
+            {subtitle && <p className="muted">{subtitle}</p>}
           </div>
 
           {heatmap?.image_base64 ? (
@@ -453,9 +405,10 @@ export default function ShotHeatmapPage() {
           ) : null}
         </div>
 
+        <p className={styles.notice}>Color shows attempt counts, not shooting percentage.</p>
         {!heatmap?.image_base64 ? (
           <div className="muted" style={{ padding: "14px 0" }}>
-            {loading ? "Rendering…" : "Click “Render” to display an image."}
+            {loading ? "Rendering…" : "Choose a season, team and opponent, then select Render."}
           </div>
         ) : (
           <div className="viz" style={{ display: "grid", gap: 10 }}>
@@ -485,6 +438,10 @@ export default function ShotHeatmapPage() {
             <ShotHeatmapCounts heatmap={heatmap} />
           </div>
         )}
+        <details className={styles.tools}>
+          <summary>How shots are shown</summary>
+          <p>Makes and misses are included. Shots face the attacking basket. Attempts beyond the displayed half court are counted separately.</p>
+        </details>
       </section>
     </div>
   );

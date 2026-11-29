@@ -214,24 +214,10 @@ export default function ShotPlanPage() {
 
   return (
     <div className={`page ${styles.workspace}`}>
-      {/* “Vibrant” hero-style header using a subtle gradient panel */}
       <header className={styles.header}>
-        <div className={styles.eyebrow}>Shot analysis</div>
-        <div style={{ display: "flex", gap: 12, alignItems: "center", flexWrap: "wrap" }}>
-          <h1 style={{ margin: 0 }}>Shot Plan</h1>
-
-          <span className="badge">Baseline</span>
-
-        </div>
-
-        <p className="muted" style={{ marginTop: 8 }}>
-          Compare shot types and zones using season-long offense and defense, including regular-season and playoff games.
-        </p>
-        <p className={styles.notice}>Scores are estimated points per shot attempt, not points per possession. The heatmap shows only shots taken against the selected opponent; its filters do not change the rankings.</p>
-
-        <p className="muted" style={{ margin: 0 }}>
-          Browse individual attempts in <Link href="/shot-explorer">Shots Explorer</Link>.
-        </p>
+        <h1>Shot Plan</h1>
+        <p className="muted">Rank shot types and zones using season-long offense and defense, including regular-season and playoff games.</p>
+        <Link href="/shot-explorer">Browse individual shots</Link>
       </header>
 
       {/* Inputs */}
@@ -239,10 +225,6 @@ export default function ShotPlanPage() {
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <h2 style={{ margin: 0 }}>Inputs</h2>
           <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            {/* Show both weights so users understand the blend */}
-            <span className="badge">Offense {Math.round(wOff * 100)}%</span>
-            <span className="badge">Defense {Math.round(wDef * 100)}%</span>
-
             {/* Toggle “why” rationale blocks (from backend RATIONALE field) */}
             <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <input
@@ -301,7 +283,7 @@ export default function ShotPlanPage() {
         <div className={styles.columns}>
           {/* Top K */}
           <div>
-            <label className="label" htmlFor="shot-plan-input-4">Top K results (k)</label>
+            <label className="label" htmlFor="shot-plan-input-4">Results per table (1–10)</label>
             <input id="shot-plan-input-4"
               className="input"
               type="number"
@@ -311,14 +293,11 @@ export default function ShotPlanPage() {
               value={k}
               onChange={(e) => setK(Number(e.target.value || "1"))}
             />
-            <div className="muted" style={{ marginTop: 6 }}>
-              Show up to <b>10</b> results in each table.
-            </div>
           </div>
 
           {/* wOff */}
           <div>
-            <label className="label" htmlFor="shot-plan-input-5">Offense weight (wOff)</label>
+            <label className="label" htmlFor="shot-plan-input-5">Offense weight (0–1)</label>
             <input id="shot-plan-input-5"
               className="input"
               type="number"
@@ -329,54 +308,57 @@ export default function ShotPlanPage() {
               onChange={(e) => setWOff(Number(e.target.value || "0"))}
             />
             <div className="muted" style={{ marginTop: 6 }}>
-              Higher = trust our offense more. Lower = trust opponent defense more.
-            </div>
-          </div>
-
-          {/* maxShots */}
-          <div>
-            <label className="label" htmlFor="shot-plan-input-6">Heatmap max shots</label>
-            <input id="shot-plan-input-6"
-              className="input"
-              type="number"
-              min={1000}
-              max={100000}
-              step={1000}
-              value={maxShots}
-              onChange={(e) => setMaxShots(Number(e.target.value || "0"))}
-            />
-            <div className="muted" style={{ marginTop: 6 }}>
-              Samples the heatmap when more attempts match.
+              {Math.round(wOff * 100)}% our offense · {Math.round(wDef * 100)}% opponent defense
             </div>
           </div>
         </div>
 
-        {/* Heatmap filters (optional) */}
-        <div className={styles.columns}>
-          <div>
-            <label className="label" htmlFor="shot-plan-input-7">Heatmap shot type (optional)</label>
-            <select id="shot-plan-input-7" className="input" value={shotType} onChange={(e) => setShotType(e.target.value)}>
-              <option value="">(All shot types)</option>
-              {(meta?.shotTypes ?? []).map((s: string) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </div>
+        <details className={styles.tools}>
+          <summary>Heatmap filters and sample size{shotType || zone ? ` · ${[shotType, zone].filter(Boolean).join(" · ")}` : ""}</summary>
+          <p>These settings apply only to attempts against the selected opponent. Rankings still use each team’s season totals.</p>
+          <div className={styles.columns}>
+            {/* maxShots */}
+            <div>
+              <label className="label" htmlFor="shot-plan-input-6">Heatmap max shots</label>
+              <input id="shot-plan-input-6"
+                className="input"
+                type="number"
+                min={1000}
+                max={100000}
+                step={1000}
+                value={maxShots}
+                onChange={(e) => setMaxShots(Number(e.target.value || "0"))}
+              />
+              <div className="muted" style={{ marginTop: 6 }}>
+                Samples the heatmap when more attempts match.
+              </div>
+            </div>
 
-          <div>
-            <label className="label" htmlFor="shot-plan-input-8">Heatmap zone (optional)</label>
-            <select id="shot-plan-input-8" className="input" value={zone} onChange={(e) => setZone(e.target.value)}>
-              <option value="">(All zones)</option>
-              {(meta?.zones ?? []).map((z: string) => (
-                <option key={z} value={z}>
-                  {z}
-                </option>
-              ))}
-            </select>
+            <div>
+              <label className="label" htmlFor="shot-plan-input-7">Heatmap shot type (optional)</label>
+              <select id="shot-plan-input-7" className="input" value={shotType} onChange={(e) => setShotType(e.target.value)}>
+                <option value="">(All shot types)</option>
+                {(meta?.shotTypes ?? []).map((s: string) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="label" htmlFor="shot-plan-input-8">Heatmap zone (optional)</label>
+              <select id="shot-plan-input-8" className="input" value={zone} onChange={(e) => setZone(e.target.value)}>
+                <option value="">(All zones)</option>
+                {(meta?.zones ?? []).map((z: string) => (
+                  <option key={z} value={z}>
+                    {z}
+                  </option>
+                ))}
+              </select>
+            </div>
           </div>
-        </div>
+        </details>
 
         {/* Actions */}
         <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap" }}>
@@ -406,7 +388,7 @@ export default function ShotPlanPage() {
               border: "1px solid rgba(255,255,255,0.12)",
             }}
           >
-            Open Heatmap Page
+            Open Shot Heatmap
           </Link>
         </div>
         {query.changed && <p role="status">Inputs changed. Run again to see and export the updated results.</p>}
@@ -426,6 +408,7 @@ export default function ShotPlanPage() {
       {/* Results */}
       <section className="card">
         <h2>Shot Plan Results</h2>
+        <p className={styles.notice}>Rankings use estimated points per shot attempt.</p>
 
         {/* Until rank is fetched, show a gentle instruction */}
         {!rank ? (
@@ -434,9 +417,8 @@ export default function ShotPlanPage() {
           <>
             {/* Backend returns canonical keys: season, our_team, opp_team, k, w_off, w_def */}
             <p className="muted">
-              Season <b>{rank.season}</b> • <b>{teamLabel(rank.our_team)}</b> vs{" "}
-              <b>{teamLabel(rank.opp_team)}</b> • k={rank.k} • wOff={fmt(rank.w_off, 2)} • wDef=
-              {fmt(rank.w_def, 2)}
+              <b>{teamLabel(rank.our_team)}</b> vs <b>{teamLabel(rank.opp_team)}</b> · {rank.season}
+              {" · "}Top {rank.k} · {Math.round(rank.w_off * 100)}% offense / {Math.round(rank.w_def * 100)}% defense
             </p>
 
             {/* Quick summary cards */}
@@ -553,7 +535,7 @@ export default function ShotPlanPage() {
 
       {/* Heatmap */}
       <section className="card">
-        <h2>Heatmap</h2>
+        <h2>Matchup heatmap</h2>
 
         {/* Heatmap is only available after Run() */}
         {!heatmap ? (
@@ -578,7 +560,7 @@ export default function ShotPlanPage() {
                 style={{ width: "100%", maxWidth: 980, height: "auto", borderRadius: 12 }}
               />
               <div className="muted" style={{ marginTop: 10 }}>
-                The colors show where attempts occurred, including makes and misses. They do not measure shooting percentage or defensive weakness.
+                Color shows how often attempts occurred against this opponent, including makes and misses.
               </div>
             </div>
           </>
