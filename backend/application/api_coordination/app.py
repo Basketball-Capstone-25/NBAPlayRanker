@@ -577,6 +577,9 @@ def rank_baseline_csv(
     except ValueError as e:
         raise HTTPException(status_code=400, detail=str(e))
 
+    from domain.context_ml_recommendation.ml_context_recommender import with_ml_comparison
+    df = with_ml_comparison(df, season, our, opp, w_off=float(w_off))
+
     import io
 
     buffer = io.StringIO()
