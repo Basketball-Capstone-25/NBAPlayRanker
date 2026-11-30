@@ -89,7 +89,8 @@ describe("saved shot metrics presentation", () => {
     const beforeDetails = html.split('<details')[0];
     expect(beforeDetails).toContain("22 sampled shot attempts");
     expect(beforeDetails).toContain("not a pre-possession forecast");
-    expect(beforeDetails).toContain("Points distribution");
+    expect(beforeDetails).toContain("How the model was built");
+    expect(html).not.toContain("Points range");
     expect(beforeDetails).not.toContain("SelectKBest");
     expect(html).toContain('<summary>Analysis details</summary>');
     expect(html).not.toContain('<details open');

@@ -3,7 +3,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
+import ShotModelBuildSection from "./ShotStatisticalAnalysisPageClient";
 import styles from "../../data-explorer/AnalystWorkspace.module.css";
 import { ShotLaterSeasonResults, shotModelName } from "./ShotLaterSeasonResults";
 import { fetchShotModelMetrics } from "../../../services/shotAnalysis";
@@ -30,26 +30,14 @@ const fmt = (value: number | null | undefined) => value == null || !Number.isFin
 export function ShotMetricsContent({ data, loading, error, onReload }: {
   data: MetricsResponse | null; loading: boolean; error: string | null; onReload: () => void;
 }) {
-  const [copyStatus, setCopyStatus] = useState("");
   const rows = !loading && !error && Array.isArray(data?.metrics) ? data.metrics : [];
   const best = [...rows].filter(row => Number.isFinite(row.RMSE_mean)).sort((a, b) => a.RMSE_mean - b.RMSE_mean)[0];
-  async function copySummary() {
-    if (!best) return;
-    try {
-      await navigator.clipboard.writeText(`Training cross-validation: ${shotModelName(best.model)} — RMSE ${fmt(best.RMSE_mean)} ± ${fmt(best.RMSE_std)}, MAE ${fmt(best.MAE_mean)} ± ${fmt(best.MAE_std)}, R² ${fmt(best.R2_mean)} ± ${fmt(best.R2_std)}.`);
-      setCopyStatus("Summary copied.");
-    } catch {
-      setCopyStatus("Could not copy the summary.");
-    }
-  }
   return <>
     <header className={styles.header}>
       <h1 className="h1">Shot Model Metrics</h1>
       <p>Errors are in points per shot, given its location and type. These results do not measure pre-possession forecasts.</p>
       <div className={styles.toolbar}>
         <button type="button" className="btn btn--secondary" disabled={loading} onClick={onReload}>{loading ? "Loading results…" : "Reload results"}</button>
-        <Link href="/shot-plan">Shot Plan</Link>
-        <Link href="/shot-statistical-analysis">Shot Statistical Analysis</Link>
       </div>
     </header>
     {loading ? <p role="status" className="card">Loading saved results…</p> : error ?
@@ -67,9 +55,7 @@ export function ShotMetricsContent({ data, loading, error, onReload }: {
           <div style={{ display: "flex", gap: 12, marginTop: 16, flexWrap: "wrap" }}>
             {data?.n_splits === 5 && /^[a-f0-9]{64}$/.test(data.source_sha256 ?? "") &&
               <a className="btn btn--secondary" href={`/api/exports/shot-metrics?version=${data.source_sha256}`} target="_blank" rel="noopener noreferrer">Export training results (CSV)</a>}
-            <button type="button" className="btn btn--secondary" disabled={!best} onClick={copySummary}>Copy training summary</button>
           </div>
-          <div role="status">{copyStatus}</div>
           <details>
             <summary>Evaluation details</summary>
             <p>Folds are grouped by game. The table shows each mean and its standard deviation. R² compares the model with predicting the mean. Reload retrieves the saved results.</p>
@@ -100,5 +86,5 @@ export default function ShotModelMetricsPage() {
   }, [attempt]);
   return <div className={`page ${styles.workspace}`} style={{ paddingBottom: 56 }}><ShotMetricsContent data={data} loading={loading} error={error} onReload={() => {
     setLoading(true); setData(null); setError(null); setAttempt(value => value + 1);
-  }} /></div>;
+  }} /><ShotModelBuildSection /></div>;
 }

@@ -1,25 +1,21 @@
-// Dataset and distribution views for the saved shot analysis.
+// How the shot model was built (sample, missing values, correlations, feature scores), shown on Shot Model Metrics.
 
 "use client";
 
 import React, { useEffect, useState } from "react";
-import Link from "next/link";
 import styles from "../../data-explorer/AnalystWorkspace.module.css";
 import { fetchShotMlAnalysis } from "../../../services/shotAnalysis";
 import type { ShotAnalysis } from "../../../domain/shot-analysis";
 
 const value = (n: number | null | undefined, digits = 0) => n == null || !Number.isFinite(n) ? "Unavailable" : n.toLocaleString(undefined, { maximumFractionDigits: digits });
 
-/** Shows the sampled shots and their points distribution, with a message when the saved histogram cannot be used. */
+/** How the shot model was built: the sample, then missing values, correlations and feature scores in collapsed sections. */
 export function ShotAnalysisResults({ data }: { data: ShotAnalysis }) {
   return <>
     <section className="card">
-      <h2>Points distribution</h2>
+      <h2>How the model was built</h2>
       <p>{value(data.dataset.rows_used)} sampled shot attempts · {value(data.dataset.n_games)} games · {value(data.dataset.n_seasons)} seasons</p>
       <p className={styles.notice}>Each shot has a known location and type. This is not a pre-possession forecast.</p>
-      {data.eda.points.hist.counts.length && data.eda.points.hist.bins.length === data.eda.points.hist.counts.length + 1 ? <table className="table"><thead><tr><th scope="col">Points range</th><th scope="col">Shot attempts</th></tr></thead><tbody>
-        {data.eda.points.hist.counts.map((count, i) => <tr key={i}><td>{value(data.eda.points.hist.bins[i], 2)}–{value(data.eda.points.hist.bins[i + 1], 2)}</td><td>{value(count)}</td></tr>)}
-      </tbody></table> : <p>The points distribution is unavailable in this saved result.</p>}
     </section>
     <details className="card">
       <summary>Analysis details</summary>
@@ -57,30 +53,19 @@ export function ShotAnalysisResults({ data }: { data: ShotAnalysis }) {
   </>;
 }
 
-/** Loads the saved analysis and ignores a response if the user leaves the page before it arrives. */
-export default function ShotStatisticalAnalysisPage() {
+/** Loads the saved analysis for the Shot Model Metrics page; ignores a reply that arrives after leaving. */
+export default function ShotModelBuildSection() {
   const [data, setData] = useState<ShotAnalysis | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [retry, setRetry] = useState(0);
   useEffect(() => {
     let active = true;
-    setLoading(true); setError(null); setData(null);
     fetchShotMlAnalysis().then(result => { if (active) setData(result); }).catch(reason => {
       if (active) setError(reason instanceof Error ? reason.message : "The saved analysis could not be loaded.");
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [retry]);
-  return <div className={`page ${styles.workspace}`}>
-    <header className={styles.header}>
-      <h1>Shot Statistical Analysis</h1>
-      <div className={styles.toolbar} style={{ marginTop: 12 }}>
-        <button className="btn btn--secondary" disabled={loading} onClick={() => setRetry(x => x + 1)}>{loading ? "Loading analysis…" : "Reload analysis"}</button>
-        <Link href="/shot-model-metrics">Shot Model Metrics</Link>
-        <Link href="/shot-explorer">Shot Explorer</Link>
-      </div>
-    </header>
-    {error && <section className="card" role="alert"><h2>Shot analysis unavailable</h2><p>{error}</p></section>}
-    {data && !loading && <ShotAnalysisResults data={data} />}
-  </div>;
+  }, []);
+  if (loading) return <p className="card muted" role="status">Loading how the model was built…</p>;
+  if (error) return <section className="card" role="alert"><h2>Model build details unavailable</h2><p>{error}</p></section>;
+  return data ? <ShotAnalysisResults data={data} /> : null;
 }
