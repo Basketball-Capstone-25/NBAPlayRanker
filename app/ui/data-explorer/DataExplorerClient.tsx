@@ -123,7 +123,11 @@ export default function DataExplorerClient() {
     }
   }
   useEffect(() => {
-    if (safeLocalGet(DATASET_KEY) === "shots") setDataset("shots");
+    // A link can open the shots view directly (the former Shot Explorer page redirects here).
+    const linked = new URLSearchParams(window.location.search).get("dataset");
+    if (linked === "shots" || linked === "synergy") switchDataset(linked);
+    else if (safeLocalGet(DATASET_KEY) === "shots") setDataset("shots");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
   function switchDataset(next: ExplorerDataset) {
     setDataset(next);
