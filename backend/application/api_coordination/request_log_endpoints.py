@@ -78,11 +78,12 @@ def create_request_log_router() -> APIRouter:
         date_to: Optional[date] = Query(None, description="Last day, YYYY-MM-DD (UTC)."),
         page: int = Query(1, ge=1),
         page_size: int = Query(DEFAULT_PAGE_SIZE, ge=1, le=MAX_PAGE_SIZE),
+        errors_only: bool = Query(False, description="Only failed requests (status 400 or above)."),
     ) -> Dict[str, Any]:
         try:
             filters = parse_filters(
                 user=user_filter, endpoint=endpoint, date_from=date_from, date_to=date_to,
-                page=page, page_size=page_size,
+                page=page, page_size=page_size, errors_only=errors_only,
             )
         except InvalidLogFilter as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc

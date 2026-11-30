@@ -9,6 +9,8 @@ export type RequestLogFilters = {
   dateTo?: string; // YYYY-MM-DD
   page?: number;
   pageSize?: number;
+  /** Only failed requests (status 400 or above). */
+  errorsOnly?: boolean;
 };
 
 export type RequestLogEntry = {
@@ -43,6 +45,7 @@ export function requestLogUrl(filters: RequestLogFilters): string {
   if (filters.endpoint?.trim()) query.set("endpoint", filters.endpoint.trim());
   if (filters.dateFrom) query.set("date_from", filters.dateFrom);
   if (filters.dateTo) query.set("date_to", filters.dateTo);
+  if (filters.errorsOnly) query.set("errors_only", "true");
   query.set("page", String(filters.page ?? 1));
   query.set("page_size", String(filters.pageSize ?? REQUEST_LOG_PAGE_SIZE));
   return `${API_BASE}/admin/request-log?${query}`;

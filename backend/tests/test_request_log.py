@@ -69,6 +69,12 @@ def test_filters_become_newest_first_paged_postgrest_query():
     assert ("endpoint", "ilike.*/rank-plays*") in params
     assert ("created_at", "gte.2026-10-01T00:00:00+00:00") in params
     assert ("created_at", "lt.2026-10-27T00:00:00+00:00") in params
+    assert not any(name == "status_code" for name, _ in params)
+
+
+def test_errors_only_keeps_failed_requests():
+    params = postgrest_params(parse_filters(errors_only=True))
+    assert ("status_code", "gte.400") in params
 
 
 @pytest.mark.parametrize(

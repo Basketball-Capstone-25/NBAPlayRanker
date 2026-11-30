@@ -101,6 +101,7 @@ class LogFilters:
     date_to: Optional[date] = None
     page: int = 1
     page_size: int = DEFAULT_PAGE_SIZE
+    errors_only: bool = False
 
     @property
     def offset(self) -> int:
@@ -119,7 +120,7 @@ def _safe_text(value: str, label: str, limit: int) -> str:
 
 def parse_filters(
     *, user: str = "", endpoint: str = "", date_from: Optional[date] = None, date_to: Optional[date] = None,
-    page: int = 1, page_size: int = DEFAULT_PAGE_SIZE,
+    page: int = 1, page_size: int = DEFAULT_PAGE_SIZE, errors_only: bool = False,
 ) -> LogFilters:
     """Validate request-log filters; rejects bad pages, sizes and date ranges."""
     if page < 1:
@@ -138,6 +139,7 @@ def parse_filters(
         date_to=date_to,
         page=page,
         page_size=page_size,
+        errors_only=bool(errors_only),
     )
 
 
@@ -159,6 +161,9 @@ def postgrest_params(filters: LogFilters) -> List[tuple]:
     if filters.date_to:
         end = datetime.combine(filters.date_to + timedelta(days=1), datetime.min.time(), tzinfo=timezone.utc)
         params.append(("created_at", f"lt.{end.isoformat()}"))
+    if filters.errors_only:
+        # Failed or rejected calls, e.g. invalid tokens or bad inputs.
+        params.append(("status_code", "gte.400"))
     return params
 
 

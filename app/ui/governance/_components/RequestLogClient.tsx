@@ -123,6 +123,16 @@ export default function RequestLogClient() {
             : null}
         </div>
         <label className={styles.queryToggle}>
+          <input type="checkbox" checked={Boolean(applied.errorsOnly)} data-testid="errors-only"
+                 onChange={event => {
+                   const errorsOnly = event.target.checked;
+                   setDraft(value => ({ ...value, errorsOnly }));
+                   setApplied(value => ({ ...value, errorsOnly }));
+                   setPage(1);
+                 }} />
+          Errors only
+        </label>
+        <label className={styles.queryToggle}>
           <input type="checkbox" checked={showQuery} onChange={event => setShowQuery(event.target.checked)} />
           Show query parameters
         </label>

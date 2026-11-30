@@ -32,6 +32,11 @@ describe("Request log client", () => {
     expect(Object.fromEntries(url.searchParams)).toEqual({ user: "coach@", date_from: "2026-10-20", page: "2", page_size: "50" });
   });
 
+  it("asks for failed requests only when Errors only is on", () => {
+    expect(new URL(requestLogUrl({ errorsOnly: true })).searchParams.get("errors_only")).toBe("true");
+    expect(new URL(requestLogUrl({ errorsOnly: false })).searchParams.has("errors_only")).toBe(false);
+  });
+
   it("sends the analyst's token and returns the page", async () => {
     const page = { items: [], page: 1, page_size: 50, total: 0, has_next: false };
     fetchMock.mockResolvedValue(new Response(JSON.stringify(page), { status: 200 }));
