@@ -90,7 +90,7 @@ function prettyModelName(m: string) {
   return s;
 }
 
-type TabKey = "scoreboard" | "calibration" | "context" | "tuning";
+type TabKey = "scoreboard" | "calibration" | "context";
 
 /** Keeps the holdout results tied to the fold count that produced them so the export matches the displayed table. */
 export default function ModelMetricsPage() {
@@ -172,17 +172,9 @@ export default function ModelMetricsPage() {
 
   useEffect(() => {
     loadHoldout();
-    if (tuningRequested) loadTuning();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nSplits]);
 
-  // Lazy-load tuning when user opens the tab
-  useEffect(() => {
-    if (tab !== "tuning") return;
-    if (!tuningRequested) setTuningRequested(true);
-    loadTuning();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [tab]);
 
   const rows = useMemo(() => {
     return Array.isArray(data?.metrics) ? data!.metrics : [];
@@ -381,7 +373,7 @@ export default function ModelMetricsPage() {
 
             <ReportExport payload={exportPayload}
               disabledReason={loadingHoldout ? "Wait for the holdout results to finish." : data && data.n_splits !== nSplits ? "Wait for the selected season folds to finish." : undefined}
-              description="Export the loaded holdout metrics table. Tuning and calibration are separate reports." />
+              description="Export the loaded holdout metrics table. Calibration is a separate report." />
 
             {statusLine ? (
               <span className="muted" style={{ fontSize: 12 }}>
@@ -399,9 +391,6 @@ export default function ModelMetricsPage() {
             </button>
             <button type="button" style={pillStyle(tab === "context")} onClick={() => setTab("context")} aria-pressed={tab === "context"}>
               Context model
-            </button>
-            <button type="button" style={pillStyle(tab === "tuning")} onClick={() => setTab("tuning")} aria-pressed={tab === "tuning"}>
-              Tuning
             </button>
           </div>
         </div>
@@ -771,145 +760,6 @@ export default function ModelMetricsPage() {
         {tab === "calibration" ? <CalibrationPanel nSplits={nSplits} /> : null}
         {tab === "context" ? <ContextModelPanel /> : null}
 
-        {/* TUNING TAB */}
-        {tab === "tuning" ? (
-          <>
-            <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-              <div>
-                <h2 style={{ margin: "2px 0 6px", fontSize: 18, fontWeight: 900 }}>Tuning evidence</h2>
-                <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                  This shows we didn’t guess: we selected features and searched hyperparameters.
-                </p>
-              </div>
-
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-                <button className="btn" type="button" onClick={() => setTab("scoreboard")}>
-                  Back to Scoreboard
-                </button>
-                <button className="btn" type="button" onClick={() => loadTuning({ force: true })} disabled={loadingTuning}>
-                  {loadingTuning ? "Loading…" : "Reload tuning"}
-                </button>
-              </div>
-            </div>
-
-            {!tuningRequested ? (
-              <div style={{ marginTop: 12 }}>
-                <button className="btn" type="button" onClick={() => setTuningRequested(true)}>
-                  Load tuning evidence
-                </button>
-                <p className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-                  This step is heavy on first run. After it’s cached, it loads much faster.
-                </p>
-              </div>
-            ) : null}
-
-            {tuning ? (
-              <div style={{ marginTop: 12 }}>
-                <div className="grid">
-                  <div className="kpi">
-                    <div className="label">Tuning CV method</div>
-                    <div className="value" style={{ fontSize: 16, fontWeight: 900 }}>
-                      {tuning.cv.replace(" (prevents leakage)", "")}
-                    </div>
-                    <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                      Season groups stay together within each CV fold.
-                    </div>
-                  </div>
-
-                  <div className="kpi">
-                    <div className="label">Features used</div>
-                    <div className="value">{selectedFeatures.length || "—"}</div>
-                    <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                      Final feature set used for tuning.
-                    </div>
-                  </div>
-
-                  <div className="kpi">
-                    <div className="label">Best tuned model</div>
-                    <div className="value" style={{ fontSize: 16, fontWeight: 900 }}>
-                      {bestTuned ? `${bestTuned.name} (${fmt(bestTuned.rmse, 4)})` : "—"}
-                    </div>
-                    <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                      Tuned RMSE is internal CV error (not holdout).
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ overflowX: "auto", marginTop: 12 }}>
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Model</th>
-                        <th>Best RMSE (tuning)</th>
-                        <th>Best Params</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>
-                          <strong>Ridge</strong>
-                        </td>
-                        <td style={{ fontFamily: "var(--mono)" }}>{fmt(tuning.ridge.best_rmse, 4)}</td>
-                        <td style={{ fontFamily: "var(--mono)" }}>alpha={fmt(tuning.ridge.best_params.alpha, 3)}</td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>Random Forest</strong>
-                        </td>
-                        <td style={{ fontFamily: "var(--mono)" }}>{fmt(tuning.random_forest.best_rmse, 4)}</td>
-                        <td style={{ fontFamily: "var(--mono)" }}>
-                          {JSON.stringify(tuning.random_forest.best_params)}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>Gradient Boosting</strong>
-                        </td>
-                        <td style={{ fontFamily: "var(--mono)" }}>{fmt(tuning.gradient_boosting.best_rmse, 4)}</td>
-                        <td style={{ fontFamily: "var(--mono)" }}>
-                          {JSON.stringify(tuning.gradient_boosting.best_params)}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                <details style={{ marginTop: 12 }}>
-                  <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 900 }}>
-                    Show feature list used for tuning
-                  </summary>
-                  <pre
-                    style={{
-                      marginTop: 10,
-                      background: "rgba(15, 23, 42, 0.04)",
-                      padding: 12,
-                      borderRadius: 12,
-                      overflowX: "auto",
-                      fontSize: 12,
-                      border: "1px solid rgba(15, 23, 42, 0.08)",
-                      fontFamily: "var(--mono)",
-                    }}
-                  >
-                    {JSON.stringify(selectedFeatures, null, 2)}
-                  </pre>
-                </details>
-
-                <div className="muted" style={{ marginTop: 10, fontSize: 12 }}>
-                  Tuning compares training settings. Holdout measures error on seasons excluded from
-                  that training fold.
-                </div>
-              </div>
-            ) : tuningRequested && loadingTuning ? (
-              <p className="muted" style={{ marginTop: 12 }}>
-                Loading tuning evidence…
-              </p>
-            ) : tuningRequested ? (
-              <p className="muted" style={{ marginTop: 12 }}>
-                Tuning evidence not loaded yet.
-              </p>
-            ) : null}
-          </>
-        ) : null}
 
         {/* TRACEABILITY TAB */}
       </div>
