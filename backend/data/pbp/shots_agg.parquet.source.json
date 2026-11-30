@@ -1,6 +1,6 @@
 {
-  "version": "sha256:44387a35d56719c74fb39a19dde5c4da6c7e91f3b065d3a1c18034277635607c",
-  "pulled_at": "2026-11-22T03:48:42.098118+00:00",
+  "version": "sha256:a16820dac49b5862bc00a205087f07ff918fbbbbba09587261d228628e38a64b",
+  "pulled_at": "2026-11-30T23:27:28.023054+00:00",
   "source": "ESPN NBA play-by-play via hoopR / sportsdataverse-data",
   "source_urls": [
     "https://github.com/sportsdataverse/sportsdataverse-data/releases/download/espn_nba_pbp/play_by_play_2021.parquet",
@@ -18,11 +18,11 @@
     "play_by_play_2024.parquet": "bda57bcb4f8aae57428979ac4a0f766f67c52c770d85b0e7fcf7237a333704b0",
     "play_by_play_2025.parquet": "71d7d02671268f793f13a13d1a8a271cba1241cd9ba28c3a363a3f16ad56acc7",
     "play_by_play_2026.parquet": "f7051c5c0c5b605419fcc0e0c13dd90df7803f96dab290554c1ef737433a98b2",
-    "play_by_play_2027.parquet": "bf7e48909fdf621eef6b9d443c2e70d432c11eec53f974ac2559a7a9b5c1448e"
+    "play_by_play_2027.parquet": "44febb06ad3caee90323a0aa45675e4f4163766050afa85ba51c43dd682944f0"
   },
   "coverage": "2020-21 through 2026-27; regular season and playoffs, with quarantined games excluded",
   "generator": "backend/data/etl/rebuild_shots_from_hoopr.py",
-  "created_at": "2026-11-22T03:49:39.791926+00:00",
+  "created_at": "2026-11-30T23:28:11.118369+00:00",
   "quality_exclusions": {
     "score_inconsistent_games": 14,
     "score_inconsistent_shots": 2506,
