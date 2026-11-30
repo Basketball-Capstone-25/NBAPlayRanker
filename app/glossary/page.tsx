@@ -27,7 +27,7 @@ const PRODUCT_LINKS: WhereLink[] = [
   { label: "Gameplan", href: "/gameplan" },
   { label: "Shot Plan (Dataset2)", href: "/shot-plan" },
       { label: "Shot Model Metrics", href: "/shot-model-metrics" },
-  { label: "Shot Statistical Analysis", href: "/shot-statistical-analysis" },
+  { label: "Shot Model Metrics", href: "/shot-model-metrics" },
   { label: "Glossary", href: "/glossary" },
 ];
 
@@ -157,7 +157,7 @@ const TERMS: Array<{
     whyItMatters:
       "Completes the defense story for Dataset2 the same way Statistical Analysis does for Dataset1.",
     tags: ["Pages", "Dataset2", "Evaluation", "AI"],
-    where: [{ label: "Shot Statistical Analysis", href: "/shot-statistical-analysis" }],
+    where: [{ label: "Shot Model Metrics", href: "/shot-model-metrics" }],
     aliases: ["Shot EDA"],
   },
   // Datasets / Data engineering

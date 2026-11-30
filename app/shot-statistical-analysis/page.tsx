@@ -1,5 +1,6 @@
-import ShotStatisticalAnalysisPageClient from "../ui/shot-analysis/_components/ShotStatisticalAnalysisPageClient";
+import { redirect } from "next/navigation";
 
+// How the shot model was built now sits under its results on Shot Model Metrics. Old links still work.
 export default function ShotStatisticalAnalysisPage() {
-  return <ShotStatisticalAnalysisPageClient />;
+  redirect("/shot-model-metrics");
 }
