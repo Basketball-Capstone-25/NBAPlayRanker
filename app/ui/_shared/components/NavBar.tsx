@@ -63,8 +63,6 @@ export default function NavBar() {
   );
 
   const shotLinks: NavItem[] = [
-    { href: "/shot-explorer", label: "Shot Explorer" },
-    { href: "/shot-heatmap", label: "Shot Heatmap" },
     { href: "/shot-plan", label: "Shot Plan" },
     { href: "/shot-model-metrics", label: "Shot Model Metrics" },
     { href: "/shot-statistical-analysis", label: "Shot Statistical Analysis" },

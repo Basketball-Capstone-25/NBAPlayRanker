@@ -26,9 +26,7 @@ const PRODUCT_LINKS: WhereLink[] = [
   { label: "Statistical Analysis", href: "/statistical-analysis" },
   { label: "Gameplan", href: "/gameplan" },
   { label: "Shot Plan (Dataset2)", href: "/shot-plan" },
-  { label: "Shot Heatmap (Dataset2)", href: "/shot-heatmap" },
-  { label: "Shots Explorer (Dataset2)", href: "/shot-explorer" },
-  { label: "Shot Model Metrics", href: "/shot-model-metrics" },
+      { label: "Shot Model Metrics", href: "/shot-model-metrics" },
   { label: "Shot Statistical Analysis", href: "/shot-statistical-analysis" },
   { label: "Glossary", href: "/glossary" },
 ];
@@ -129,7 +127,7 @@ const TERMS: Array<{
     whyItMatters:
       "Turns raw shot data into an instantly understandable spatial picture for coaches and reviewers.",
     tags: ["Pages", "Dataset2", "Viz"],
-    where: [{ label: "Shot Heatmap", href: "/shot-heatmap" }],
+    where: [{ label: "Shot Plan", href: "/shot-plan" }],
     aliases: ["Heatmap"],
   },
   {
@@ -139,7 +137,7 @@ const TERMS: Array<{
     whyItMatters:
       "Lets anyone see the underlying events that the Shot Plan and Heatmap are built from (traceability).",
     tags: ["Pages", "Dataset2", "Data", "Exports"],
-    where: [{ label: "Shot Explorer", href: "/shot-explorer" }],
+    where: [{ label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" }],
     aliases: ["PBP preview", "Shot rows"],
   },
   {
@@ -186,8 +184,8 @@ const TERMS: Array<{
     tags: ["Data", "Dataset2", "Core"],
     where: [
       { label: "Shot Plan", href: "/shot-plan" },
-      { label: "Shot Heatmap", href: "/shot-heatmap" },
-      { label: "Shot Explorer", href: "/shot-explorer" },
+      { label: "Shot Plan", href: "/shot-plan" },
+      { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
     ],
     aliases: ["PBP", "Shots parquet"],
   },
@@ -211,8 +209,8 @@ const TERMS: Array<{
       { label: "Baseline", href: "/baseline" },
       { label: "AI Context", href: "/context" },
       { label: "Shot Plan", href: "/shot-plan" },
-      { label: "Shot Heatmap", href: "/shot-heatmap" },
-      { label: "Shot Explorer", href: "/shot-explorer" },
+      { label: "Shot Plan", href: "/shot-plan" },
+      { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
     ],
     aliases: ["meta/options"],
   },
@@ -225,7 +223,7 @@ const TERMS: Array<{
     tags: ["Engineering", "Exports", "Data"],
     where: [
       { label: "Data Explorer", href: "/data-explorer" },
-      { label: "Shot Explorer", href: "/shot-explorer" },
+      { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
     ],
   },
   {
@@ -237,7 +235,7 @@ const TERMS: Array<{
     tags: ["Engineering", "Data"],
     where: [
       { label: "Data Explorer", href: "/data-explorer" },
-      { label: "Shot Explorer", href: "/shot-explorer" },
+      { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
     ],
     aliases: ["preview limit"],
   },
@@ -286,8 +284,8 @@ const TERMS: Array<{
       { label: "Baseline", href: "/baseline" },
       { label: "AI Context", href: "/context" },
       { label: "Shot Plan", href: "/shot-plan" },
-      { label: "Shot Heatmap", href: "/shot-heatmap" },
-      { label: "Shot Explorer", href: "/shot-explorer" },
+      { label: "Shot Plan", href: "/shot-plan" },
+      { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
     ],
     aliases: ["our", "opp"],
   },
@@ -785,7 +783,7 @@ const TERMS: Array<{
     where: [
       { label: "Data Explorer", href: "/data-explorer" },
       { label: "Baseline", href: "/baseline" },
-      { label: "Shot Explorer", href: "/shot-explorer" },
+      { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
       { label: "Shot Model Metrics", href: "/shot-model-metrics" },
     ],
   },
@@ -807,8 +805,8 @@ const TERMS: Array<{
       "Provides a large, high-granularity dataset for spatial visuals and shot selection recommendations.",
     tags: ["Dataset2", "Data", "Core"],
     where: [
-      { label: "Shot Explorer", href: "/shot-explorer" },
-      { label: "Shot Heatmap", href: "/shot-heatmap" },
+      { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
+      { label: "Shot Plan", href: "/shot-plan" },
       { label: "Shot Plan", href: "/shot-plan" },
     ],
   },
@@ -819,7 +817,7 @@ const TERMS: Array<{
     whyItMatters:
       "It’s the raw foundation for shot aggregation, heatmaps, and shot-plan rankings.",
     tags: ["Dataset2", "Data"],
-    where: [{ label: "Shot Explorer", href: "/shot-explorer" }],
+    where: [{ label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" }],
     aliases: ["shot row"],
   },
   {
@@ -831,8 +829,8 @@ const TERMS: Array<{
     tags: ["Dataset2", "Data"],
     where: [
       { label: "Shot Plan", href: "/shot-plan" },
-      { label: "Shot Heatmap", href: "/shot-heatmap" },
-      { label: "Shot Explorer", href: "/shot-explorer" },
+      { label: "Shot Plan", href: "/shot-plan" },
+      { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
     ],
   },
   {
@@ -844,8 +842,8 @@ const TERMS: Array<{
     tags: ["Dataset2", "Data", "Viz"],
     where: [
       { label: "Shot Plan", href: "/shot-plan" },
-      { label: "Shot Heatmap", href: "/shot-heatmap" },
-      { label: "Shot Explorer", href: "/shot-explorer" },
+      { label: "Shot Plan", href: "/shot-plan" },
+      { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
     ],
   },
   {
@@ -865,7 +863,7 @@ const TERMS: Array<{
     whyItMatters:
       "Large datasets can overwhelm rendering; capping keeps the UI responsive while still showing real patterns.",
     tags: ["Dataset2", "Engineering", "Viz"],
-    where: [{ label: "Shot Heatmap", href: "/shot-heatmap" }],
+    where: [{ label: "Shot Plan", href: "/shot-plan" }],
     aliases: ["max_shots"],
   },
   {
@@ -875,7 +873,7 @@ const TERMS: Array<{
     whyItMatters:
       "Lets the product handle huge shot datasets without freezing or long waits during demos.",
     tags: ["Dataset2", "Engineering"],
-    where: [{ label: "Shot Heatmap", href: "/shot-heatmap" }],
+    where: [{ label: "Shot Plan", href: "/shot-plan" }],
   },
   // Dataset2 evaluation / leakage control
   {
@@ -952,7 +950,7 @@ const TERMS: Array<{
     tags: ["Core", "Evaluation"],
     where: [
       { label: "Data Explorer", href: "/data-explorer" },
-      { label: "Shot Explorer", href: "/shot-explorer" },
+      { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
       { label: "Baseline", href: "/baseline" },
     ],
   },
