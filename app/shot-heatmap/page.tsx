@@ -1,5 +1,6 @@
-import ShotHeatmapPageClient from "../ui/shot-analysis/_components/ShotHeatmapPageClient";
+import { redirect } from "next/navigation";
 
+// The heatmap, its filters and PNG download now live on Shot Plan. Old links still work.
 export default function ShotHeatmapPage() {
-  return <ShotHeatmapPageClient />;
+  redirect("/shot-plan");
 }

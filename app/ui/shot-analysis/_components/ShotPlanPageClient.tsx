@@ -13,6 +13,9 @@ import { useShotResult } from "./useShotResult";
 import { useAccountTeam } from "../../_shared/useAccountTeam";
 import { loadShotOptions } from "./shotOptions";
 import { ShotHeatmapCounts } from "./ShotHeatmapCounts";
+import { heatmapPresetFilters, type HeatmapPreset } from "./heatmapPresets";
+import { shotHeatmapExportUrl } from "../../../domain/shot-heatmap-export";
+import ClutchReportPanel from "../../data-explorer/ClutchReportPanel";
 import {
   fetchShotHeatmap,
   NoMatchingShotsError,
@@ -61,6 +64,14 @@ function fmtInt(n: any) {
 }
 
 /** Runs the shot rankings and court map for one matchup. The optional shot type and zone filters apply only to the map. */
+const HEATMAP_PRESETS: { key: HeatmapPreset; label: string }[] = [
+  { key: "ALL", label: "All shots" },
+  { key: "RIM", label: "Rim pressure" },
+  { key: "CORNER_3", label: "Corner 3s" },
+  { key: "ABOVE_BREAK_3", label: "Above-break 3s" },
+  { key: "MIDRANGE", label: "Midrange" },
+];
+
 export default function ShotPlanPage() {
   // Meta is merged from:
   // - Dataset1 /meta/options (teamNames mapping: "TOR" -> "Toronto Raptors")
@@ -154,6 +165,10 @@ export default function ShotPlanPage() {
     return name ? `${abbr} (${name})` : abbr;
   };
 
+  const heatmapDownload = heatmap && query.inputs ? shotHeatmapExportUrl({
+    season: query.inputs.season, team: query.inputs.our, opp: query.inputs.opp,
+    shotType: query.inputs.shotType, zone: query.inputs.zone, maxShots: query.inputs.maxShots,
+  }, heatmap.dataset_version) : null;
   const pdfUrl = rank && (heatmap || mapIssue?.empty) && query.inputs ? getShotPlanPdfUrl({ ...query.inputs,
     shotType: query.inputs.shotType || undefined, zone: query.inputs.zone || undefined,
   }) : "";
@@ -232,7 +247,7 @@ export default function ShotPlanPage() {
       <header className={styles.header}>
         <h1>Shot Plan</h1>
         <p className="muted">Rank shot types and zones using season-long offense and defense, including regular-season and playoff games.</p>
-        <Link href="/shot-explorer">Browse individual shots</Link>
+        <Link href="/data-explorer?dataset=shots">Browse individual shots</Link>
       </header>
 
       {/* Inputs */}
@@ -373,6 +388,19 @@ export default function ShotPlanPage() {
               </select>
             </div>
           </div>
+          {/* Zone presets, from the former Shot Heatmap page. */}
+          <div className={styles.toolbar} role="group" aria-label="Zone presets" style={{ marginTop: 10 }}>
+            <strong>Zone presets</strong>
+            {HEATMAP_PRESETS.map(p => {
+              const filters = meta && heatmapPresetFilters(p.key, meta.zones ?? []);
+              const selected = Boolean(filters && filters.shotType === shotType && filters.zone === zone);
+              return <button key={p.key} type="button" className={selected ? "btn primary" : "btn btn--secondary"}
+                aria-pressed={selected} disabled={!filters}
+                onClick={() => { if (filters) { setShotType(filters.shotType); setZone(filters.zone); } }}>
+                {p.label}
+              </button>;
+            })}
+          </div>
         </details>
 
         {/* Actions */}
@@ -394,17 +422,6 @@ export default function ShotPlanPage() {
               {exporting ? "Preparing PDF…" : "Export PDF"}
             </button>
 
-          {/* Separate page for deep heatmap exploration */}
-          <Link
-            className="btn"
-            href="/shot-heatmap"
-            style={{
-              background: "rgba(255,255,255,0.06)",
-              border: "1px solid rgba(255,255,255,0.12)",
-            }}
-          >
-            Open Shot Heatmap
-          </Link>
         </div>
         {query.changed && <p role="status">Inputs changed. Run again to see and export the updated results.</p>}
         {exportError && <p role="alert">{exportError}</p>}
@@ -578,10 +595,18 @@ export default function ShotPlanPage() {
               <div className="muted" style={{ marginTop: 10 }}>
                 Color shows how often attempts occurred against this opponent, including makes and misses.
               </div>
+              {heatmapDownload ? <a className="btn btn--secondary" style={{ marginTop: 10, display: "inline-block" }}
+                href={heatmapDownload} target="_blank" rel="noopener noreferrer">Download heatmap PNG</a> : null}
             </div>
           </>
         )}
       </section>
+
+      {/* Late-game shots by zone for both teams (moved from Data Explorer). */}
+      <details className="card">
+        <summary style={{ fontWeight: 700, cursor: "pointer" }}>Clutch report: late-game shots by zone</summary>
+        <ClutchReportPanel seasons={meta?.seasons ?? []} teams={meta?.teams ?? []} season={season} team={our} />
+      </details>
     </div>
   );
 }
