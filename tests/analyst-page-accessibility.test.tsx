@@ -18,12 +18,13 @@ describe("analyst page controls", () => {
   });
   it("makes every analysis view reachable with a keyboard button", () => {
     const html = renderToStaticMarkup(<StatisticalAnalysis />);
-    for (const label of ["Overview", "Distributions", "Correlations", "Feature Selection", "Model Tuning", "Raw JSON"]) {
+    for (const label of ["Overview", "Distributions", "Correlations", "Feature Selection", "Model Tuning"]) {
       expect(html).toMatch(new RegExp(`<button[^>]*aria-pressed="(?:true|false)"[^>]*>${label}</button>`));
     }
     expect(html).toContain("<summary>Analysis tools</summary>");
     expect(html).not.toContain("<details open");
     expect(html).toContain("Force recompute");
+    expect(html).not.toContain("Raw JSON");
   });
 
   it.each([ShotExplorer, ShotPlan])("associates shot filters with labels without choosing a matchup", Page => {

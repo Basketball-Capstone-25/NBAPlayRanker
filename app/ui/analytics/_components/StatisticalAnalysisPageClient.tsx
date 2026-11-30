@@ -2,7 +2,6 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
-import Link from "next/link";
 import styles from "../../data-explorer/AnalystWorkspace.module.css";
 import { fetchMlAnalysis } from "../../../services/analytics";
 
@@ -86,7 +85,7 @@ function corrBg(v: number) {
   return `rgba(239,68,68, ${0.10 + 0.35 * a})`; // vibrant red
 }
 
-type TabKey = "overview" | "eda" | "correlations" | "selection" | "models" | "raw";
+type TabKey = "overview" | "eda" | "correlations" | "selection" | "models";
 
 /** ===== session cache (fast load without backend) ===== */
 const CACHE_PREFIX = "statAnalysis:v2:";
@@ -124,13 +123,6 @@ function writeCache(payload: CachePayload) {
   }
 }
 
-function clearCache(nSplits: number, minPoss: number) {
-  try {
-    sessionStorage.removeItem(makeCacheKey(nSplits, minPoss));
-  } catch {
-    // ignore
-  }
-}
 
 /**
  * MiniHistogram
@@ -469,13 +461,15 @@ export default function StatisticalAnalysisPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // When params change: show cached version instantly if it exists, otherwise prompt user to Run
+  // When settings change: show a cached result at once, otherwise run the analysis after a short pause.
+  const firstParams = useRef(true);
   useEffect(() => {
-    if (loading) return;
-    if (!loadFromCacheIfPresent()) {
-      setData(null);
-      setErr(null);
-    }
+    if (firstParams.current) { firstParams.current = false; return; }
+    if (loadFromCacheIfPresent()) return;
+    setData(null);
+    setErr(null);
+    const timer = setTimeout(() => runAnalysis({ refresh: false }), 600);
+    return () => clearTimeout(timer);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nSplits, minPoss]);
 
@@ -579,14 +573,6 @@ export default function StatisticalAnalysisPage() {
 
           </div>
 
-          <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-            <Link className="btn" href="/model-metrics">
-              Model Performance
-            </Link>
-            <Link className="btn" href="/glossary">
-              Glossary
-            </Link>
-          </div>
         </div>
 
         {/* Controls */}
@@ -632,9 +618,6 @@ export default function StatisticalAnalysisPage() {
               />
             </label>
 
-            <button className="btn" type="button" onClick={() => runAnalysis({ refresh: false })} disabled={loading}>
-              {loading ? "Running…" : "Run"}
-            </button>
 
             <details>
               <summary>Analysis tools</summary>
@@ -650,18 +633,6 @@ export default function StatisticalAnalysisPage() {
               Force recompute
             </button>
 
-            <button
-              className="btn"
-              type="button"
-              onClick={() => {
-                clearCache(nSplits, minPoss);
-                setCacheTs(null);
-              }}
-              disabled={loading}
-              title="Clears cached payload for the current settings."
-            >
-              Clear cache
-            </button>
 
               </div>
             </details>
@@ -679,7 +650,6 @@ export default function StatisticalAnalysisPage() {
             <TabPill active={tab === "correlations"} label="Correlations" onClick={() => setTab("correlations")} />
             <TabPill active={tab === "selection"} label="Feature Selection" onClick={() => setTab("selection")} />
             <TabPill active={tab === "models"} label="Model Tuning" onClick={() => setTab("models")} />
-            <TabPill active={tab === "raw"} label="Raw JSON" onClick={() => setTab("raw")} />
           </div>
         </div>
 
@@ -716,7 +686,7 @@ export default function StatisticalAnalysisPage() {
           >
             <div style={{ fontWeight: 900, marginBottom: 6 }}>No results loaded for these settings.</div>
             <div className="muted" style={{ fontSize: 13 }}>
-              Select <strong>Run</strong> to calculate the results.
+              Change a setting or open Analysis tools to recompute.
             </div>
           </div>
         ) : null}
@@ -739,16 +709,6 @@ export default function StatisticalAnalysisPage() {
                   <div className="value">{fmtInt(data.dataset.n_seasons)} seasons</div>
                   <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
                     Teams: {fmtInt(data.dataset.n_teams)} · Play types: {fmtInt(data.dataset.n_play_types)}
-                  </div>
-                </div>
-
-                <div className="kpi">
-                  <div className="label">Target</div>
-                  <div className="value" style={{ fontFamily: "var(--mono)", fontSize: 14 }}>
-                    {data.dataset.target_col}
-                  </div>
-                  <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                    Features: {fmtInt(data.dataset.feature_cols?.length ?? 0)}
                   </div>
                 </div>
 
@@ -1298,50 +1258,6 @@ export default function StatisticalAnalysisPage() {
           </>
         ) : null}
 
-        {/* RAW JSON (lazy: only renders on this tab) */}
-        {tab === "raw" ? (
-          <>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "baseline",
-                justifyContent: "space-between",
-                gap: 12,
-                flexWrap: "wrap",
-              }}
-            >
-              <div>
-                <h2 style={{ margin: "2px 0 6px", fontSize: 18, fontWeight: 900 }}>Raw JSON</h2>
-                <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                  For debugging / transparency. (This can be big.)
-                </p>
-              </div>
-              <button className="btn" type="button" onClick={() => setTab("overview")}>
-                Back to Overview
-              </button>
-            </div>
-
-            {data ? (
-              <pre
-                style={{
-                  marginTop: 12,
-                  background: "rgba(15, 23, 42, 0.04)",
-                  padding: 12,
-                  borderRadius: 12,
-                  overflowX: "auto",
-                  fontSize: 12,
-                  border: "1px solid rgba(15, 23, 42, 0.08)",
-                }}
-              >
-                {JSON.stringify(data, null, 2)}
-              </pre>
-            ) : (
-              <p className="muted" style={{ marginTop: 12 }}>
-                No data loaded.
-              </p>
-            )}
-          </>
-        ) : null}
       </div>
     </section>
   );
