@@ -19,15 +19,15 @@ type WhereLink = { label: string; href: string };
 const PRODUCT_LINKS: WhereLink[] = [
   { label: "Data Dictionary", href: "/data-dictionary" },
   { label: "Home", href: "/" },
-  { label: "Data Explorer (Dataset1)", href: "/data-explorer" },
+  { label: "Data Explorer (play types)", href: "/data-explorer?dataset=synergy" },
   { label: "Baseline", href: "/baseline" },
   { label: "AI Context Simulator", href: "/context" },
   { label: "Model Performance", href: "/model-metrics" },
   { label: "Statistical Analysis", href: "/statistical-analysis" },
   { label: "Gameplan", href: "/gameplan" },
   { label: "Shot Plan (Dataset2)", href: "/shot-plan" },
-      { label: "Shot Model Metrics", href: "/shot-model-metrics" },
-  { label: "Shot Model Metrics", href: "/shot-model-metrics" },
+  { label: "Model Metrics (shots)", href: "/model-metrics?dataset=shots" },
+  { label: "Statistical Analysis (shots)", href: "/statistical-analysis?dataset=shots" },
   { label: "Glossary", href: "/glossary" },
 ];
 
@@ -147,17 +147,15 @@ const TERMS: Array<{
     whyItMatters:
       "Shows Dataset2 modeling was evaluated properly (not trained and tested on correlated shots from the same game).",
     tags: ["Pages", "Dataset2", "Evaluation", "Models"],
-    where: [{ label: "Shot Model Metrics", href: "/shot-model-metrics" }],
+    where: [{ label: "Model Metrics (shots)", href: "/model-metrics?dataset=shots" }],
     aliases: ["GroupKFold metrics"],
   },
   {
     term: "Shot Statistical Analysis",
-    meaning:
-      "A Dataset2 analysis page summarizing EDA/correlations/feature selection/model selection for shot modeling.",
-    whyItMatters:
-      "Completes the defense story for Dataset2 the same way Statistical Analysis does for Dataset1.",
+    meaning: "The Shots tab in Statistical Analysis shows the shot sample, missing values and how inputs relate to points per shot.",
+    whyItMatters: "An analyst can check which inputs have useful signal before interpreting the model scores.",
     tags: ["Pages", "Dataset2", "Evaluation", "AI"],
-    where: [{ label: "Shot Model Metrics", href: "/shot-model-metrics" }],
+    where: [{ label: "Statistical Analysis (shots)", href: "/statistical-analysis?dataset=shots" }],
     aliases: ["Shot EDA"],
   },
   // Datasets / Data engineering
@@ -222,7 +220,7 @@ const TERMS: Array<{
       "Prevents the browser from freezing while still allowing deep external verification when needed.",
     tags: ["Engineering", "Exports", "Data"],
     where: [
-      { label: "Data Explorer", href: "/data-explorer" },
+      { label: "Data Explorer (play types)", href: "/data-explorer?dataset=synergy" },
       { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
     ],
   },
@@ -234,7 +232,7 @@ const TERMS: Array<{
       "A practical constraint for committee demos: the app stays snappy even on big data.",
     tags: ["Engineering", "Data"],
     where: [
-      { label: "Data Explorer", href: "/data-explorer" },
+      { label: "Data Explorer (play types)", href: "/data-explorer?dataset=synergy" },
       { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
     ],
     aliases: ["preview limit"],
@@ -614,7 +612,7 @@ const TERMS: Array<{
     tags: ["Evaluation", "Metrics"],
     where: [
       { label: "Model Performance", href: "/model-metrics" },
-      { label: "Shot Model Metrics", href: "/shot-model-metrics" },
+      { label: "Model Metrics (shots)", href: "/model-metrics?dataset=shots" },
     ],
   },
   {
@@ -626,7 +624,7 @@ const TERMS: Array<{
     tags: ["Evaluation", "Metrics"],
     where: [
       { label: "Model Performance", href: "/model-metrics" },
-      { label: "Shot Model Metrics", href: "/shot-model-metrics" },
+      { label: "Model Metrics (shots)", href: "/model-metrics?dataset=shots" },
     ],
   },
   {
@@ -638,7 +636,7 @@ const TERMS: Array<{
     tags: ["Evaluation", "Metrics"],
     where: [
       { label: "Model Performance", href: "/model-metrics" },
-      { label: "Shot Model Metrics", href: "/shot-model-metrics" },
+      { label: "Model Metrics (shots)", href: "/model-metrics?dataset=shots" },
     ],
     aliases: ["R2_mean", "R2_std"],
   },
@@ -784,7 +782,7 @@ const TERMS: Array<{
       { label: "Data Explorer", href: "/data-explorer" },
       { label: "Baseline", href: "/baseline" },
       { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
-      { label: "Shot Model Metrics", href: "/shot-model-metrics" },
+      { label: "Model Metrics (shots)", href: "/model-metrics?dataset=shots" },
     ],
   },
   {
@@ -883,7 +881,7 @@ const TERMS: Array<{
     whyItMatters:
       "Avoids ‘game leakage’ where the model learns game-specific patterns and appears better than it truly generalizes.",
     tags: ["Dataset2", "Evaluation", "Engineering"],
-    where: [{ label: "Shot Model Metrics", href: "/shot-model-metrics" }],
+    where: [{ label: "Model Metrics (shots)", href: "/model-metrics?dataset=shots" }],
     aliases: ["GAME_ID grouping", "No leakage"],
   },
   {
@@ -895,7 +893,7 @@ const TERMS: Array<{
     tags: ["Evaluation", "Engineering"],
     where: [
       { label: "Model Performance", href: "/model-metrics" },
-      { label: "Shot Model Metrics", href: "/shot-model-metrics" },
+      { label: "Model Metrics (shots)", href: "/model-metrics?dataset=shots" },
     ],
   },
   // Gameplan NLP / interpretation (as implemented)
@@ -949,7 +947,7 @@ const TERMS: Array<{
       "A key committee requirement for credible analytics: exports + clear inputs make results verifiable.",
     tags: ["Core", "Evaluation"],
     where: [
-      { label: "Data Explorer", href: "/data-explorer" },
+      { label: "Data Explorer (play types)", href: "/data-explorer?dataset=synergy" },
       { label: "Data Explorer (shots)", href: "/data-explorer?dataset=shots" },
       { label: "Baseline", href: "/baseline" },
     ],

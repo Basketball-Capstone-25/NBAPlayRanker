@@ -9,8 +9,8 @@
 .npr-brand-title { font-size: 16px; font-weight: 800; letter-spacing: -.04em; color: #162239; }
 .npr-brand-subtitle { font-size: 11px; color: #68748a; }
 .npr-desktop, .npr-primary-nav, .npr-auth-combo, .npr-auth-group { display: flex; align-items: center; gap: 8px; }
-.npr-link, .npr-auth-combo-link, .npr-cta-signout, .npr-shots summary { display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #506078; font-size: 13px; font-weight: 650; white-space: nowrap; line-height: 1.3; cursor: pointer; }
-.npr-link:hover, .npr-auth-combo-link:hover, .npr-cta-signout:hover, .npr-shots summary:hover { background: #f3f4f8; color: #293755; }
+.npr-link, .npr-auth-combo-link, .npr-cta-signout { display: inline-flex; align-items: center; gap: 10px; padding: 10px 14px; border: 1px solid transparent; border-radius: 8px; background: transparent; color: #506078; font-size: 13px; font-weight: 650; white-space: nowrap; line-height: 1.3; cursor: pointer; }
+.npr-link:hover, .npr-auth-combo-link:hover, .npr-cta-signout:hover { background: #f3f4f8; color: #293755; }
 .npr-link-active, .npr-link-active:hover { background: #4e3aab; color: #fff; box-shadow: 0 2px 8px #4e3aab33; }
 .npr-cta-signout { border-color: #dce1e9; }
 .npr-auth-combo-link-primary { background: #4e3aab; color: #fff; }
@@ -21,12 +21,8 @@
 .npr-workspace-pill { display: flex; align-items: center; gap: 7px; color: #788396; font-size: 11px; font-weight: 700; white-space: nowrap; }
 .npr-workspace-pill-dot { background: #7961cb; width: 6px; height: 6px; border-radius: 50%; }
 .npr-workspace-scroll { display: flex; align-items: center; gap: 3px; min-width: 0; overflow-x: auto; }
-.npr-shots { position: relative; margin-left: auto; flex-shrink: 0; }
-.npr-shots summary { list-style: none; }
-.npr-shots summary::-webkit-details-marker { display: none; }
-.npr-shots nav { position: absolute; right: 0; top: calc(100% + 8px); width: 230px; display: grid; gap: 3px; padding: 8px; border: 1px solid #dce1e9; border-radius: 12px; background: white; box-shadow: 0 15px 40px #17243a1a; }
 .npr-burger, .npr-mobile-panel { display: none; }
-.npr-header a:focus-visible, .npr-header button:focus-visible, .npr-header summary:focus-visible { outline: 3px solid #9585d6; outline-offset: 2px; }
+.npr-header a:focus-visible, .npr-header button:focus-visible { outline: 3px solid #9585d6; outline-offset: 2px; }
 @media (max-width: 900px) {
   .npr-workspace-pill { display: none; }
   .npr-workspace-row { gap: 4px; }

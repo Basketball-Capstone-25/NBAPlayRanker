@@ -6,8 +6,8 @@
 import "./navigation.css";
 
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import React, { Suspense, useEffect, useMemo, useRef, useState } from "react";
 import { createClient } from "../../../../lib/supabase/client";
 
 type UserRole = "coach" | "analyst" | null;
@@ -18,6 +18,14 @@ type NavItem = {
   accent?: boolean;
 };
 
+const datasetPages = new Set(["/data-explorer", "/model-metrics", "/statistical-analysis"]);
+
+function DatasetWorkspaceLink({ href, ...props }: React.ComponentProps<typeof Link> & { href: string }) {
+  const dataset = useSearchParams()?.get("dataset");
+  const target = dataset === "synergy" || dataset === "shots" ? `${href}?dataset=${dataset}` : href;
+  return <Link {...props} href={target} />;
+}
+
 /** Top navigation with desktop and mobile layouts; reads the session and role from Supabase. */
 export default function NavBar() {
   const pathname = usePathname();
@@ -25,7 +33,6 @@ export default function NavBar() {
   const supabase = useMemo(() => createClient(), []);
 
   const headerRef = useRef<HTMLElement | null>(null);
-  const shotMenuRef = useRef<HTMLDetailsElement | null>(null);
   const menuButtonRef = useRef<HTMLButtonElement | null>(null);
 
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -57,15 +64,11 @@ export default function NavBar() {
       { href: "/baseline", label: "Baseline" },
       { href: "/model-metrics", label: "Model Metrics" },
       { href: "/statistical-analysis", label: "Statistical Analysis" },
+      { href: "/shot-plan", label: "Shot Plan" },
       { href: "/request-log", label: "Request Log" },
     ],
     []
   );
-
-  const shotLinks: NavItem[] = [
-    { href: "/shot-plan", label: "Shot Plan" },
-    { href: "/shot-model-metrics", label: "Shot Model Metrics" },
-  ];
 
   const primaryLinks = userEmail ? signedInPrimaryLinks : publicPrimaryLinks;
 
@@ -89,7 +92,6 @@ export default function NavBar() {
 
   function closeAll() {
     setMobileOpen(false);
-    if (shotMenuRef.current) shotMenuRef.current.open = false;
   }
 
   async function loadProfile() {
@@ -162,9 +164,6 @@ export default function NavBar() {
       if (e.key === "Escape") {
         const mobilePanel = headerRef.current?.querySelector("#workspace-menu.open");
         if (mobilePanel?.contains(document.activeElement)) menuButtonRef.current?.focus();
-        if (shotMenuRef.current?.open && shotMenuRef.current.contains(document.activeElement)) {
-          shotMenuRef.current.querySelector("summary")?.focus();
-        }
         closeAll();
       }
     }
@@ -203,16 +202,18 @@ export default function NavBar() {
       .filter(Boolean)
       .join(" ");
 
-    return (
-      <Link
-        href={item.href}
-        className={className}
-        aria-current={active ? "page" : undefined}
-        onClick={closeAll}
-      >
-        {item.label}
-      </Link>
-    );
+    const props = {
+      href: item.href,
+      className,
+      "aria-current": active ? ("page" as const) : undefined,
+      onClick: closeAll,
+      children: item.label,
+    };
+    const link = <Link {...props} />;
+    if (pathname && datasetPages.has(pathname) && datasetPages.has(item.href)) {
+      return <Suspense fallback={link}><DatasetWorkspaceLink {...props} /></Suspense>;
+    }
+    return link;
   }
 
   function DesktopAuth() {
@@ -358,12 +359,6 @@ export default function NavBar() {
                 <NavLink key={item.href} item={item} workspace />
               ))}
             </nav>
-            {userRole === "analyst" ? (
-              <details className="npr-shots" ref={shotMenuRef}>
-                <summary className={pathname?.startsWith("/shot-") ? "npr-link-active" : ""}>Shot tools <span aria-hidden>⌄</span></summary>
-                <nav aria-label="Shot tools">{shotLinks.map(item => <NavLink key={item.href} item={item} />)}</nav>
-              </details>
-            ) : null}
           </div>
         ) : null}
       </div>
@@ -379,7 +374,7 @@ export default function NavBar() {
         {userEmail && workspaceLinks.length > 0 ? (
           <div className="npr-mobile-section">
             <div className="npr-mobile-heading">{workspaceLabel}</div>
-            {[...workspaceLinks, ...(userRole === "analyst" ? shotLinks : [])].map((item) => (
+            {workspaceLinks.map((item) => (
               <NavLink key={item.href} item={item} mobile workspace />
             ))}
           </div>
