@@ -1,768 +1,174 @@
-// Model metrics page UI.
-
 "use client";
 
-import styles from "../../data-explorer/AnalystWorkspace.module.css";
-import { useEffect, useMemo, useRef, useState } from "react";
-import { fetchModelMetrics, fetchPipelineInfo, fetchMlAnalysis } from "../../../services/analytics";
-import CalibrationPanel from "./CalibrationPanel";
-import ContextModelPanel from "./ContextModelPanel";
-import ReportExport from "../../_shared/components/ReportExport";
-import { metricsReport } from "../../../infrastructure/report-export";
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { fetchModelMetrics, type ModelMetricsResponse } from "../../../services/analytics";
 import { LatestRequest } from "../../../infrastructure/latest-request";
+import { metricsReport } from "../../../infrastructure/report-export";
+import ReportExport from "../../_shared/components/ReportExport";
+import CalibrationPanel from "./CalibrationPanel";
 import { rmseBarWidths } from "./rmse-bars";
+import styles from "./ModelMetrics.module.css";
 
-type MetricsRow = {
-  model: string;
-  RMSE_mean: number;
-  RMSE_std: number;
-  MAE_mean: number;
-  MAE_std: number;
-  R2_mean: number;
-  R2_std: number;
-};
+type MetricsRow = ModelMetricsResponse["metrics"][number];
 
-type MetricsResponse = {
-  n_splits: number;
-  metrics: MetricsRow[];
-  rf_vs_baseline_t: number | null;
-  rf_vs_baseline_p: number | null;
-};
-
-type PipelineInfo = {
-  dataSource?: string;
-  cleaning_and_aggregation?: string[];
-  modeling?: string[];
-};
-
-type MlTuning = {
-  cv: string;
-  features_used: string[];
-  ridge: { best_params: { alpha: number }; best_rmse: number };
-  random_forest: { best_params: any; best_rmse: number };
-  gradient_boosting: { best_params: any; best_rmse: number };
-};
-
-type MlAnalysisSlim = {
-  dataset?: {
-    rows_after_filters: number;
-    min_poss_filter: number;
-    n_seasons: number;
-    seasons: string[];
-    n_teams?: number;
-    n_play_types?: number;
-    feature_cols?: string[];
-    target_col?: string;
-  };
-  feature_selection?: {
-    select_k_best?: { k: number; selected: string[] };
-    rfe?: { selected: string[] };
-    correlation_filter?: { threshold: number; kept: string[]; dropped: string[] };
-  };
-  model_selection?: {
-    tuning: MlTuning;
-  };
-};
-
-function fmt(n: any, digits = 3) {
-  const x = Number(n);
-  if (!Number.isFinite(x)) return "—";
-  return x.toFixed(digits);
+function score(value: number | null, digits = 3) {
+  return value !== null && Number.isFinite(value) ? value.toFixed(digits) : "—";
 }
 
-function fmtP(n: any) {
-  const x = Number(n);
-  if (!Number.isFinite(x)) return "—";
-  if (x < 0.0001) return "<0.0001";
-  return x.toFixed(4);
+function modelName(name: string) {
+  if (name === "RandomForest") return "Random Forest";
+  if (name === "GradientBoosting") return "Gradient Boosting";
+  return name;
 }
 
-function safeNum(n: any, fallback = NaN) {
-  const x = Number(n);
-  return Number.isFinite(x) ? x : fallback;
+function hasErrorScore(row: MetricsRow) {
+  return Number.isFinite(row.RMSE_mean) && row.RMSE_mean >= 0;
 }
 
-function prettyModelName(m: string) {
-  // keep your backend labels, but soften common ones for display
-  const s = String(m || "");
-  if (/random\s*forest/i.test(s)) return "Random Forest";
-  if (/gradient\s*boost/i.test(s)) return "Gradient Boosting";
-  return s;
+function CompareErrors({ rows }: { rows: MetricsRow[] }) {
+  const [modelA, setModelA] = useState("");
+  const [modelB, setModelB] = useState("");
+  const [possessions, setPossessions] = useState("100");
+  const valid = rows.filter(hasErrorScore);
+  const baseline = valid.find(row => /baseline/i.test(row.model));
+  const a = valid.find(row => row.model === modelA) ?? valid[0];
+  const b = valid.find(row => row.model === modelB) ?? baseline ?? valid[valid.length - 1];
+  if (!a || !b) return null;
+
+  const count = Number(possessions);
+  const validCount = Number.isInteger(count) && count >= 50 && count <= 200;
+  const difference = Math.abs(b.RMSE_mean - a.RMSE_mean);
+  const direction = a.RMSE_mean < b.RMSE_mean ? "less" : "more";
+
+  return <details className={styles.detail}>
+    <summary>Compare two models in points</summary>
+    <div className={styles.compareInputs}>
+      <label>Model A<select value={a.model} onChange={e => setModelA(e.target.value)}>
+        {valid.map(row => <option key={row.model} value={row.model}>{modelName(row.model)}</option>)}
+      </select></label>
+      <label>Model B<select value={b.model} onChange={e => setModelB(e.target.value)}>
+        {valid.map(row => <option key={row.model} value={row.model}>{modelName(row.model)}</option>)}
+      </select></label>
+      <label>Possessions<input type="number" min={50} max={200} step={1} value={possessions}
+        onChange={e => setPossessions(e.target.value)} /></label>
+    </div>
+    <div className={styles.actions}>
+      <button type="button" className="btn" onClick={() => { setModelA(b.model); setModelB(a.model); }}>Swap</button>
+      {baseline && <button type="button" className="btn" onClick={() => { setModelA(valid[0].model); setModelB(baseline.model); }}>
+        Compare vs Baseline
+      </button>}
+    </div>
+    <p aria-live="polite">{!validCount ? "Enter a whole number from 50 to 200 possessions."
+      : difference === 0 ? "These selections have the same holdout error."
+      : <><strong>{modelName(a.model)}</strong> has {score(difference, 4)} PPP {direction} error than {modelName(b.model)}
+        {b.RMSE_mean > 0 && <> ({score(100 * difference / b.RMSE_mean, 1)}%)</>}. On a {count}-possession scale,
+        that error gap is {score(difference * count, 2)} points.</>}</p>
+    {validCount && difference > 0 && count !== 100 && <p className={styles.note}>Equivalent to {score(difference * 100, 2)} points of difference per 100 possessions.</p>}
+  </details>;
 }
 
-type TabKey = "scoreboard" | "calibration" | "context";
+export function HoldoutResults({ data }: { data: ModelMetricsResponse }) {
+  // Keep the exported table in backend order. Ranking the chart is presentation only.
+  const ranked = [...data.metrics].sort((a, b) =>
+    (hasErrorScore(a) ? a.RMSE_mean : Infinity) - (hasErrorScore(b) ? b.RMSE_mean : Infinity));
+  const best = ranked.find(hasErrorScore);
+  const leaders = best ? ranked.filter(row => row.RMSE_mean === best.RMSE_mean) : [];
+  const bars = rmseBarWidths(ranked);
 
-/** Keeps the holdout results tied to the fold count that produced them so the export matches the displayed table. */
-export default function ModelMetricsPage() {
-  // Data
-  const [pipeline, setPipeline] = useState<PipelineInfo | null>(null);
-  const [nSplits, setNSplits] = useState<number>(5);
-  const [data, setData] = useState<MetricsResponse | null>(null);
-  const [ml, setMl] = useState<MlAnalysisSlim | null>(null);
+  if (!ranked.length) return <p role="status" className={styles.empty}>No models returned scores for these season folds.</p>;
 
-  // UI state
-  const [tab, setTab] = useState<TabKey>("scoreboard");
-  const [compareA, setCompareA] = useState<string>(""); // “better” (left)
-  const [compareB, setCompareB] = useState<string>(""); // “baseline/other” (right)
-  const [poss, setPoss] = useState<number>(100); // possessions scale for “basketball terms”
-  const [tuningRequested, setTuningRequested] = useState<boolean>(false);
-
-  // Loading flags
-  const [loadingPipeline, setLoadingPipeline] = useState<boolean>(false);
-  const [loadingHoldout, setLoadingHoldout] = useState<boolean>(false);
-  const [loadingTuning, setLoadingTuning] = useState<boolean>(false);
-  const [error, setError] = useState<string | null>(null);
-  const [pipelineError, setPipelineError] = useState<string | null>(null);
-
-  const loading = loadingPipeline || loadingHoldout || loadingTuning;
-
-  // Guards against Strict Mode duplicate calls + stale results
-  const pipelineRequest = useRef(new LatestRequest());
-  const holdoutRequest = useRef(new LatestRequest());
-  const tuningRequest = useRef(new LatestRequest());
-  const lastPipelineKeyRef = useRef<string>("");
-  const lastHoldoutKeyRef = useRef<string>("");
-  const lastTuningKeyRef = useRef<string>("");
-
-  async function loadPipeline(opts?: { force?: boolean }) {
-    const key = "pipeline";
-    if (!opts?.force && lastPipelineKeyRef.current === key && pipeline) return;
-    lastPipelineKeyRef.current = key;
-
-    await pipelineRequest.current.run(key, fetchPipelineInfo, {
-      start: () => { setLoadingPipeline(true); setPipelineError(null); },
-      success: setPipeline,
-      error: () => { setPipeline(null); setPipelineError("Pipeline summary unavailable. Refresh to try again."); },
-      settled: () => setLoadingPipeline(false),
-    }, opts?.force);
-  }
-
-  async function loadHoldout(opts?: { force?: boolean }) {
-    const key = `holdout:nSplits=${nSplits}`;
-    if (!opts?.force && lastHoldoutKeyRef.current === key && data) return;
-    lastHoldoutKeyRef.current = key;
-
-    await holdoutRequest.current.run(key, () => fetchModelMetrics(nSplits), {
-      start: () => { setError(null); setLoadingHoldout(true); setData(null); },
-      success: setData,
-      error: (error) => { setError(error instanceof Error ? error.message : "Failed to load holdout model metrics."); setData(null); },
-      settled: () => setLoadingHoldout(false),
-    }, opts?.force);
-  }
-
-  async function loadTuning(opts?: { force?: boolean }) {
-    const key = `tuning:nSplits=${nSplits}:minPoss=25:refresh=false`;
-    if (!opts?.force && lastTuningKeyRef.current === key && ml) return;
-    lastTuningKeyRef.current = key;
-
-    await tuningRequest.current.run(key, () => fetchMlAnalysis({ nSplits, minPoss: 25, refresh: false }), {
-      start: () => { setError(null); setLoadingTuning(true); setMl(null); },
-      success: setMl,
-      error: (error) => { setError(error instanceof Error ? error.message : "Failed to load tuning evidence."); setMl(null); },
-      settled: () => setLoadingTuning(false),
-    }, opts?.force);
-  }
-
-
-  // Initial + changes: keep page snappy (pipeline + holdout first)
-  useEffect(() => {
-    loadPipeline();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  useEffect(() => {
-    loadHoldout();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nSplits]);
-
-
-  const rows = useMemo(() => {
-    return Array.isArray(data?.metrics) ? data!.metrics : [];
-  }, [data]);
-
-  const exportPayload = data && rows.length && !loadingHoldout && !error && data.n_splits === nSplits ? metricsReport(data) : null;
-
-  const modelNames = useMemo(() => {
-    return rows.map((r) => r.model);
-  }, [rows]);
-
-  const bestModel = useMemo(() => {
-    if (!rows.length) return null;
-    const valid = rows.filter((r) => Number.isFinite(Number(r.RMSE_mean)));
-    if (!valid.length) return null;
-    return [...valid].sort((a, b) => a.RMSE_mean - b.RMSE_mean)[0];
-  }, [rows]);
-
-  const worstModel = useMemo(() => {
-    if (!rows.length) return null;
-    const valid = rows.filter((r) => Number.isFinite(Number(r.RMSE_mean)));
-    if (!valid.length) return null;
-    return [...valid].sort((a, b) => b.RMSE_mean - a.RMSE_mean)[0];
-  }, [rows]);
-
-  const baselineGuess = useMemo(() => {
-    // try to find a “Baseline” label if it exists; otherwise pick worst as the “comparison”
-    const baseline = rows.find((r) => /baseline/i.test(r.model));
-    return baseline ?? worstModel ?? null;
-  }, [rows, worstModel]);
-
-  // Default comparisons once we have data
-  useEffect(() => {
-    if (!rows.length) return;
-    if (!compareA) {
-      setCompareA(bestModel?.model ?? rows[0].model);
-    }
-    if (!compareB) {
-      setCompareB(baselineGuess?.model ?? rows[Math.min(1, rows.length - 1)].model);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows.length]);
-
-  const rmseBars = useMemo(() => rmseBarWidths(rows), [rows]);
-
-  const holdoutSplitsLabel = useMemo(() => {
-    const s = Number(data?.n_splits ?? nSplits);
-    return Number.isFinite(s) ? s : nSplits;
-  }, [data, nSplits]);
-
-  const t = data?.rf_vs_baseline_t;
-  const p = data?.rf_vs_baseline_p;
-
-  const tuning = ml?.model_selection?.tuning;
-
-  const bestTuned = useMemo(() => {
-    if (!tuning) return null;
-    const candidates = [
-      { name: "Ridge", rmse: tuning.ridge?.best_rmse ?? Infinity },
-      { name: "RandomForest", rmse: tuning.random_forest?.best_rmse ?? Infinity },
-      { name: "GradientBoosting", rmse: tuning.gradient_boosting?.best_rmse ?? Infinity },
-    ].filter((x) => Number.isFinite(x.rmse));
-    if (!candidates.length) return null;
-    return candidates.sort((a, b) => a.rmse - b.rmse)[0];
-  }, [tuning]);
-
-  const selectedFeatures = useMemo(() => {
-    const fromTuning = tuning?.features_used;
-    if (Array.isArray(fromTuning) && fromTuning.length) return fromTuning;
-
-    const kbest = ml?.feature_selection?.select_k_best?.selected;
-    if (Array.isArray(kbest) && kbest.length) return kbest;
-
-    const rfe = ml?.feature_selection?.rfe?.selected;
-    if (Array.isArray(rfe) && rfe.length) return rfe;
-
-    return [];
-  }, [tuning, ml]);
-
-  // Comparison math (basketball terms)
-  const compare = useMemo(() => {
-    if (!rows.length || !compareA || !compareB) return null;
-    const a = rows.find((r) => r.model === compareA);
-    const b = rows.find((r) => r.model === compareB);
-    if (!a || !b) return null;
-
-    const aRMSE = safeNum(a.RMSE_mean);
-    const bRMSE = safeNum(b.RMSE_mean);
-    const aMAE = safeNum(a.MAE_mean);
-    const bMAE = safeNum(b.MAE_mean);
-
-    const dRMSE = bRMSE - aRMSE; // positive means A is better (lower error)
-    const dMAE = bMAE - aMAE;
-
-    const pctRMSE = Number.isFinite(bRMSE) && bRMSE > 0 ? (dRMSE / bRMSE) * 100 : NaN;
-    const pctMAE = Number.isFinite(bMAE) && bMAE > 0 ? (dMAE / bMAE) * 100 : NaN;
-
-    const possN = Math.max(1, Math.min(200, Number.isFinite(poss) ? poss : 100));
-    const pointsPer100_RMSE = dRMSE * 100;
-    const pointsPerGame_RMSE = dRMSE * possN;
-
-    const pointsPer100_MAE = dMAE * 100;
-    const pointsPerGame_MAE = dMAE * possN;
-
-    return {
-      a,
-      b,
-      dRMSE,
-      dMAE,
-      pctRMSE,
-      pctMAE,
-      possN,
-      pointsPer100_RMSE,
-      pointsPerGame_RMSE,
-      pointsPer100_MAE,
-      pointsPerGame_MAE,
-    };
-  }, [rows, compareA, compareB, poss]);
-
-  const statusLine = useMemo(() => {
-    if (error) return null;
-    if (!loading) return null;
-
-    if (loadingHoldout) return "Running holdout evaluation across seasons…";
-    if (loadingPipeline) return "Loading pipeline summary…";
-    if (loadingTuning) return "Loading tuning evidence (heavy)…";
-    return "Loading…";
-  }, [error, loading, loadingPipeline, loadingHoldout, loadingTuning]);
-
-  const pillStyle = (active: boolean) => ({
-    padding: "8px 12px",
-    borderRadius: 999,
-    border: active ? "1px solid rgba(59,130,246,0.45)" : "1px solid rgba(15,23,42,0.10)",
-    background: active ? "rgba(59,130,246,0.10)" : "rgba(255,255,255,0.8)",
-    cursor: "pointer",
-    fontSize: 13,
-    fontWeight: active ? 800 : 700,
-    color: active ? "rgba(30,64,175,0.95)" : "rgba(15,23,42,0.85)",
-    boxShadow: active ? "0 10px 25px rgba(59,130,246,0.12)" : "none",
-    userSelect: "none" as const,
-  });
-
-  return (
-    <section className={`card ${styles.workspace}`} style={{ padding: 0, overflow: "hidden" }}>
-      <div className={styles.header}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "space-between",
-            gap: 12,
-            flexWrap: "wrap",
-          }}
-        >
-          <div style={{ maxWidth: 780 }}>
-            <h1 className="h1" style={{ marginBottom: 6 }}>
-              Model Metrics
-            </h1>
-
-            <p className="muted" style={{ fontSize: 14, margin: "6px 0 0" }}>
-              Compare how closely each model estimates points per possession (PPP).
-            </p>
-
-          </div>
-
+  return <>
+    <section className={styles.result} aria-labelledby="holdout-result-title">
+      <div className={styles.resultHead}>
+        <div>
+          <h2 id="holdout-result-title">{leaders.length > 1 ? "Joint lowest holdout error" : "Lowest holdout error"}</h2>
+          <p className={styles.leader}>{best ? leaders.map(row => modelName(row.model)).join(" · ") : "Unavailable"}</p>
         </div>
-
-        {/* Controls row */}
-        <div
-          style={{
-            marginTop: 14,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "space-between",
-            gap: 12,
-            flexWrap: "wrap",
-          }}
-        >
-          <div className={styles.toolbar}>
-            <label style={{ fontSize: 13, fontWeight: 700, color: "rgba(15,23,42,0.85)" }}>
-              Season folds
-              <select
-                className="input"
-                style={{ width: 110, display: "inline-block", marginLeft: 8 }}
-                value={nSplits}
-                onChange={(e) => setNSplits(Number(e.target.value))}
-                disabled={loadingHoldout || loadingTuning}
-              >
-                {[3, 4, 5, 6].map((x) => (
-                  <option key={x} value={x}>
-                    {x}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <ReportExport payload={exportPayload}
-              disabledReason={loadingHoldout ? "Wait for the holdout results to finish." : data && data.n_splits !== nSplits ? "Wait for the selected season folds to finish." : undefined}
-              description="Export the loaded holdout metrics table. Calibration is a separate report." />
-
-            {statusLine ? (
-              <span className="muted" style={{ fontSize: 12 }}>
-                {statusLine}
-              </span>
-            ) : null}
-          </div>
-
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <button type="button" style={pillStyle(tab === "scoreboard")} onClick={() => setTab("scoreboard")} aria-pressed={tab === "scoreboard"}>
-              Holdout
-            </button>
-            <button type="button" style={pillStyle(tab === "calibration")} onClick={() => setTab("calibration")} aria-pressed={tab === "calibration"}>
-              Calibration
-            </button>
-            <button type="button" style={pillStyle(tab === "context")} onClick={() => setTab("context")} aria-pressed={tab === "context"}>
-              Context model
-            </button>
-          </div>
-        </div>
-
-        {pipelineError ? <p role="status" style={{ marginTop: 12, color: "#92400e", fontSize: 13 }}>{pipelineError}</p> : null}
-
-        {error ? (
-          <div
-            style={{
-              marginTop: 12,
-              padding: 12,
-              borderRadius: 14,
-              border: "1px solid rgba(239,68,68,0.22)",
-              background: "rgba(239,68,68,0.06)",
-              color: "rgba(153,27,27,0.95)",
-              fontSize: 13,
-              fontWeight: 700,
-            }}
-          >
-            {error}
-          </div>
-        ) : null}
+        {best && <p className={styles.score}><strong>{score(best.RMSE_mean, 4)}</strong><span>RMSE · points per possession</span></p>}
       </div>
-
-      {/* BODY */}
-      <div style={{ padding: 18 }}>
-        <p className="muted" style={{ fontSize: 13, margin: "0 0 14px" }}>
-          Features come from the season being scored, so these results measure fit, not a pre-game forecast.
-        </p>
-        {/* SCOREBOARD TAB */}
-        {tab === "scoreboard" ? (
-          <>
-            {/* Quick RMSE bar scan */}
-            {rows.length ? (
-              <div style={{ marginTop: 14 }}>
-                <h2 style={{ margin: "8px 0 6px", fontSize: 16, fontWeight: 900 }}>
-                  Holdout scan (lower RMSE is better)
-                </h2>
-                <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-                  Shorter bars mean less error. Bars start at zero and share the same scale for this run.
-                </p>
-
-                <div style={{ display: "grid", gap: 10, marginTop: 10 }}>
-                  {rmseBars.map((b) => {
-                    const row = rows.find((r) => r.model === b.model);
-                    const isBest = b.widthPct !== null && bestModel?.model === b.model;
-
-                    return (
-                      <div
-                        key={b.model}
-                        style={{
-                          display: "grid",
-                          gridTemplateColumns: "minmax(0, 1.2fr) minmax(40px, 2fr) minmax(55px, .6fr)",
-                          gap: 12,
-                          alignItems: "center",
-                        }}
-                      >
-                        <div style={{ fontSize: 13 }}>
-                          <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-                            <strong title={`RMSE ${fmt(row?.RMSE_mean, 3)} ± ${fmt(row?.RMSE_std, 3)}`}>
-                              {prettyModelName(b.model)}
-                            </strong>
-                            {isBest ? (
-                              <span
-                                className="badge blue"
-                                style={{
-                                  background: "rgba(59,130,246,0.12)",
-                                  color: "rgba(30,64,175,0.95)",
-                                }}
-                              >
-                                best
-                              </span>
-                            ) : null}
-                          </div>
-                          <div className="muted" style={{ fontSize: 11 }}>
-                            RMSE {fmt(row?.RMSE_mean, 3)} ± {fmt(row?.RMSE_std, 3)}
-                          </div>
-                        </div>
-
-                        {b.widthPct === null ? <span className="muted">Unavailable</span> : <div
-                          aria-hidden="true"
-                          style={{
-                            height: 12,
-                            borderRadius: 999,
-                            background: "rgba(15,23,42,0.08)",
-                            overflow: "hidden",
-                            boxShadow: "inset 0 1px 2px rgba(15,23,42,0.08)",
-                          }}
-                        >
-                          <div
-                            style={{
-                              width: `${b.widthPct}%`,
-                              height: "100%",
-                              background: isBest
-                                ? "linear-gradient(90deg, rgba(59,130,246,0.70), rgba(16,185,129,0.55))"
-                                : "linear-gradient(90deg, rgba(15,23,42,0.35), rgba(15,23,42,0.20))",
-                            }}
-                          />
-                        </div>}
-
-                        <div style={{ fontFamily: "var(--mono)", fontSize: 12, textAlign: "right" }}>
-                          {fmt(row?.RMSE_mean, 3)}
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-
-                <details style={{ marginTop: 12 }}>
-                  <summary style={{ cursor: "pointer", fontSize: 13, fontWeight: 900 }}>Full holdout table (RMSE, MAE, R²)</summary>
-              <div style={{ marginTop: 12, overflowX: "auto" }}>
-                    <table className="table">
-                      <thead>
-                        <tr>
-                          <th>Model</th>
-                          <th>RMSE (mean ± std)</th>
-                          <th>MAE (mean ± std)</th>
-                          <th>R² (mean ± std)</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {rows.map((r) => {
-                          const isBest = bestModel?.model === r.model;
-                          return (
-                            <tr key={r.model}>
-                              <td>
-                                <strong>{prettyModelName(r.model)}</strong>{" "}
-                                {isBest ? (
-                                  <span className="badge blue" style={{ marginLeft: 8, background: "rgba(59,130,246,0.12)", color: "rgba(30,64,175,0.95)" }}>
-                                    best
-                                  </span>
-                                ) : null}
-                              </td>
-                              <td>
-                                {fmt(r.RMSE_mean, 3)} ± {fmt(r.RMSE_std, 3)}
-                              </td>
-                              <td>
-                                {fmt(r.MAE_mean, 3)} ± {fmt(r.MAE_std, 3)}
-                              </td>
-                              <td>
-                                {fmt(r.R2_mean, 3)} ± {fmt(r.R2_std, 3)}
-                              </td>
-                            </tr>
-                          );
-                        })}
-                      </tbody>
-                    </table>
-
-                    <div className="muted" style={{ marginTop: 10, fontSize: 12 }}>
-                      <strong>Quick read:</strong> RMSE/MAE = prediction error on PPP. R² = how much variation the model explains.
-                    </div>
-                  </div>
-                </details>
-              </div>
-            ) : loadingHoldout ? (
-              <div style={{ marginTop: 14 }}>
-                <h2 style={{ margin: "8px 0 6px", fontSize: 16, fontWeight: 900 }}>Holdout scan</h2>
-                <p className="muted" style={{ fontSize: 13, marginTop: 0 }}>
-                  Calculating holdout scores…
-                </p>
-              </div>
-            ) : null}
-
-            {rows.length > 0 && <p className="muted" style={{ fontSize: 13 }}>
-              Team play-type PPP · {holdoutSplitsLabel} season folds · Training and test seasons are separate.
-            </p>}
-
-            {/* Model comparison panel */}
-            <details
-              style={{
-                marginTop: 14,
-                borderRadius: 18,
-                border: "1px solid rgba(15,23,42,0.10)",
-                background: "#fff",
-                padding: 14,
-                boxShadow: "none",
-              }}
-            >
-              <summary>Translate prediction error</summary>
-              <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
-                <div>
-                  <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                    RMSE/MAE are <strong>prediction error</strong> on PPP. Converting PPP error to “points”:
-                    <br />
-                    <span style={{ fontFamily: "var(--mono)" }}>
-                      0.01 PPP error ≈ 1.0 point per 100 possessions (of prediction error)
-                    </span>
-                  </p>
-                </div>
-
-                <div className={styles.toolbar}>
-                  <label style={{ fontSize: 13, fontWeight: 800 }}>
-                    Possessions scale
-                    <input
-                      className="input"
-                      type="number"
-                      min={50}
-                      max={200}
-                      step={1}
-                      value={poss}
-                      onChange={(e) => setPoss(Number(e.target.value))}
-                      style={{ width: 110, marginLeft: 8 }}
-                    />
-                  </label>
-                </div>
-              </div>
-
-              <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 12 }}>
-                <label style={{ fontSize: 13, fontWeight: 800 }}>
-                  Model A
-                  <select
-                    className="input"
-                    style={{ width: 220, marginLeft: 8 }}
-                    value={compareA}
-                    onChange={(e) => setCompareA(e.target.value)}
-                    disabled={!modelNames.length}
-                  >
-                    {modelNames.map((m) => (
-                      <option key={m} value={m}>
-                        {prettyModelName(m)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label style={{ fontSize: 13, fontWeight: 800 }}>
-                  Model B
-                  <select
-                    className="input"
-                    style={{ width: 220, marginLeft: 8 }}
-                    value={compareB}
-                    onChange={(e) => setCompareB(e.target.value)}
-                    disabled={!modelNames.length}
-                  >
-                    {modelNames.map((m) => (
-                      <option key={m} value={m}>
-                        {prettyModelName(m)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <button
-                  className="btn"
-                  type="button"
-                  onClick={() => {
-                    // quick swap
-                    const a = compareA;
-                    setCompareA(compareB);
-                    setCompareB(a);
-                  }}
-                  disabled={!compareA || !compareB}
-                >
-                  Swap
-                </button>
-
-                <button
-                  className="btn"
-                  type="button"
-                  onClick={() => {
-                    if (bestModel?.model) setCompareA(bestModel.model);
-                    if (baselineGuess?.model) setCompareB(baselineGuess.model);
-                  }}
-                  disabled={!rows.length}
-                >
-                  Compare vs Baseline
-                </button>
-              </div>
-
-              {/* Comparison output */}
-              <div style={{ marginTop: 12 }}>
-                {compare ? (
-                  <div className="grid" style={{ marginTop: 0 }}>
-                    <div className="kpi">
-                      <div className="label">RMSE improvement (PPP error)</div>
-                      <div className="value" style={{ fontSize: 18, fontWeight: 900 }}>
-                        {compare.dRMSE >= 0 ? "+" : "—"}
-                        {fmt(Math.abs(compare.dRMSE), 4)} PPP
-                      </div>
-                      <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                        {Number.isFinite(compare.pctRMSE)
-                          ? `${fmt(Math.abs(compare.pctRMSE), 1)}% ${compare.dRMSE >= 0 ? "lower" : "higher"} RMSE vs ${prettyModelName(compare.b.model)}`
-                          : "Percent improvement unavailable."}
-                      </div>
-                    </div>
-
-                    <div className="kpi">
-                      <div className="label">≈ points / 100 possessions (error)</div>
-                      <div className="value" style={{ fontSize: 18, fontWeight: 900 }}>
-                        {compare.pointsPer100_RMSE >= 0 ? "+" : "—"}
-                        {fmt(Math.abs(compare.pointsPer100_RMSE), 2)}
-                      </div>
-                      <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                        {compare.dRMSE >= 0 ? "Less" : "More"} prediction error by ~{fmt(Math.abs(compare.pointsPer100_RMSE), 2)} points per 100 possessions.
-                      </div>
-                    </div>
-
-                    <div className="kpi">
-                      <div className="label">≈ points / {compare.possN} possessions (error)</div>
-                      <div className="value" style={{ fontSize: 18, fontWeight: 900 }}>
-                        {compare.pointsPerGame_RMSE >= 0 ? "+" : "—"}
-                        {fmt(Math.abs(compare.pointsPerGame_RMSE), 2)}
-                      </div>
-                      <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                        Scales the same error to your chosen possession count.
-                      </div>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                    Select two models to compare.
-                  </p>
-                )}
-
-                <div
-                  style={{
-                    marginTop: 10,
-                    padding: 12,
-                    borderRadius: 14,
-                    border: "1px solid rgba(15,23,42,0.10)",
-                    background: "rgba(255,255,255,0.7)",
-                  }}
-                >
-                  <div style={{ fontWeight: 900, fontSize: 13, marginBottom: 6 }}>Reading the error scale</div>
-                  <ul className="muted" style={{ fontSize: 13, paddingLeft: 18, margin: 0 }}>
-                    <li>
-                      <strong>PPP</strong> is points per possession for a play type (like “PnR Ball Handler”).
-                    </li>
-                    <li>
-                      <strong>RMSE</strong> is “typical miss” on PPP predictions. Lower means less error in this evaluation.
-                    </li>
-                    <li>
-                      A drop of <strong>0.01 PPP</strong> in RMSE ≈ <strong>1 point per 100 possessions</strong> less
-                      prediction error (not guaranteed points scored).
-                    </li>
-                  </ul>
-                </div>
-              </div>
-            </details>
-
-            {/* Stats line in plain terms */}
-            {data ? (
-              <details style={{ marginTop: 14 }}>
-                <summary>Statistical comparison</summary>
-                <div
-                  style={{
-                    padding: 12,
-                    borderRadius: 14,
-                    border: "1px solid rgba(15,23,42,0.10)",
-                    background: "rgba(255,255,255,0.75)",
-                  }}
-                >
-                  <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                    Optional paired test (fold-by-fold RMSE): t = <strong>{fmt(t, 3)}</strong> | p ={" "}
-                    <strong>{fmtP(p)}</strong>
-                  </p>
-                  <p className="muted" style={{ fontSize: 12, margin: "8px 0 0" }}>
-                    This paired test compares fold-level errors. It does not establish future forecasting accuracy.
-                    A dash means no paired test result was returned.
-                  </p>
-                </div>
-              </details>
-            ) : null}
-          </>
-        ) : null}
-
-        {tab === "calibration" ? <CalibrationPanel nSplits={nSplits} /> : null}
-        {tab === "context" ? <ContextModelPanel /> : null}
-
-
-        {/* TRACEABILITY TAB */}
+      <div className={styles.chart} role="group" aria-label="Mean error by model">
+        <p>Mean error across {data.n_splits} season folds. Shorter bars mean closer estimates.</p>
+        <ul>{bars.map(bar => {
+          const row = ranked.find(item => item.model === bar.model)!;
+          return <li key={bar.model} data-leading={bar.widthPct !== null && row.RMSE_mean === best?.RMSE_mean}>
+            <span>{modelName(row.model)}</span>
+            <span className={styles.track} aria-hidden="true">{bar.widthPct !== null && <span style={{ width: `${bar.widthPct}%` }} />}</span>
+            <span className={styles.value}>{bar.widthPct !== null ? score(row.RMSE_mean, 4) : "—"}</span>
+          </li>;
+        })}</ul>
+      </div>
+      <div className={styles.method}>
+        <p>Holdout keeps settings fixed. Models train on earlier seasons and estimate PPP using stats from the season being scored.</p>
+        <Link href="/statistical-analysis?dataset=synergy&view=tuning">See which settings performed best in tuning →</Link>
       </div>
     </section>
-  );
+
+    <details className={styles.detail}>
+      <summary>Full holdout table and export</summary>
+      <div className={styles.tableScroll} role="region" aria-label="Holdout error table" tabIndex={0}>
+        <table className="table">
+          <caption>Mean ± standard deviation across season folds</caption>
+          <thead><tr><th scope="col">Model</th><th scope="col">RMSE (PPP)</th><th scope="col">MAE (PPP)</th><th scope="col">R²</th></tr></thead>
+          <tbody>{data.metrics.map(row => <tr key={row.model}>
+            <th scope="row">{modelName(row.model)}</th>
+            <td>{score(row.RMSE_mean)} ± {score(row.RMSE_std)}</td>
+            <td>{score(row.MAE_mean)} ± {score(row.MAE_std)}</td>
+            <td>{score(row.R2_mean)} ± {score(row.R2_std)}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+      <p className={styles.note}>RMSE gives larger misses more weight. MAE is the average absolute miss. R² measures the share of variation explained.</p>
+      <ReportExport payload={metricsReport(data)} />
+    </details>
+
+    <CompareErrors rows={ranked} />
+
+    <details className={styles.detail}>
+      <summary>Random Forest vs league baseline</summary>
+      <p>The baseline uses the league’s PPP for that play type and season. The paired t-test compares its error with Random Forest across the same season folds.</p>
+      <dl className={styles.paired}><div><dt>t statistic</dt><dd>{score(data.rf_vs_baseline_t)}</dd></div>
+        <div><dt>p-value</dt><dd>{data.rf_vs_baseline_p !== null && data.rf_vs_baseline_p < 0.0001 ? "<0.0001" : score(data.rf_vs_baseline_p, 4)}</dd></div></dl>
+    </details>
+  </>;
+}
+
+export default function ModelMetricsPage() {
+  const [view, setView] = useState<"holdout" | "calibration">("holdout");
+  const [nSplits, setNSplits] = useState(5);
+  const [data, setData] = useState<ModelMetricsResponse | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const request = useRef(new LatestRequest());
+
+  const load = useCallback(() => request.current.run(String(nSplits), () => fetchModelMetrics(nSplits), {
+    start: () => { setError(null); setData(null); },
+    success: result => {
+      if (result.n_splits === nSplits) setData(result);
+      else setError("The report returned a different fold count. Run the comparison again.");
+    },
+    error: reason => setError(reason instanceof Error ? reason.message : "The holdout scores could not be loaded."),
+    settled: () => {},
+  }), [nSplits]);
+
+  useEffect(() => {
+    if (view === "holdout" && data?.n_splits !== nSplits) void load();
+  }, [view, nSplits, data?.n_splits, load]);
+
+  return <section aria-label="Play-type model metrics" className={styles.panel}>
+    <div className={styles.controls}>
+      <div className={styles.switches} role="group" aria-label="Play-type evaluation">
+        <button type="button" aria-pressed={view === "holdout"} onClick={() => setView("holdout")}>Season holdout</button>
+        <button type="button" aria-pressed={view === "calibration"} onClick={() => setView("calibration")}>Calibration</button>
+      </div>
+      <label className={styles.folds}>Season folds
+        <select value={nSplits} onChange={e => { setError(null); setNSplits(Number(e.target.value)); }}>
+          {[3, 4, 5, 6].map(n => <option key={n} value={n}>{n}</option>)}
+        </select>
+      </label>
+    </div>
+    {view === "calibration" ? <CalibrationPanel nSplits={nSplits} /> : error ?
+      <div role="alert" className={styles.empty}><p>{error}</p><button type="button" className="btn" onClick={load}>Retry holdout</button></div>
+      : data?.n_splits === nSplits ? <HoldoutResults data={data} />
+      : <p role="status" className={styles.empty}>Calculating holdout scores…</p>}
+  </section>;
 }
