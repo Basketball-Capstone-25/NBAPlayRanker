@@ -1,5 +1,5 @@
-import ShotModelMetricsPageClient from "../ui/shot-analysis/_components/ShotModelMetricsPageClient";
+import { redirect } from "next/navigation";
 
 export default function ShotModelMetricsPage() {
-  return <ShotModelMetricsPageClient />;
+  redirect("/model-metrics?dataset=shots");
 }

@@ -3,7 +3,6 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import ShotModelBuildSection from "./ShotStatisticalAnalysisPageClient";
 import styles from "../../data-explorer/AnalystWorkspace.module.css";
 import { ShotLaterSeasonResults, shotModelName } from "./ShotLaterSeasonResults";
 import { fetchShotModelMetrics } from "../../../services/shotAnalysis";
@@ -33,8 +32,7 @@ export function ShotMetricsContent({ data, loading, error, onReload }: {
   const rows = !loading && !error && Array.isArray(data?.metrics) ? data.metrics : [];
   const best = [...rows].filter(row => Number.isFinite(row.RMSE_mean)).sort((a, b) => a.RMSE_mean - b.RMSE_mean)[0];
   return <>
-    <header className={styles.header}>
-      <h1 className="h1">Shot Model Metrics</h1>
+    <header className={styles.toolbar} style={{ justifyContent: "space-between", marginBottom: 16 }}>
       <p>Errors are in points per shot, given its location and type. These results do not measure pre-possession forecasts.</p>
       <div className={styles.toolbar}>
         <button type="button" className="btn btn--secondary" disabled={loading} onClick={onReload}>{loading ? "Loading results…" : "Reload results"}</button>
@@ -84,7 +82,7 @@ export default function ShotModelMetricsPage() {
     }).finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
   }, [attempt]);
-  return <div className={`page ${styles.workspace}`} style={{ paddingBottom: 56 }}><ShotMetricsContent data={data} loading={loading} error={error} onReload={() => {
+  return <ShotMetricsContent data={data} loading={loading} error={error} onReload={() => {
     setLoading(true); setData(null); setError(null); setAttempt(value => value + 1);
-  }} /><ShotModelBuildSection /></div>;
+  }} />;
 }

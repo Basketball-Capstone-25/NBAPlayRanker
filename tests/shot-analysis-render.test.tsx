@@ -19,7 +19,7 @@ describe("shot statistical analysis response", () => {
     expect(html).toContain("Unavailable games");
     expect(html).toContain("-0.25");
     expect(html).toContain("SelectKBest");
-    expect(html).toContain("not included in this analysis");
+    expect(html).toContain("stronger linear association with points");
     expect(html).not.toContain("Best RMSE");
   });
   it("unwraps prepared payloads and shows unavailable optional sections", () => {
@@ -88,8 +88,9 @@ describe("saved shot metrics presentation", () => {
     const html = renderToStaticMarkup(<ShotAnalysisResults data={normalizeShotAnalysis(current)} />);
     const beforeDetails = html.split('<details')[0];
     expect(beforeDetails).toContain("22 sampled shot attempts");
-    expect(beforeDetails).toContain("not a pre-possession forecast");
-    expect(beforeDetails).toContain("How the model was built");
+    expect(beforeDetails).toContain("shots already have a location and type");
+    expect(beforeDetails).toContain("Shot sample");
+    expect(beforeDetails).toContain('href="/model-metrics?dataset=shots"');
     expect(html).not.toContain("Points range");
     expect(beforeDetails).not.toContain("SelectKBest");
     expect(html).toContain('<summary>Analysis details</summary>');
