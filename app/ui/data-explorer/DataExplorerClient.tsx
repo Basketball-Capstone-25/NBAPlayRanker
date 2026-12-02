@@ -6,6 +6,8 @@
 "use client";
 
 import styles from "./AnalystWorkspace.module.css";
+import { useSearchParams } from "next/navigation";
+import AnalystDatasetHeader from "../analytics/AnalystDatasetHeader";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import DataQualityPanel from "./DataQualityPanel";
 import DatasetReloadPanel from "./DatasetReloadPanel";
@@ -14,7 +16,7 @@ import DatasetMetadataPanel from "./DatasetMetadataPanel";
 import ShotDataExplorer from "./ShotDataExplorer";
 import { playtypeName } from "../../domain/playtype-dashboard";
 import SavedQueriesPanel from "./SavedQueriesPanel";
-import type { FilterOptions, QueryDefinition, SavedQuery } from "../../domain/saved-query";
+import type { FilterOptions, QueryDefinition, SavedQuery, SavedQueryDataset } from "../../domain/saved-query";
 import {
   authenticatedDownload,
   fetchMetaOptions,
@@ -72,34 +74,13 @@ function safeLocalSet(key: string, value: string) {
   }
 }
 
-type ExplorerDataset = "synergy" | "shots";
 const DATASET_KEY = "nbaPlayRanker_dataExplorer_dataset";
 
-// SCRUM-627: switch between the Synergy play-type data and the play-by-play shots.
-function DatasetSwitch({ value, onChange }: { value: ExplorerDataset; onChange: (d: ExplorerDataset) => void }) {
-  const option = (id: ExplorerDataset, label: string) => (
-    <button
-      type="button"
-      role="radio"
-      aria-checked={value === id}
-      className={value === id ? "btn" : "btn btn--secondary"}
-      style={value === id ? { background: "#0f172a", color: "#fff", borderColor: "#0f172a" } : undefined}
-      onClick={() => onChange(id)}
-    >
-      {label}
-    </button>
-  );
-  return (
-    <div role="radiogroup" aria-label="Dataset" style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-      {option("synergy", "Synergy play types")}
-      {option("shots", "Play-by-play shots")}
-    </div>
-  );
-}
-
-/** Analyst Data Explorer: play-type table and shot table, filters, exports, data checks and saved queries. */
-export default function DataExplorerClient() {
-  const [dataset, setDataset] = useState<ExplorerDataset>("synergy");
+/** The URL identifies the dataset, including when opening a saved query or using Back. */
+export default function DataExplorerClient({ initialDataset = "synergy" }: { initialDataset?: SavedQueryDataset } = {}) {
+  const searchParams = useSearchParams();
+  const linkedDataset = searchParams?.get("dataset");
+  const dataset = linkedDataset === "shots" || linkedDataset === "synergy" ? linkedDataset : initialDataset;
   const [pendingReload, setPendingReload] = useState<ReloadDataset | null>(null);
   const [synergyRevision, setSynergyRevision] = useState(0);
   const [shotsRevision, setShotsRevision] = useState(0);
@@ -123,15 +104,20 @@ export default function DataExplorerClient() {
     }
   }
   useEffect(() => {
-    // A link can open the shots view directly (the former Shot Explorer page redirects here).
-    const linked = new URLSearchParams(window.location.search).get("dataset");
-    if (linked === "shots" || linked === "synergy") switchDataset(linked);
-    else if (safeLocalGet(DATASET_KEY) === "shots") setDataset("shots");
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-  function switchDataset(next: ExplorerDataset) {
-    setDataset(next);
-    safeLocalSet(DATASET_KEY, next);
+    if (linkedDataset === "shots" || linkedDataset === "synergy") {
+      safeLocalSet(DATASET_KEY, linkedDataset);
+      return;
+    }
+    // Record the first dataset in the URL so Back restores the same view.
+    const url = new URL(window.location.href);
+    url.searchParams.set("dataset", safeLocalGet(DATASET_KEY) === "shots" ? "shots" : "synergy");
+    window.history.replaceState(null, "", url);
+  }, [linkedDataset]);
+
+  function switchDataset(next: SavedQueryDataset) {
+    const url = new URL(window.location.href);
+    url.searchParams.set("dataset", next);
+    window.history.pushState(null, "", url);
   }
   const [meta, setMeta] = useState<MetaOptions>({
     seasons: [],
@@ -168,6 +154,7 @@ export default function DataExplorerClient() {
   const didInitRef = useRef(false);
   useEffect(() => {
     let cancelled = false;
+    if (dataset !== "synergy") return;
     setMetadataRevision(-1);
     setMetadataError("");
     setPipeline(null);
@@ -195,7 +182,7 @@ export default function DataExplorerClient() {
     }
     void init();
     return () => { cancelled = true; };
-  }, [synergyRevision, synergyReloading]);
+  }, [dataset, synergyRevision, synergyReloading]);
   // Restore UI prefs (purely convenience)
   // This does NOT change the API itself — it only restores how I was viewing the table last time.
   useEffect(() => {
@@ -252,7 +239,7 @@ export default function DataExplorerClient() {
       setRows([]);
       setTotalRows(0);
       setReturnedRows(0);
-      if (!season || synergyBlocked) { setLoading(false); return; }
+      if (dataset !== "synergy" || !season || synergyBlocked) { setLoading(false); return; }
 
       const myId = ++requestIdRef.current;
 
@@ -292,7 +279,7 @@ export default function DataExplorerClient() {
     return () => {
       cancelled = true;
     };
-  }, [season, team, side, playType, minPoss, limit, synergyRevision, synergyBlocked]);
+  }, [dataset, season, team, side, playType, minPoss, limit, synergyRevision, synergyBlocked]);
   const csvUrl = useMemo(() => {
     return getTeamPlaytypesCsvUrl({
       season: season || undefined,
@@ -435,13 +422,7 @@ export default function DataExplorerClient() {
   if (dataset === "shots") {
     return (
       <div className={`page ${styles.workspace}`} style={{ paddingBottom: 56 }}>
-        <header className={styles.header}>
-          <h1 className="h1" style={{ margin: 0 }}>Data Explorer</h1>
-          <p className="muted" style={{ marginTop: 6, fontSize: 14, marginBottom: 0 }}>
-            Browse and export recorded shots, including regular-season and playoff games.
-          </p>
-          <DatasetSwitch value={dataset} onChange={switchDataset} />
-        </header>
+        <AnalystDatasetHeader page="/data-explorer" dataset={dataset} />
         <ShotDataExplorer initialQuery={pendingShots} onOpenOther={openSynergyQuery}
           refreshVersion={shotsRevision} reloading={pendingReload === "pbp"} />
         <details className={`card ${styles.tools}`}>
@@ -454,28 +435,7 @@ export default function DataExplorerClient() {
 
   return (
     <div className={`page ${styles.workspace}`} style={{ paddingBottom: 56 }}>
-      {/* HERO */}
-      <header className={styles.header}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "baseline",
-            justifyContent: "space-between",
-            gap: 12,
-            flexWrap: "wrap",
-          }}
-        >
-          <div>
-            <h1 className="h1" style={{ margin: 0 }}>
-              Data Explorer
-            </h1>
-            <p className="muted" style={{ marginTop: 6, fontSize: 14, marginBottom: 0 }}>
-              Browse recorded team play-type stats and export the selected data.
-            </p>
-            <DatasetSwitch value={dataset} onChange={switchDataset} />
-          </div>
-        </div>
-      </header>
+      <AnalystDatasetHeader page="/data-explorer" dataset={dataset} />
 
       {exportError && <p role="alert" className="card">{exportError}</p>}
       {metadataError ? <section className="card" role="alert"><p>{metadataError}</p>
