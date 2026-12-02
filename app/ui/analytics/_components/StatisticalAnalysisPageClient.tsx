@@ -1,13 +1,23 @@
 // Statistical analysis page UI.
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import styles from "../../data-explorer/AnalystWorkspace.module.css";
 import { fetchMlAnalysis } from "../../../services/analytics";
 
 type CorrMatrix = { labels: string[]; matrix: number[][] };
 
 type TargetCorrRow = { feature: string; corr: number; abs: number };
+
+type TuningResult = { best_rmse: number | null; best_params: Record<string, number | null> };
+type Tuning = {
+  cv: string;
+  features_used: string[];
+  ridge: TuningResult | null;
+  random_forest: TuningResult | null;
+  gradient_boosting: TuningResult | null;
+};
 
 type MlAnalysisResponse = {
   dataset: {
@@ -35,35 +45,24 @@ type MlAnalysisResponse = {
     rfe: { selected: string[]; ranking: { feature: string; rank: number }[] };
   };
   model_selection: {
-    tuning: {
-      cv: string;
-      features_used: string[];
-      ridge: { best_params: { alpha: number }; best_rmse: number };
-      random_forest: { best_params: any; best_rmse: number };
-      gradient_boosting: { best_params: any; best_rmse: number };
-    };
+    tuning: Tuning;
   };
 };
 
 function fmt(n: any, digits = 3) {
   const x = Number(n);
-  if (!Number.isFinite(x)) return "—";
+  if (n == null || !Number.isFinite(x)) return "—";
   return x.toFixed(digits);
 }
 
 function fmtInt(n: any) {
   const x = Number(n);
-  if (!Number.isFinite(x)) return "—";
+  if (n == null || !Number.isFinite(x)) return "—";
   return String(Math.round(x));
 }
 
 function clamp01(x: number) {
   return Math.max(0, Math.min(1, x));
-}
-
-function safeNum(n: any, fallback = NaN) {
-  const x = Number(n);
-  return Number.isFinite(x) ? x : fallback;
 }
 
 // ✅ Defensive array normalizer (prevents .length/.map crashes when backend omits arrays)
@@ -378,100 +377,110 @@ function TabPill({
   );
 }
 
-/** Reuses analysis for the same fold count and possession cutoff so changing views does not require another backend run. */
-export default function StatisticalAnalysisPage() {
-  const [tab, setTab] = useState<TabKey>("overview");
+const FEATURE_NAMES: Record<string, string> = {
+  POSS: "Possessions", POSS_PCT: "Play frequency", FG_PCT: "Field goal %",
+  EFG_PCT: "Effective field goal %", SCORE_POSS_PCT: "Scoring rate",
+  TOV_POSS_PCT: "Turnover rate", SF_POSS_PCT: "Shooting foul rate",
+  FT_POSS_PCT: "Free throw rate", PLUSONE_POSS_PCT: "And-one rate",
+  RELIABILITY_WEIGHT: "Team reliability weight", REL_LEAGUE: "League reliability weight",
+};
 
-  // Controls (manual run to avoid repeated expensive backend calls)
+const TUNING_FAMILIES = [
+  { key: "ridge", name: "Ridge regression" },
+  { key: "random_forest", name: "Random forest" },
+  { key: "gradient_boosting", name: "Gradient boosting" },
+] as const;
+
+const SETTING_NAMES: Record<string, string> = {
+  alpha: "Penalty", n_estimators: "Trees", min_samples_leaf: "Minimum samples per leaf",
+  max_depth: "Maximum depth", learning_rate: "Learning rate",
+};
+
+export function TuningComparison({ tuning, loading }: { tuning?: Tuning; loading: boolean }) {
+  const scores = TUNING_FAMILIES.flatMap(({ key, name }) => {
+    const result = tuning?.[key];
+    if (!result || typeof result.best_rmse !== "number" || !Number.isFinite(result.best_rmse)) return [];
+    return [{ name, error: result.best_rmse, settings: result.best_params }];
+  }).sort((a, b) => a.error - b.error);
+
+  return <section>
+    <h2>Model tuning</h2>
+    <p className="muted">Which settings fit points per possession best? This search groups rows by season and tries different settings on the filtered play types.</p>
+    {scores.length ? <>
+      <p className={styles.notice}><strong>{scores.filter(row => row.error === scores[0].error).map(row => row.name).join(" and ")}</strong> recorded the lowest tuning error ({fmt(scores[0].error, 4)} PPP).</p>
+      <div className={styles.tableWrap}><table className="table">
+        <thead><tr><th scope="col">Model</th><th scope="col">Tuning RMSE (PPP)</th></tr></thead>
+        <tbody>{scores.map(row => <tr key={row.name}><th scope="row">{row.name}</th><td>{fmt(row.error, 4)}</td></tr>)}</tbody>
+      </table></div>
+      <details className={styles.tools}>
+        <summary>Settings and inputs tested</summary>
+        <dl>{scores.map(row => <React.Fragment key={row.name}><dt><strong>{row.name}</strong></dt><dd>
+          {Object.entries(row.settings ?? {}).map(([key, value]) => `${SETTING_NAMES[key] ?? key}: ${value ?? "unlimited"}`).join(" · ") || "Unavailable"}
+        </dd></React.Fragment>)}</dl>
+        <p>Method: {tuning?.cv?.replace(" (prevents leakage)", "") || "Unavailable"}.</p>
+        <p>Inputs: {tuning?.features_used?.map(feature => FEATURE_NAMES[feature] ?? feature).join(", ") || "Unavailable"}.</p>
+        <p>Inputs describe the season being measured. The score is the mean RMSE across season groups. A training group can include seasons later than its test group.</p>
+      </details>
+    </> : !loading && <p>{tuning ? "No tuning scores were returned for these settings." : "Tuning results are unavailable."}</p>}
+    <p><Link href="/model-metrics?dataset=synergy">Compare later-season errors in Model Metrics</Link>. That evaluation keeps settings fixed and trains on earlier seasons, so a different model can lead.</p>
+  </section>;
+}
+
+/** Reuses analysis for the same fold count and possession cutoff so changing views does not require another backend run. */
+export default function StatisticalAnalysisPage({ initialTab = "overview" }: { initialTab?: "overview" | "models" }) {
+  const [tab, setActiveTab] = useState<TabKey>(initialTab);
+
+  function setTab(next: TabKey) {
+    setActiveTab(next);
+    const url = new URL(window.location.href);
+    if (next === "models") url.searchParams.set("view", "tuning");
+    else url.searchParams.delete("view");
+    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
+  }
+
   const [nSplits, setNSplits] = useState(5);
   const [minPoss, setMinPoss] = useState(25);
-
-  // Data
   const [data, setData] = useState<MlAnalysisResponse | null>(null);
-
-  // Cache meta (for “instant load”)
   const [cacheTs, setCacheTs] = useState<number | null>(null);
-
-  // Request state
-  const [loading, setLoading] = useState(false);
-  const [stage, setStage] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
-
-  // Ignore stale responses
   const reqIdRef = useRef(0);
 
-  function loadFromCacheIfPresent() {
-    const cached = readCache(nSplits, minPoss);
-    if (cached?.data) {
-      setData(cached.data);
-      setCacheTs(cached.ts);
-      setErr(null);
-      return true;
-    }
-    setCacheTs(null);
-    return false;
-  }
-
-  async function runAnalysis(opts?: { refresh?: boolean }) {
-    const refresh = Boolean(opts?.refresh);
-
-    const reqId = ++reqIdRef.current;
-
-    try {
-      setLoading(true);
-      setStage(refresh ? "Forcing recompute (backend)…" : "Fetching analysis (backend)…");
-      setErr(null);
-
-      const res = (await fetchMlAnalysis({
-        nSplits,
-        minPoss,
-        refresh,
-      })) as unknown as MlAnalysisResponse;
-
-      if (reqId !== reqIdRef.current) return;
-
-      setData(res);
-      const payload: CachePayload = { ts: Date.now(), nSplits, minPoss, data: res };
-      writeCache(payload);
-      setCacheTs(payload.ts);
-
-      setStage("Rendering dashboard…");
-      // tiny defer so the UI can paint the result state smoothly
-      setTimeout(() => {
-        if (reqId === reqIdRef.current) setStage(null);
-      }, 250);
-    } catch (e: any) {
-      if (reqId !== reqIdRef.current) return;
-
-      console.error(e);
-      setErr(e?.message ?? "Failed to load statistical analysis (backend /analysis/ml).");
-
-      // If we have cached data, keep it on screen (don’t nuke UX).
-      const hasCache = loadFromCacheIfPresent();
-      if (!hasCache) setData(null);
-    } finally {
-      if (reqId === reqIdRef.current) setLoading(false);
-    }
-  }
-
-  // First mount: instant cache if available, otherwise run once
-  useEffect(() => {
-    const hadCache = loadFromCacheIfPresent();
-    if (!hadCache) runAnalysis({ refresh: false });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  // When settings change: show a cached result at once, otherwise run the analysis after a short pause.
-  const firstParams = useRef(true);
-  useEffect(() => {
-    if (firstParams.current) { firstParams.current = false; return; }
-    if (loadFromCacheIfPresent()) return;
-    setData(null);
+  const runAnalysis = useCallback(async (refresh = false) => {
+    const requestId = ++reqIdRef.current;
+    setLoading(true);
     setErr(null);
-    const timer = setTimeout(() => runAnalysis({ refresh: false }), 600);
-    return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    try {
+      const res = await fetchMlAnalysis({ nSplits, minPoss, refresh });
+      if (requestId !== reqIdRef.current) return;
+      const ts = Date.now();
+      setData(res);
+      setCacheTs(ts);
+      writeCache({ ts, nSplits, minPoss, data: res });
+    } catch (e) {
+      if (requestId === reqIdRef.current) {
+        setErr(e instanceof Error ? e.message : "Could not load this analysis.");
+      }
+    } finally {
+      if (requestId === reqIdRef.current) setLoading(false);
+    }
   }, [nSplits, minPoss]);
+
+  useEffect(() => {
+    const cached = readCache(nSplits, minPoss);
+    setData(cached?.data ?? null);
+    setCacheTs(cached?.ts ?? null);
+    setErr(null);
+    setLoading(!cached);
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    if (!cached) {
+      timer = setTimeout(() => runAnalysis(), 600);
+    }
+    return () => {
+      clearTimeout(timer);
+      reqIdRef.current++;
+    };
+  }, [nSplits, minPoss, runAnalysis]);
 
   const topTargetCorr = useMemo(() => {
     const rows = data?.target_feature_corr ?? [];
@@ -479,17 +488,6 @@ export default function StatisticalAnalysisPage() {
   }, [data]);
 
   const tuning = data?.model_selection?.tuning;
-
-  const bestModel = useMemo(() => {
-    if (!tuning) return null;
-    const candidates = [
-      { name: "Ridge", rmse: tuning.ridge?.best_rmse ?? Infinity },
-      { name: "RandomForest", rmse: tuning.random_forest?.best_rmse ?? Infinity },
-      { name: "GradientBoosting", rmse: tuning.gradient_boosting?.best_rmse ?? Infinity },
-    ].filter((x) => Number.isFinite(x.rmse));
-    if (!candidates.length) return null;
-    return candidates.sort((a, b) => a.rmse - b.rmse)[0];
-  }, [tuning]);
 
   // ✅ Safe accessors for Feature Selection tab (fixes dropped/kept/selected possibly missing)
   const corrFilter = data?.feature_selection?.correlation_filter;
@@ -542,7 +540,8 @@ export default function StatisticalAnalysisPage() {
 
     const target = data.dataset?.target_col ?? "PPP";
     const rows = data.target_feature_corr ?? [];
-    const top3 = rows.slice().sort((a, b) => b.abs - a.abs).slice(0, 3).map((x) => x.feature);
+    const top3 = rows.filter(row => Number.isFinite(row.abs) && Number.isFinite(row.corr))
+      .sort((a, b) => b.abs - a.abs).slice(0, 3);
 
     const missing = data.eda?.missing_counts ?? {};
     const missingTotal = Object.values(missing).reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
@@ -552,29 +551,7 @@ export default function StatisticalAnalysisPage() {
 
   return (
     <section className={`card ${styles.workspace}`} style={{ padding: 0, overflow: "hidden" }}>
-      <div className={styles.header}>
-        <div
-          style={{
-            display: "flex",
-            alignItems: "flex-start",
-            justifyContent: "space-between",
-            gap: 12,
-            flexWrap: "wrap",
-          }}
-        >
-          <div style={{ maxWidth: 820 }}>
-            <h1 className="h1" style={{ marginBottom: 6 }}>
-              Statistical Analysis
-            </h1>
-
-            <p className="muted" style={{ fontSize: 14, margin: 0 }}>
-              Explore the play-type data, compare useful inputs and review model tuning.
-            </p>
-
-          </div>
-
-        </div>
-
+      <div style={{ padding: "12px 18px", borderBottom: "1px solid #e3e7ef" }}>
         {/* Controls */}
         <div
           style={{
@@ -594,7 +571,6 @@ export default function StatisticalAnalysisPage() {
                 style={{ width: 110, display: "inline-block", marginLeft: 8 }}
                 value={nSplits}
                 onChange={(e) => setNSplits(Number(e.target.value))}
-                disabled={loading}
               >
                 {[3, 4, 5, 6].map((x) => (
                   <option key={x} value={x}>
@@ -613,8 +589,9 @@ export default function StatisticalAnalysisPage() {
                 value={minPoss}
                 min={0}
                 max={200}
-                onChange={(e) => setMinPoss(Number(e.target.value))}
-                disabled={loading}
+                onChange={(e) => {
+                  if (e.target.validity.valid) setMinPoss(Number(e.target.value));
+                }}
               />
             </label>
 
@@ -622,26 +599,13 @@ export default function StatisticalAnalysisPage() {
             <details>
               <summary>Analysis tools</summary>
               {cacheLabel && <p className="muted">Stored in this browser at {cacheLabel}.</p>}
-              <div className={styles.toolbar}>
-            <button
-              className="btn"
-              type="button"
-              onClick={() => runAnalysis({ refresh: true })}
-              disabled={loading}
-              title="Recalculate these results on the server. This can take longer than loading a saved result."
-            >
-              Force recompute
-            </button>
-
-
-              </div>
+              <button className="btn" type="button" onClick={() => runAnalysis(true)} disabled={loading}
+                title="Recalculate these results on the server. This can take longer than loading a saved result.">
+                Force recompute
+              </button>
             </details>
 
-            {stage ? (
-              <span className="muted" style={{ fontSize: 12 }}>
-                {stage}
-              </span>
-            ) : null}
+            {loading && <span className="muted" role="status">Loading play-type analysis…</span>}
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
@@ -666,7 +630,8 @@ export default function StatisticalAnalysisPage() {
               fontWeight: 800,
             }}
           >
-            {err}
+            <p role="alert">{err}</p>
+            <button type="button" className="btn btn--secondary" disabled={loading} onClick={() => runAnalysis()}>Try again</button>
           </div>
         ) : null}
       </div>
@@ -674,7 +639,7 @@ export default function StatisticalAnalysisPage() {
       {/* BODY */}
       <div style={{ padding: 18 }}>
         {/* If no data and not loading: callout */}
-        {!data && !loading ? (
+        {!data && !loading && !err ? (
           <div
             style={{
               padding: 14,
@@ -700,7 +665,7 @@ export default function StatisticalAnalysisPage() {
                   <div className="label">Rows after filters</div>
                   <div className="value">{fmtInt(data.dataset.rows_after_filters)}</div>
                   <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                    Filter: POSS ≥ {fmtInt(data.dataset.min_poss_filter)}
+                    At least {fmtInt(data.dataset.min_poss_filter)} possessions
                   </div>
                 </div>
 
@@ -708,25 +673,23 @@ export default function StatisticalAnalysisPage() {
                   <div className="label">Coverage</div>
                   <div className="value">{fmtInt(data.dataset.n_seasons)} seasons</div>
                   <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                    Teams: {fmtInt(data.dataset.n_teams)} · Play types: {fmtInt(data.dataset.n_play_types)}
+                    {fmtInt(data.dataset.n_teams)} teams
                   </div>
                 </div>
 
                 <div className="kpi">
-                  <div className="label">Best tuned model</div>
-                  <div className="value" style={{ fontSize: 16, fontWeight: 900 }}>
-                    {bestModel ? `${bestModel.name}` : "—"}
-                  </div>
-                  <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                    {bestModel ? `Lowest tuned RMSE: ${fmt(bestModel.rmse, 3)} PPP` : "No tuning result available."}
-                  </div>
+                  <div className="label">Play types</div>
+                  <div className="value">{fmtInt(data.dataset.n_play_types)}</div>
+                  <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>Offense only</div>
                 </div>
               </div>
             ) : null}
 
             {takeaways && <div style={{ margin: "16px 0" }}>
               <h2 style={{ fontSize: 16 }}>Dataset summary</h2>
-              <p>Most correlated with {takeaways.target}: <strong>{takeaways.top3.length ? takeaways.top3.join(", ") : "—"}</strong>.</p>
+              {takeaways.top3.length > 0 && <p>Strongest correlations with {takeaways.target}: {takeaways.top3.map(row =>
+                <strong key={row.feature} className="badge" title={row.feature}>{FEATURE_NAMES[row.feature] ?? row.feature} {row.corr > 0 ? "+" : ""}{fmt(row.corr, 2)}</strong>
+              )}</p>}
               <p className="muted">{fmtInt(takeaways.missingTotal)} missing cells across the filtered columns.</p>
             </div>}
             <details>
@@ -735,7 +698,7 @@ export default function StatisticalAnalysisPage() {
                 <li>Distributions show the spread of values and missing data.</li>
                 <li>Correlations show which statistics move together.</li>
                 <li>Feature Selection compares the inputs kept by three methods.</li>
-                <li>Model Tuning compares prediction error across settings.</li>
+                <li>Model Tuning compares the settings tried on these rows.</li>
               </ul>
             </details>
           </>
@@ -1129,134 +1092,7 @@ export default function StatisticalAnalysisPage() {
           </>
         ) : null}
 
-        {/* MODEL TUNING */}
-        {tab === "models" ? (
-          <>
-            <div
-              style={{
-                display: "flex",
-                alignItems: "baseline",
-                justifyContent: "space-between",
-                gap: 12,
-                flexWrap: "wrap",
-              }}
-            >
-              <div>
-                <h2 style={{ margin: "2px 0 6px", fontSize: 18, fontWeight: 900 }}>Model Tuning</h2>
-                <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                  Shows hyperparameter search and the winner by RMSE (lower is better).
-                </p>
-              </div>
-              <button className="btn" type="button" onClick={() => setTab("overview")}>
-                Back to Overview
-              </button>
-            </div>
-
-            {tuning ? (
-              <div style={{ marginTop: 12 }}>
-                <div className="grid">
-                  <div className="kpi">
-                    <div className="label">CV Method</div>
-                    <div className="value" style={{ fontSize: 16, fontWeight: 900 }}>
-                      {tuning.cv.replace(" (prevents leakage)", "")}
-                    </div>
-                    <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                      Season groups stay together within each CV fold. The inputs still describe the observed season.
-                    </div>
-                  </div>
-
-                  <div className="kpi">
-                    <div className="label">Features used</div>
-                    <div className="value">{fmtInt(tuning.features_used?.length ?? 0)}</div>
-                    <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                      Final feature set used for tuning.
-                    </div>
-                  </div>
-
-                  <div className="kpi">
-                    <div className="label">Winner</div>
-                    <div className="value" style={{ fontSize: 16, fontWeight: 900 }}>
-                      {bestModel ? bestModel.name : "—"}
-                    </div>
-                    <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                      Lowest RMSE among tuned candidates.
-                    </div>
-                  </div>
-                </div>
-
-                <div style={{ overflowX: "auto", marginTop: 12 }}>
-                  <table className="table">
-                    <thead>
-                      <tr>
-                        <th>Model</th>
-                        <th>Best RMSE</th>
-                        <th>Best Params</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td>
-                          <strong>Ridge</strong>
-                        </td>
-                        <td style={{ fontFamily: "var(--mono)" }}>{fmt(tuning.ridge.best_rmse, 4)}</td>
-                        <td style={{ fontFamily: "var(--mono)" }}>
-                          alpha={fmt(tuning.ridge.best_params.alpha, 3)}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>RandomForest</strong>
-                        </td>
-                        <td style={{ fontFamily: "var(--mono)" }}>{fmt(tuning.random_forest.best_rmse, 4)}</td>
-                        <td style={{ fontFamily: "var(--mono)" }}>
-                          {tuning.random_forest?.best_params ? JSON.stringify(tuning.random_forest.best_params) : "—"}
-                        </td>
-                      </tr>
-                      <tr>
-                        <td>
-                          <strong>GradientBoosting</strong>
-                        </td>
-                        <td style={{ fontFamily: "var(--mono)" }}>{fmt(tuning.gradient_boosting.best_rmse, 4)}</td>
-                        <td style={{ fontFamily: "var(--mono)" }}>
-                          {tuning.gradient_boosting?.best_params
-                            ? JSON.stringify(tuning.gradient_boosting.best_params)
-                            : "—"}
-                        </td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
-
-                <details style={{ marginTop: 12 }}>
-                  <summary style={{ cursor: "pointer", fontSize: 13 }}>Show features used for tuning</summary>
-                  <pre
-                    style={{
-                      marginTop: 10,
-                      background: "rgba(15, 23, 42, 0.04)",
-                      padding: 12,
-                      borderRadius: 12,
-                      overflowX: "auto",
-                      fontSize: 12,
-                      border: "1px solid rgba(15, 23, 42, 0.08)",
-                      fontFamily: "var(--mono)",
-                    }}
-                  >
-                    {JSON.stringify(tuning.features_used ?? [], null, 2)}
-                  </pre>
-                </details>
-
-                <p className="muted" style={{ fontSize: 12, marginTop: 10 }}>
-                  Interpretation: Ridge is a strong linear baseline; tree models capture non-linear interactions.
-                  The winner here is selected strictly by tuned RMSE.
-                </p>
-              </div>
-            ) : (
-              <p className="muted" style={{ marginTop: 12 }}>
-                No tuning results loaded.
-              </p>
-            )}
-          </>
-        ) : null}
+        {tab === "models" && <TuningComparison tuning={tuning} loading={loading} />}
 
       </div>
     </section>
