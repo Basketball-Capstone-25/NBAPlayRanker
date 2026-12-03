@@ -6,6 +6,7 @@
 //   1) Calls the backend baseline shot-plan ranker to recommend *what* to shoot.
 //   2) Calls the backend heatmap renderer to visualize *where* those shots happen.
 
+import ExportIcon from "../../_shared/components/ExportIcon";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import styles from "../../data-explorer/AnalystWorkspace.module.css";
@@ -419,7 +420,7 @@ export default function ShotPlanPage() {
                 border: "1px solid rgba(255,255,255,0.12)",
               }}
             >
-              {exporting ? "Preparing PDF…" : "Export PDF"}
+              <ExportIcon />{exporting ? "Preparing PDF…" : "Export PDF"}
             </button>
 
         </div>

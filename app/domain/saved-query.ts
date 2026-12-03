@@ -67,7 +67,10 @@ export function missingValues(definition: QueryDefinition, options: FilterOption
   for (const [key, value] of Object.entries(definition.filters)) {
     const allowed = options[key];
     if (!allowed || value === "" || typeof value !== "string") continue;
-    if (!allowed.includes(value)) missing.push(`${FILTER_LABELS[key] ?? key} ${value}`);
+    // Several seasons are saved as one comma-separated value; check each one.
+    for (const part of value.split(",").map((v) => v.trim()).filter(Boolean)) {
+      if (!allowed.includes(part)) missing.push(`${FILTER_LABELS[key] ?? key} ${part}`);
+    }
   }
   return missing;
 }

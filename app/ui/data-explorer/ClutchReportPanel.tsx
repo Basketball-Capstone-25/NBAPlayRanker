@@ -4,6 +4,7 @@
 // Analysts pick a matchup and late-game situations, then compare both teams'
 // shots, makes and points per shot by zone.
 
+import ExportIcon from "../_shared/components/ExportIcon";
 import React, { FormEvent, useEffect, useRef, useState } from "react";
 import { contextHref } from "../../domain/game-situation";
 import {
@@ -145,10 +146,10 @@ export function ClutchActions({ filters, downloading, onDownload, downloadError 
     <>
     <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
       <button className="btn btn--secondary" type="button" disabled={!!downloading} onClick={() => onDownload("pdf")}>
-        {downloading === "pdf" ? "Preparing PDF…" : "Download clutch report (PDF)"}
+        <ExportIcon />{downloading === "pdf" ? "Preparing PDF…" : "Export PDF"}
       </button>
       <button className="btn btn--secondary" type="button" disabled={!!downloading} onClick={() => onDownload("csv")}>
-        {downloading === "csv" ? "Preparing CSV…" : "Download clutch report (CSV)"}
+        <ExportIcon />{downloading === "csv" ? "Preparing CSV…" : "Export CSV"}
       </button>
       <button className="btn" type="button" onClick={copyLink}>Copy coach link</button>
       <span className="muted" style={{ fontSize: 12 }}>For a coach account.</span>

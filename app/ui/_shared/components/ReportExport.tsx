@@ -3,6 +3,7 @@
 // UI Layer — the shared Export control (CSV, PDF or JSON) used under ranking results.
 // It exports exactly the payload on screen and explains why export is disabled.
 
+import ExportIcon from "./ExportIcon";
 import React, { useEffect, useId, useRef, useState } from "react";
 import { prepareReportExport, submitReportExport, type ExportFormat, type ReportPayload } from "../../../infrastructure/report-export";
 
@@ -26,7 +27,7 @@ export function ReportExportView({ format, onFormat, onExport, disabled, descrip
         </select>
         <button type="button" style={{ ...controlStyle, fontWeight: 700, cursor: disabled || busy ? "not-allowed" : "pointer", opacity: disabled || busy ? 0.6 : 1 }}
           disabled={Boolean(disabled) || busy} onClick={onExport} aria-describedby={`${id}-status`}>
-          {busy ? "Preparing…" : state.kind === "error" ? "Retry export" : "Export"}
+          <ExportIcon />{busy ? "Preparing…" : state.kind === "error" ? "Retry export" : "Export"}
         </button>
       </div>
       {description ? <span>{description}</span> : null}

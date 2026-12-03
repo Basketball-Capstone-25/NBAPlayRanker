@@ -3,6 +3,7 @@
 // UI Layer — Data Explorer play-by-play shots (SCRUM-627).
 // Analysts filter the shot dataset, page through 50 shots at a time and export the filtered view.
 
+import ExportIcon from "../_shared/components/ExportIcon";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import {
   authenticatedDownload,
@@ -268,10 +269,10 @@ export default function ShotDataExplorer({ initialQuery = null, onOpenOther, ref
         </div>
         <div className={styles.actions}>
           <button className={styles.button} type="button" disabled={!canExport} onClick={() => void exportFile("csv")}>
-            {exporting === "csv" ? "Exporting shots…" : "Export matching shots (CSV)"}
+            <ExportIcon />{exporting === "csv" ? "Exporting shots…" : "Export CSV"}
           </button>
           <button className={styles.button} type="button" disabled={!canExport} onClick={() => void exportFile("json")}>
-            {exporting === "json" ? "Exporting shots…" : "Export matching shots (JSON)"}
+            <ExportIcon />{exporting === "json" ? "Exporting shots…" : "Export JSON"}
           </button>
         </div>
       </div>

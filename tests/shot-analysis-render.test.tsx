@@ -57,7 +57,7 @@ describe("saved shot metrics presentation", () => {
     const html = renderToStaticMarkup(<ShotMetricsContent data={savedMetrics} loading={false} error={null} onReload={() => {}} />);
     expect(html).toContain("Gradient boosting");
     expect(html).toContain("Training-season cross-validation");
-    expect(html).toContain("Export training results (CSV)");
+    expect(html).toContain("/api/exports/shot-metrics");
     expect(html).toContain(`href="/api/exports/shot-metrics?version=${savedMetrics.source_sha256}"`);
     expect(html).toContain('target="_blank" rel="noopener noreferrer"');
     expect(html).not.toContain(' download=');
@@ -72,13 +72,13 @@ describe("saved shot metrics presentation", () => {
   it("does not offer a metrics download without a matching source or supported folds", () => {
     for (const data of [{ ...savedMetrics, source_sha256: undefined }, { ...savedMetrics, n_splits: 3 }]) {
       const html = renderToStaticMarkup(<ShotMetricsContent data={data} loading={false} error={null} onReload={() => {}} />);
-      expect(html).not.toContain("Export training results");
+      expect(html).not.toContain("/api/exports/shot-metrics");
     }
   });
   it("hides old results and download actions during loading and after failure", () => {
     for (const state of [{loading:true,error:null},{loading:false,error:"Saved results could not be loaded."}]) {
       const html = renderToStaticMarkup(<ShotMetricsContent data={savedMetrics} {...state} onReload={() => {}} />);
-      expect(html).not.toContain("Export training results");
+      expect(html).not.toContain("/api/exports/shot-metrics");
       expect(html).not.toContain("Gradient boosting");
       expect(html).not.toContain("sha256:");
       expect(html).toContain(state.loading ? "Loading saved results" : "Results unavailable");

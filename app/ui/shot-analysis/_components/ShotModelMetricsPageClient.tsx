@@ -2,6 +2,7 @@
 
 "use client";
 
+import ExportIcon from "../../_shared/components/ExportIcon";
 import React, { useEffect, useState } from "react";
 import styles from "../../data-explorer/AnalystWorkspace.module.css";
 import { ShotLaterSeasonResults, shotModelName } from "./ShotLaterSeasonResults";
@@ -52,7 +53,7 @@ export function ShotMetricsContent({ data, loading, error, onReload }: {
           </table></div>
           <div style={{ display: "flex", gap: 12, marginTop: 16, flexWrap: "wrap" }}>
             {data?.n_splits === 5 && /^[a-f0-9]{64}$/.test(data.source_sha256 ?? "") &&
-              <a className="btn btn--secondary" href={`/api/exports/shot-metrics?version=${data.source_sha256}`} target="_blank" rel="noopener noreferrer">Export training results (CSV)</a>}
+              <a className="btn btn--secondary" href={`/api/exports/shot-metrics?version=${data.source_sha256}`} target="_blank" rel="noopener noreferrer"><ExportIcon />Export CSV</a>}
           </div>
           <details>
             <summary>Evaluation details</summary>

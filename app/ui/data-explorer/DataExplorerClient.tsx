@@ -10,12 +10,14 @@ import { useSearchParams } from "next/navigation";
 import AnalystDatasetHeader from "../analytics/AnalystDatasetHeader";
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import DataQualityPanel from "./DataQualityPanel";
-import DatasetReloadPanel from "./DatasetReloadPanel";
 import type { ReloadDataset } from "../../domain/dataset-reload";
 import DatasetMetadataPanel from "./DatasetMetadataPanel";
 import ShotDataExplorer from "./ShotDataExplorer";
 import { playtypeName } from "../../domain/playtype-dashboard";
 import SavedQueriesPanel from "./SavedQueriesPanel";
+import SeasonMultiSelect from "../_shared/components/SeasonMultiSelect";
+import ExportIcon from "../_shared/components/ExportIcon";
+import { parseSeasonSelection, seasonSelectionLabel } from "../../domain/season-selection";
 import type { FilterOptions, QueryDefinition, SavedQuery, SavedQueryDataset } from "../../domain/saved-query";
 import {
   authenticatedDownload,
@@ -75,34 +77,26 @@ function safeLocalSet(key: string, value: string) {
 }
 
 const DATASET_KEY = "nbaPlayRanker_dataExplorer_dataset";
+/** Play types with fewer possessions than this are too small a sample to be useful, so they are left out. */
+export const MIN_POSSESSIONS = 25;
+/** The preview shows this many rows; Export CSV has every matching row. */
+export const PREVIEW_ROWS = 10;
+/** All matching rows are loaded so sorting covers the whole result, not just the first page. */
+const FETCH_LIMIT = 10000;
 
 /** The URL identifies the dataset, including when opening a saved query or using Back. */
 export default function DataExplorerClient({ initialDataset = "synergy" }: { initialDataset?: SavedQueryDataset } = {}) {
   const searchParams = useSearchParams();
   const linkedDataset = searchParams?.get("dataset");
   const dataset = linkedDataset === "shots" || linkedDataset === "synergy" ? linkedDataset : initialDataset;
-  const [pendingReload, setPendingReload] = useState<ReloadDataset | null>(null);
+  const [pendingReload] = useState<ReloadDataset | null>(null);
   const [synergyRevision, setSynergyRevision] = useState(0);
-  const [shotsRevision, setShotsRevision] = useState(0);
+  const [shotsRevision] = useState(0);
   const [metadataRevision, setMetadataRevision] = useState(-1);
   const [metadataError, setMetadataError] = useState("");
   const loadedMetadata = useRef(false);
   const synergyReloading = pendingReload === "synergy";
   const synergyBlocked = synergyReloading || metadataRevision !== synergyRevision;
-  function afterReload(target: ReloadDataset) {
-    if (target === "synergy") setSynergyRevision(value => value + 1);
-    else setShotsRevision(value => value + 1);
-  }
-  function updatePending(target: ReloadDataset | null) {
-    setPendingReload(target);
-    if (target === "synergy") {
-      requestIdRef.current++;
-      setMetadataRevision(-1);
-      setRows([]);
-      setTotalRows(0);
-      setReturnedRows(0);
-    }
-  }
   useEffect(() => {
     if (linkedDataset === "shots" || linkedDataset === "synergy") {
       safeLocalSet(DATASET_KEY, linkedDataset);
@@ -133,8 +127,8 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
   const [team, setTeam] = useState<string>("");
   const [side, setSide] = useState<string>("");
   const [playType, setPlayType] = useState<string>(""); // blank means “all play types”
-  const [minPoss, setMinPoss] = useState<number>(0);
-  const [limit, setLimit] = useState<number>(200);
+  const minPoss = MIN_POSSESSIONS;
+  const limit = FETCH_LIMIT;
   const [rows, setRows] = useState<TeamPlayRow[]>([]);
   const [totalRows, setTotalRows] = useState<number>(0);
   const [returnedRows, setReturnedRows] = useState<number>(0);
@@ -147,7 +141,7 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
   // UI-only presentation controls
   const [sortKey, setSortKey] = useState<string>("PPP");
   const [sortDir, setSortDir] = useState<"asc" | "desc">("desc");
-  const [search, setSearch] = useState<string>("");
+  const search = "";
 
   // Prevents stale responses when filters change rapidly.
   const requestIdRef = useRef(0);
@@ -196,17 +190,11 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
       const p = JSON.parse(raw);
       const sk = String(p.sortKey ?? "PPP");
       const sd = String(p.sortDir ?? "desc") as "asc" | "desc";
-      const sp = String(p.search ?? "");
-      const lim = Number(p.limit ?? limit);
-      const mp = Number(p.minPoss ?? minPoss);
       const pl = String(p.playType ?? "");
       const si = String(p.side ?? side);
 
       if (sd === "asc" || sd === "desc") setSortDir(sd);
       setSortKey(sk);
-      setSearch(sp);
-      if (Number.isFinite(lim)) setLimit(lim);
-      if (Number.isFinite(mp)) setMinPoss(mp);
       if (si) setSide(si);
       setPlayType(pl);
     } catch {
@@ -222,14 +210,11 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
       JSON.stringify({
         sortKey,
         sortDir,
-        search,
-        limit,
-        minPoss,
         playType,
         side,
       })
     );
-  }, [sortKey, sortDir, search, limit, minPoss, playType, side]);
+  }, [sortKey, sortDir, playType, side]);
   // Fetch when API-facing filters change; UI search/sort is client-side only.
   useEffect(() => {
     let cancelled = false;
@@ -287,7 +272,6 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
       side: side || undefined,
       playType: playType || undefined,
       minPoss,
-      limit: Math.max(limit, 1000),
     });
   }, [season, team, side, playType, minPoss, limit]);
 
@@ -298,7 +282,7 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
     try {
       await authenticatedDownload(
         csvUrl,
-        `team_playtypes_${season}_${team || "all"}_${side || "all"}.csv`
+        `team_playtypes_${parseSeasonSelection(season).join("+")}_${team || "all"}_${side || "all"}.csv`
       );
     } catch (err) {
       setExportError(err instanceof Error ? err.message : "Unable to export CSV. Please try again.");
@@ -309,6 +293,8 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
 
   const columns = useMemo(() => {
     const base = [
+      { key: "SEASON", label: "Season" },
+      { key: "TEAM_ABBREVIATION", label: "Team" },
       { key: "PLAY_TYPE", label: "Play Type" },
       { key: "SIDE", label: "Side" },
       { key: "POSS", label: "Possessions" },
@@ -320,8 +306,12 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
     ];
 
     const keysInData = new Set(Object.keys(rows?.[0] ?? {}));
-    return base.filter((c) => keysInData.has(c.key));
-  }, [rows]);
+    // Season and team columns only appear when the table mixes several of them.
+    const multiSeason = parseSeasonSelection(season).length > 1;
+    return base.filter((c) => keysInData.has(c.key)
+      && (c.key !== "SEASON" || multiSeason)
+      && (c.key !== "TEAM_ABBREVIATION" || !team));
+  }, [rows, season, team]);
 
   // Helper label so the header reads nicely (“All teams” vs “TOR (Raptors)”)
   const teamLabel = useMemo(() => {
@@ -364,26 +354,6 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
 
     return sorted;
   }, [rows, search, sortKey, sortDir, synergyBlocked]);
-  // KPI tiles (based on what’s currently visible after UI filtering)
-  // These are just quick sanity-check stats for the preview.
-  const kpis = useMemo(() => {
-    const list = viewRows;
-    const poss = list.map((r) => Number(r.POSS)).filter((x) => Number.isFinite(x));
-    const ppp = list.map((r) => Number(r.PPP)).filter((x) => Number.isFinite(x));
-
-    const sumPoss = poss.reduce((a, b) => a + b, 0);
-    const avgPPP = ppp.length ? ppp.reduce((a, b) => a + b, 0) / ppp.length : NaN;
-    const maxPPP = ppp.length ? Math.max(...ppp) : NaN;
-    const minPPP = ppp.length ? Math.min(...ppp) : NaN;
-
-    return {
-      sumPoss,
-      avgPPP,
-      maxPPP,
-      minPPP,
-    };
-  }, [viewRows]);
-
   // SCRUM-771: the current Synergy view as a saved query, and opening one back.
   const synergyQuery = useMemo<QueryDefinition>(
     () => ({
@@ -412,11 +382,8 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
     setTeam(String(f.team ?? ""));
     setSide(String(f.side ?? ""));
     setPlayType(String(f.playType ?? ""));
-    setMinPoss(Number(f.minPoss ?? 0) || 0);
-    setSearch(String(f.search ?? ""));
     setSortKey(query.sortKey ?? "PPP");
     setSortDir(query.sortDir ?? "desc");
-    setLimit(query.rowLimit);
   }
 
   if (dataset === "shots") {
@@ -425,13 +392,12 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
         <AnalystDatasetHeader page="/data-explorer" dataset={dataset} />
         <ShotDataExplorer initialQuery={pendingShots} onOpenOther={openSynergyQuery}
           refreshVersion={shotsRevision} reloading={pendingReload === "pbp"} />
-        <details className={`card ${styles.tools}`}>
-          <summary>Dataset tools</summary>
-          <DatasetReloadPanel key="dataset-reload" onReloaded={afterReload} onPendingChange={updatePending} />
-        </details>
       </div>
     );
   }
+
+  const seasonCount = parseSeasonSelection(season).length;
+  const previewRows = viewRows.slice(0, PREVIEW_ROWS);
 
   return (
     <div className={`page ${styles.workspace}`} style={{ paddingBottom: 56 }}>
@@ -441,16 +407,8 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
       {metadataError ? <section className="card" role="alert"><p>{metadataError}</p>
         <button className="btn btn--secondary" type="button" onClick={() => setSynergyRevision(value => value + 1)}>Retry view</button></section>
         : synergyBlocked ? <p className="card" role="status">{synergyReloading ? "Reloading play-type data…" : "Refreshing play-type options…"}</p> : null}
-      {!synergyBlocked && <DataQualityPanel key={`quality-${synergyRevision}`} />}
-      {/* Version, pull date, coverage and rows stay visible (versioned tables and audit metadata use cases). */}
-      {!synergyBlocked && <DatasetMetadataPanel key={`metadata-${synergyRevision}-${shotsRevision}`}
-        preparation={pipeline?.cleaning_and_aggregation ?? [
-          "Combine player records into team play-type totals, weighted by possessions.",
-          "Recalculate each play type's share of team possessions.",
-          "Reduce the influence of small samples when preparing recommendations.",
-        ]} />}
 
-      {/* FILTERS */}
+      {/* QUERY DATA */}
       <section className="card" style={{ marginTop: 14 }}>
         <div
           style={{
@@ -461,20 +419,17 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
             flexWrap: "wrap",
           }}
         >
-          <h2 style={{ margin: 0, fontSize: 16 }}>Filters</h2>
+          <h2 style={{ margin: 0, fontSize: 16 }}>Query data</h2>
           <button
             className="btn btn--secondary"
             type="button"
             onClick={() => {
-              setSearch("");
               setSortKey("PPP");
               setSortDir("desc");
-              setMinPoss(0);
               setPlayType("");
               setSeason("");
               setTeam("");
               setSide("");
-              setLimit(200);
             }}
             title="Reset table and filter choices"
             disabled={loading}
@@ -484,17 +439,7 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
         </div>
 
         <form className={`form-grid ${styles.boldLabels}`} onSubmit={(e) => e.preventDefault()} style={{ marginTop: 10 }}>
-          <label>
-            Season
-            <select className="input" value={season} onChange={(e) => setSeason(e.target.value)}>
-              <option value="" disabled>Choose a season</option>
-              {(meta.seasons?.length ? meta.seasons : []).map((s) => (
-                <option key={s} value={s}>
-                  {s}
-                </option>
-              ))}
-            </select>
-          </label>
+          <SeasonMultiSelect seasons={meta.seasons ?? []} value={season} onChange={setSeason} />
 
           <label>
             Team (optional)
@@ -531,32 +476,11 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
               ))}
             </select>
           </label>
-
-          <label>
-            Min possessions
-            <input
-              className="input"
-              type="number"
-              min={0}
-              step={1}
-              value={minPoss}
-              onChange={(e) => setMinPoss(Number(e.target.value))}
-            />
-          </label>
-
-          <label>
-            Rows to show
-            <input
-              className="input"
-              type="number"
-              min={1}
-              max={1000}
-              step={1}
-              value={limit}
-              onChange={(e) => setLimit(Number(e.target.value))}
-            />
-          </label>
         </form>
+
+        <p className="muted" style={{ fontSize: 13, margin: "12px 0 0" }}>
+          Play types with fewer than {MIN_POSSESSIONS} possessions are left out.
+        </p>
 
         {/* Loading / Error states */}
         {loading && (
@@ -566,18 +490,24 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
         )}
 
         {error && !loading && (
-          <p className="muted" style={{ marginTop: 14 }}>
+          <p role="alert" style={{ marginTop: 14, color: "#b91c1c", fontWeight: 600 }}>
             {error}
           </p>
         )}
 
-        {!season && !synergyBlocked && <p className="muted" style={{ marginTop: 14 }}>Choose a season to load recorded play-type stats.</p>}
+        {!seasonCount && !synergyBlocked && (
+          <p role="alert" data-testid="missing-inputs" style={{ marginTop: 14, color: "#b91c1c", fontWeight: 600 }}>
+            Missing input: choose at least one season to build the table.
+          </p>
+        )}
         {!!season && !synergyBlocked && !loading && !error && rows.length === 0 && (
           <p className="muted" style={{ marginTop: 14 }}>
             No recorded play-type rows match these filters.
           </p>
         )}
       </section>
+
+      <SavedQueriesPanel definition={synergyQuery} options={synergyOptions} onOpen={openSynergyQuery} />
 
       {/* TABLE */}
       <section className="card">
@@ -590,33 +520,9 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
             flexWrap: "wrap",
           }}
         >
-          <div>
-            <h2 style={{ margin: "6px 0 4px", fontSize: 16 }}>Preview table</h2>
-            <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-              CSV uses the selected filters, up to {fmtInt(Math.max(limit, 1000))} rows. Search and sort apply only to the preview.
-            </p>
-          </div>
+          <h2 style={{ margin: "6px 0 4px", fontSize: 16 }}>Preview table</h2>
 
           <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
-            <button className="btn" type="button" onClick={exportCsv} disabled={!season || loading || exporting || synergyBlocked} aria-busy={exporting}>
-              {exporting ? "Exporting play-type rows…" : "Export play-type rows (CSV)"}
-            </button>
-          </div>
-        </div>
-
-        <div style={{ marginTop: 12 }}>
-          <div className={styles.toolbar}>
-            <label style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
-              Search this table
-              <input
-                className="input"
-                style={{ width: 260 }}
-                placeholder="Play type / side / team…"
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-              />
-            </label>
-
             <label style={{ fontSize: 13, display: "flex", gap: 8, alignItems: "center" }}>
               Sort
               <select
@@ -643,19 +549,19 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
             >
               {sortDir === "asc" ? "Asc ↑" : "Desc ↓"}
             </button>
+
+            <button className="btn" type="button" onClick={exportCsv} disabled={!season || loading || exporting || synergyBlocked} aria-busy={exporting}>
+              <ExportIcon />{exporting ? "Exporting…" : "Export CSV"}
+            </button>
           </div>
         </div>
-        {season && !loading && !error && !synergyBlocked ? <>
+
+        {season && !loading && !error && !synergyBlocked && rows.length > 0 ? (
           <p className="muted">
-            {season} · {teamLabel} · {side ? side.charAt(0).toUpperCase() + side.slice(1) : "Both sides"} · {fmtInt(returnedRows)} of {fmtInt(totalRows)} rows loaded
+            {seasonSelectionLabel(season)} · {teamLabel} · {side ? side.charAt(0).toUpperCase() + side.slice(1) : "Both sides"} · showing {fmtInt(previewRows.length)} of {fmtInt(totalRows)} rows. Export CSV to get them all.
           </p>
-          {viewRows.length ? <div className={styles.statGrid} style={{ marginBottom: 12 }}>
-            <div className={styles.stat}><span>Visible rows</span><strong>{fmtInt(viewRows.length)}</strong></div>
-            <div className={styles.stat}><span>Possessions in view</span><strong>{fmtInt(kpis.sumPoss)}</strong></div>
-            <div className={styles.stat}><span>PPP range</span><strong>{fmtNum(kpis.minPPP, 3)} – {fmtNum(kpis.maxPPP, 3)}</strong></div>
-          </div> : rows.length > 0 ? <p role="status">No preview rows match your search.</p> : null}
-        </> : null}
-        {!loading && !error && viewRows.length > 0 ? (
+        ) : null}
+        {!loading && !error && previewRows.length > 0 ? (
           <div style={{ marginTop: 10, overflowX: "auto" }}>
             <table className="table">
               <thead>
@@ -667,7 +573,7 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
                       style={{ cursor: "pointer" }}
                       title="Sort this table"
                       onClick={() => {
-                        // Sorting here is only on the already-fetched rows — it doesn’t change what the API returns.
+                        // Sorting covers every loaded row; the preview then shows the top of the list.
                         if (sortKey === c.key) {
                           setSortDir((d) => (d === "asc" ? "desc" : "asc"));
                         } else {
@@ -687,7 +593,7 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
                 </tr>
               </thead>
               <tbody>
-                {viewRows.map((r, idx) => (
+                {previewRows.map((r, idx) => (
                   <tr key={`${r.SEASON}-${r.TEAM_ABBREVIATION}-${r.SIDE}-${r.PLAY_TYPE}-${idx}`}>
                     <td>{idx + 1}</td>
 
@@ -709,6 +615,8 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
                         );
                       }
 
+                      if (c.key === "SEASON" || c.key === "TEAM_ABBREVIATION") return <td key={c.key}>{String(v ?? "—")}</td>;
+
                       // Numeric fallback formatting.
                       if (typeof v === "number" || !isNaN(Number(v))) {
                         return <td key={c.key}>{fmtNum(v, 3)}</td>;
@@ -726,13 +634,14 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
         ) : null}
       </section>
 
-      <SavedQueriesPanel definition={synergyQuery} options={synergyOptions} onOpen={openSynergyQuery} />
-
-      <details className={`card ${styles.tools}`}>
-        <summary>Dataset tools</summary>
-        <DatasetReloadPanel key="dataset-reload" onReloaded={afterReload} onPendingChange={updatePending} />
-      </details>
-
+      {/* Reference details sit below the working area. */}
+      {!synergyBlocked && <DatasetMetadataPanel key={`metadata-${synergyRevision}-${shotsRevision}`}
+        preparation={pipeline?.cleaning_and_aggregation ?? [
+          "Combine player records into team play-type totals, weighted by possessions.",
+          "Recalculate each play type's share of team possessions.",
+          "Reduce the influence of small samples when preparing recommendations.",
+        ]} />}
+      {!synergyBlocked && <DataQualityPanel key={`quality-${synergyRevision}`} />}
     </div>
   );
 }

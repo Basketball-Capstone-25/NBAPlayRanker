@@ -1,6 +1,7 @@
 "use client";
 // Shot explorer page UI.
 
+import ExportIcon from "../../_shared/components/ExportIcon";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import styles from "../../data-explorer/AnalystWorkspace.module.css";
@@ -166,7 +167,7 @@ export default function ShotExplorerPage() {
                   border: "1px solid rgba(255,255,255,0.12)",
                 }}
               >
-                {exporting ? "Exporting CSV…" : "Export CSV (up to 5,000 rows)"}
+                <ExportIcon />{exporting ? "Exporting CSV…" : "Export CSV"}
               </button>
           </div>
         </div>

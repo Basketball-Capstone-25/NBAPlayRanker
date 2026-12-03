@@ -230,6 +230,15 @@ def _require_season(season: str) -> None:
             detail=f"Unknown season '{season}'. Allowed: {VALID_SEASONS}",
         )
 
+def _require_explorer_seasons(season: str) -> List[str]:
+    """Data Explorer: one season or several separated by commas, each one known."""
+    seasons = parse_seasons(season)
+    if not seasons:
+        raise HTTPException(status_code=400, detail="Choose at least one season.")
+    for value in seasons:
+        _require_season(value)
+    return seasons
+
 def _require_recommendation_season(season: str) -> None:
     """Allow only completed seasons for Baseline and Context ML rankings.
 
@@ -394,18 +403,18 @@ def baseline_formula() -> Dict[str, Any]:
 
 @app.get("/data/team-playtypes", dependencies=[Depends(require_role("data"))])
 def team_playtypes(
-    season: str = Query(..., description="Season label (required)."),
+    season: str = Query(..., description="Season label, or several separated by commas (required)."),
     team: Optional[str] = Query(None, description="Team abbreviation filter (optional)."),
     side: Optional[str] = Query(None, description="Side filter: offense/defense (optional)."),
     play_type: Optional[str] = Query(None, description="Play type filter (optional)."),
     min_poss: float = Query(0, ge=0, description="Minimum possessions (optional)."),
-    limit: int = Query(200, ge=1, le=2000, description="Rows to return (preview limit)."),
+    limit: int = Query(200, ge=1, le=10000, description="Rows to return (preview limit)."),
 ) -> Dict[str, Any]:
     """Returns a preview of the aggregated dataset. NO predictions."""
-    _require_season(season)
+    seasons = _require_explorer_seasons(season)
     df = rec.team_df.copy()
 
-    df = df[df["SEASON"] == season]
+    df = df[df["SEASON"].isin(seasons)]
     if team:
         _require_team(team, "team")
         df = df[df["TEAM_ABBREVIATION"] == team]
@@ -437,12 +446,12 @@ def team_playtypes(
     ]
     keep_cols = [c for c in keep_cols if c in df.columns]
 
-    df = df[keep_cols].sort_values(["TEAM_ABBREVIATION", "SIDE", "PLAY_TYPE"]).head(limit)
+    df = df[keep_cols].sort_values(["SEASON", "TEAM_ABBREVIATION", "SIDE", "PLAY_TYPE"]).head(limit)
     records = _df_to_records(df)
 
     return jsonable_encoder(
         {
-            "season": season,
+            "season": ",".join(seasons),
             "total_rows": total,
             "returned_rows": len(records),
             "rows": records,
@@ -461,9 +470,9 @@ def team_playtypes_csv(
     min_poss: float = Query(0, ge=0),
 ) -> StreamingResponse:
     """CSV export for the Data Explorer table."""
-    _require_season(season)
+    seasons = _require_explorer_seasons(season)
     df = rec.team_df.copy()
-    df = df[df["SEASON"] == season]
+    df = df[df["SEASON"].isin(seasons)]
 
     if team:
         _require_team(team, "team")
@@ -488,7 +497,7 @@ def team_playtypes_csv(
     df.to_csv(buffer, index=False)
     buffer.seek(0)
 
-    filename = f"team_playtypes_{season}.csv"
+    filename = f"team_playtypes_{'+'.join(seasons)}.csv"
     return StreamingResponse(
         buffer,
         media_type="text/csv",
