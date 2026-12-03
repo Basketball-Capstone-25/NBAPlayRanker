@@ -2,6 +2,7 @@ import "./globals.css";
 import type { ReactNode } from "react";
 import Link from "next/link";
 import NavBar from "./ui/_shared/components/NavBar";
+import DataAsOf from "./ui/_shared/components/DataAsOf";
 
 
 export const metadata = {
@@ -22,6 +23,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
 
           <footer className="footer">
             <div>NBA Play Ranker · Basketball decision support</div>
+            <DataAsOf />
             <div><Link href="/glossary">Glossary</Link> · <Link href="/data-dictionary">Data Dictionary</Link></div>
           </footer>
         </main>
