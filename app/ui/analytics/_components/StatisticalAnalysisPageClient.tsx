@@ -84,7 +84,7 @@ function corrBg(v: number) {
   return `rgba(239,68,68, ${0.10 + 0.35 * a})`; // vibrant red
 }
 
-type TabKey = "overview" | "eda" | "correlations" | "selection" | "models";
+type TabKey = "eda" | "correlations" | "selection";
 
 /** ===== session cache (fast load without backend) ===== */
 const CACHE_PREFIX = "statAnalysis:v2:";
@@ -130,218 +130,68 @@ function writeCache(payload: CachePayload) {
  * - Compresses very large histograms down to <= 48 bars (grouped sums)
  * - Slightly more “product” visual with soft gradient
  */
-function MiniHistogram({
-  title,
-  hist,
-}: {
+/** Small colored dot for chart legends. */
+function dot(color: string): React.CSSProperties {
+  return { display: "inline-block", width: 10, height: 10, borderRadius: 999, background: color };
+}
+
+/** Bin edges for a histogram given either edges (n + 1 values) or bin centers (n values). */
+function binEdges(bins: number[], n: number): number[] {
+  if (bins.length === n + 1) return bins.map(Number);
+  if (bins.length === n && n > 1) {
+    const c = bins.map(Number);
+    const edges = [c[0] - (c[1] - c[0]) / 2];
+    for (let i = 0; i < n - 1; i++) edges.push((c[i] + c[i + 1]) / 2);
+    edges.push(c[n - 1] + (c[n - 1] - c[n - 2]) / 2);
+    return edges;
+  }
+  return Array.from({ length: n + 1 }, (_, i) => i);
+}
+
+/** A labeled histogram: bars with x and y axes, axis titles and the share in each bin on hover. */
+function Histogram({ title, xLabel, hist, digits }: {
   title: string;
+  xLabel: string;
   hist: { bins: number[]; counts: number[] };
+  digits: number;
 }) {
-  const rawBins = hist?.bins ?? [];
-  const rawCounts = hist?.counts ?? [];
-
-  const digits = title.toLowerCase().includes("poss") ? 0 : 3;
-
-  function compressHist(bins: number[], counts: number[], maxBars = 48) {
-    if (!Array.isArray(counts) || counts.length <= maxBars) {
-      return { bins, counts };
-    }
-
-    const stride = Math.ceil(counts.length / maxBars);
-    const groupedCounts: number[] = [];
-    const isEdges = bins.length === counts.length + 1;
-
-    if (isEdges) {
-      const edges = bins;
-      const groupedEdges: number[] = [];
-      groupedEdges.push(edges[0]);
-
-      for (let start = 0; start < counts.length; start += stride) {
-        const end = Math.min(counts.length, start + stride);
-        let sum = 0;
-        for (let i = start; i < end; i++) sum += Number.isFinite(counts[i]) ? counts[i] : 0;
-        groupedCounts.push(sum);
-
-        // push the edge at end
-        groupedEdges.push(edges[end]);
-      }
-      return { bins: groupedEdges, counts: groupedCounts };
-    }
-
-    // centers: approximate grouped centers by average
-    const centers = bins.length === counts.length ? bins : counts.map((_, i) => i);
-    const groupedCenters: number[] = [];
-
-    for (let start = 0; start < counts.length; start += stride) {
-      const end = Math.min(counts.length, start + stride);
-      let sum = 0;
-      let cSum = 0;
-      let cN = 0;
-
-      for (let i = start; i < end; i++) {
-        sum += Number.isFinite(counts[i]) ? counts[i] : 0;
-        if (Number.isFinite(centers[i])) {
-          cSum += centers[i];
-          cN += 1;
-        }
-      }
-
-      groupedCounts.push(sum);
-      groupedCenters.push(cN ? cSum / cN : start);
-    }
-
-    return { bins: groupedCenters, counts: groupedCounts };
-  }
-
-  const { bins, counts } = compressHist(rawBins, rawCounts);
-
+  const counts = (hist?.counts ?? []).map(c => (Number.isFinite(c) ? Number(c) : 0));
+  if (!counts.length) return <div className="kpi"><strong>{title}</strong><p className="muted">No data.</p></div>;
+  const edges = binEdges(hist?.bins ?? [], counts.length);
+  const total = counts.reduce((a, b) => a + b, 0);
   const max = Math.max(1, ...counts);
-  const total = counts.reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
-
-  function getBinRange(i: number): { lo: number; hi: number } {
-    // edges
-    if (bins.length === counts.length + 1) {
-      const lo = Number(bins[i]);
-      const hi = Number(bins[i + 1]);
-      return { lo, hi };
-    }
-
-    // centers
-    if (bins.length === counts.length && bins.length > 0) {
-      const c = Number(bins[i]);
-      const prev = i > 0 ? Number(bins[i - 1]) : c;
-      const next = i < bins.length - 1 ? Number(bins[i + 1]) : c;
-
-      const halfLeft = (c - prev) / 2;
-      const halfRight = (next - c) / 2;
-
-      const lo = c - (Number.isFinite(halfLeft) ? halfLeft : 0);
-      const hi = c + (Number.isFinite(halfRight) ? halfRight : 0);
-      return { lo, hi };
-    }
-
-    return { lo: NaN, hi: NaN };
-  }
-
-  function rangeLabel(i: number) {
-    const { lo, hi } = getBinRange(i);
-    if (!Number.isFinite(lo) || !Number.isFinite(hi)) return "—";
-    const left = digits === 0 ? fmtInt(lo) : fmt(lo, digits);
-    const right = digits === 0 ? fmtInt(hi) : fmt(hi, digits);
-    return `${left}–${right}`;
-  }
-
-  const axisMin =
-    bins.length === counts.length + 1 ? bins[0] : bins.length ? getBinRange(0).lo : NaN;
-
-  const axisMax =
-    bins.length === counts.length + 1
-      ? bins[bins.length - 1]
-      : bins.length
-      ? getBinRange(Math.max(0, counts.length - 1)).hi
-      : NaN;
+  const niceMax = (() => { const step = Math.pow(10, Math.floor(Math.log10(max))); return Math.ceil(max / step) * step; })();
+  const W = 520, H = 240, L = 48, R = 12, T = 12, B = 44;
+  const plotW = W - L - R, plotH = H - T - B;
+  const barW = plotW / counts.length;
+  const label = (v: number) => digits === 0 ? Math.round(v).toLocaleString() : v.toFixed(digits);
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map(f => f * niceMax);
+  const xTickIdx = Array.from(new Set([0, Math.round(counts.length / 4), Math.round(counts.length / 2), Math.round((3 * counts.length) / 4), counts.length]));
 
   return (
-    <div className="kpi">
-      <div className="label" style={{ display: "flex", justifyContent: "space-between", gap: 10 }}>
-        <strong style={{ color: "rgba(15,23,42,0.92)" }}>{title}</strong>
-        <span className="badge">bins: {counts.length}</span>
-      </div>
-
-      <div style={{ marginTop: 10, display: "flex", gap: 4, alignItems: "flex-end", height: 74 }}>
-        {counts.map((c, i) => {
-          const h = Math.round((c / max) * 74);
-          const r = rangeLabel(i);
-
-          return (
-            <div
-              key={i}
-              title={`${r} / count ${fmtInt(c)}`}
-              style={{
-                width: 10,
-                height: h,
-                borderRadius: 8,
-                background: "linear-gradient(180deg, rgba(59,130,246,0.70), rgba(16,185,129,0.55))",
-                opacity: 0.88,
-              }}
-            />
-          );
+    <figure className="kpi" style={{ margin: 0 }}>
+      <figcaption style={{ fontWeight: 900, fontSize: 15, color: "rgba(15,23,42,0.92)" }}>{title}</figcaption>
+      <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`${title} histogram, ${total.toLocaleString()} rows`} style={{ width: "100%", height: "auto", marginTop: 8 }}>
+        {yTicks.map((v, i) => {
+          const y = T + plotH - (v / niceMax) * plotH;
+          return <g key={i}>
+            <line x1={L} x2={W - R} y1={y} y2={y} stroke="rgba(15,23,42,0.08)" />
+            <text x={L - 6} y={y + 4} fontSize="11" textAnchor="end" fill="#5d687e">{Math.round(v).toLocaleString()}</text>
+          </g>;
         })}
-      </div>
-
-      <div
-        className="muted"
-        style={{
-          marginTop: 8,
-          fontSize: 12,
-          display: "flex",
-          justifyContent: "space-between",
-          gap: 10,
-        }}
-      >
-        <span>
-          X:{" "}
-          <strong style={{ fontFamily: "var(--mono)" }}>
-            {Number.isFinite(axisMin)
-              ? digits === 0
-                ? fmtInt(axisMin)
-                : fmt(axisMin, digits)
-              : "—"}
-          </strong>{" "}
-          →{" "}
-          <strong style={{ fontFamily: "var(--mono)" }}>
-            {Number.isFinite(axisMax)
-              ? digits === 0
-                ? fmtInt(axisMax)
-                : fmt(axisMax, digits)
-              : "—"}
-          </strong>
-        </span>
-        <span>
-          Y max: <strong style={{ fontFamily: "var(--mono)" }}>{fmtInt(max)}</strong>
-        </span>
-      </div>
-
-      <div className="muted" style={{ marginTop: 8, fontSize: 12 }}>
-        Hover bars to see: <strong>bin range</strong> / <strong>count</strong>.
-      </div>
-
-      <details style={{ marginTop: 10 }}>
-        <summary style={{ cursor: "pointer", fontSize: 13 }}>Show bin table (x range / y count)</summary>
-
-        <div style={{ overflowX: "auto", marginTop: 10 }}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Bin</th>
-                <th>X range</th>
-                <th>Count</th>
-                <th>%</th>
-              </tr>
-            </thead>
-            <tbody>
-              {counts.map((c, i) => {
-                const { lo, hi } = getBinRange(i);
-                const left = Number.isFinite(lo) ? (digits === 0 ? fmtInt(lo) : fmt(lo, digits)) : "—";
-                const right = Number.isFinite(hi) ? (digits === 0 ? fmtInt(hi) : fmt(hi, digits)) : "—";
-                const pct = total > 0 ? (Number(c) / total) * 100 : 0;
-
-                return (
-                  <tr key={i}>
-                    <td style={{ fontFamily: "var(--mono)" }}>{i + 1}</td>
-                    <td style={{ fontFamily: "var(--mono)" }}>
-                      {left}–{right}
-                    </td>
-                    <td style={{ fontFamily: "var(--mono)" }}>{fmtInt(c)}</td>
-                    <td style={{ fontFamily: "var(--mono)" }}>{fmt(pct, 1)}%</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      </details>
-    </div>
+        {counts.map((c, i) => {
+          const h = (c / niceMax) * plotH;
+          const pct = total > 0 ? (100 * c) / total : 0;
+          return <rect key={i} x={L + i * barW + 1} y={T + plotH - h} width={Math.max(1, barW - 2)} height={h} rx={2} fill="#6d8fd8">
+            <title>{`${label(edges[i])}–${label(edges[i + 1])}: ${c.toLocaleString()} rows (${pct.toFixed(1)}%)`}</title>
+          </rect>;
+        })}
+        <line x1={L} x2={W - R} y1={T + plotH} y2={T + plotH} stroke="#94a3b8" />
+        {xTickIdx.map(i => <text key={i} x={L + i * barW} y={T + plotH + 16} fontSize="11" textAnchor="middle" fill="#5d687e">{label(edges[i])}</text>)}
+        <text x={L + plotW / 2} y={H - 6} fontSize="12" textAnchor="middle" fill="#334155">{xLabel}</text>
+        <text x={12} y={T + plotH / 2} fontSize="12" textAnchor="middle" fill="#334155" transform={`rotate(-90 12 ${T + plotH / 2})`}>Rows</text>
+      </svg>
+    </figure>
   );
 }
 
@@ -427,19 +277,12 @@ export function TuningComparison({ tuning, loading }: { tuning?: Tuning; loading
 }
 
 /** Reuses analysis for the same fold count and possession cutoff so changing views does not require another backend run. */
-export default function StatisticalAnalysisPage({ initialTab = "overview" }: { initialTab?: "overview" | "models" }) {
-  const [tab, setActiveTab] = useState<TabKey>(initialTab);
+export default function StatisticalAnalysisPage() {
+  const [tab, setTab] = useState<TabKey>("eda");
 
-  function setTab(next: TabKey) {
-    setActiveTab(next);
-    const url = new URL(window.location.href);
-    if (next === "models") url.searchParams.set("view", "tuning");
-    else url.searchParams.delete("view");
-    if (url.href !== window.location.href) window.history.replaceState(window.history.state, "", url);
-  }
-
-  const [nSplits, setNSplits] = useState(5);
-  const [minPoss, setMinPoss] = useState(25);
+  // Fixed settings so every reading uses the same sample and split.
+  const nSplits = 5;
+  const minPoss = 25;
   const [data, setData] = useState<MlAnalysisResponse | null>(null);
   const [cacheTs, setCacheTs] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
@@ -487,7 +330,6 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
     return [...rows].sort((a, b) => b.abs - a.abs).slice(0, 10);
   }, [data]);
 
-  const tuning = data?.model_selection?.tuning;
 
   // ✅ Safe accessors for Feature Selection tab (fixes dropped/kept/selected possibly missing)
   const corrFilter = data?.feature_selection?.correlation_filter;
@@ -497,8 +339,8 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
   const rfeSelected = asArray<string>(data?.feature_selection?.rfe?.selected);
 
   // Correlation heatmap mode (compact is MUCH lighter to render)
-  const [heatmapMode, setHeatmapMode] = useState<"compact" | "full">("compact");
-  const [compactK, setCompactK] = useState<number>(16);
+  const heatmapMode = "compact" as "compact" | "full";
+  const compactK = 16;
 
   const heatmap = useMemo(() => {
     const corr = data?.correlations;
@@ -528,27 +370,6 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
     return { labels, matrix };
   }, [data, heatmapMode, compactK]);
 
-  const cacheLabel = useMemo(() => {
-    if (!cacheTs) return null;
-    const d = new Date(cacheTs);
-    return d.toLocaleString();
-  }, [cacheTs]);
-
-  // “Coach readable” takeaways
-  const takeaways = useMemo(() => {
-    if (!data) return null;
-
-    const target = data.dataset?.target_col ?? "PPP";
-    const rows = data.target_feature_corr ?? [];
-    const top3 = rows.filter(row => Number.isFinite(row.abs) && Number.isFinite(row.corr))
-      .sort((a, b) => b.abs - a.abs).slice(0, 3);
-
-    const missing = data.eda?.missing_counts ?? {};
-    const missingTotal = Object.values(missing).reduce((a, b) => a + (Number.isFinite(b) ? b : 0), 0);
-
-    return { target, top3, missingTotal };
-  }, [data]);
-
   return (
     <section className={`card ${styles.workspace}`} style={{ padding: 0, overflow: "hidden" }}>
       <div style={{ padding: "12px 18px", borderBottom: "1px solid #e3e7ef" }}>
@@ -564,56 +385,13 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
           }}
         >
           <div className={styles.toolbar}>
-            <label style={{ fontSize: 13, fontWeight: 800, color: "rgba(15,23,42,0.85)" }}>
-              Season folds
-              <select
-                className="input"
-                style={{ width: 110, display: "inline-block", marginLeft: 8 }}
-                value={nSplits}
-                onChange={(e) => setNSplits(Number(e.target.value))}
-              >
-                {[3, 4, 5, 6].map((x) => (
-                  <option key={x} value={x}>
-                    {x}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label style={{ fontSize: 13, fontWeight: 800, color: "rgba(15,23,42,0.85)" }}>
-              Minimum possessions
-              <input
-                className="input"
-                style={{ width: 110, display: "inline-block", marginLeft: 8 }}
-                type="number"
-                value={minPoss}
-                min={0}
-                max={200}
-                onChange={(e) => {
-                  if (e.target.validity.valid) setMinPoss(Number(e.target.value));
-                }}
-              />
-            </label>
-
-
-            <details>
-              <summary>Analysis tools</summary>
-              {cacheLabel && <p className="muted">Stored in this browser at {cacheLabel}.</p>}
-              <button className="btn" type="button" onClick={() => runAnalysis(true)} disabled={loading}
-                title="Recalculate these results on the server. This can take longer than loading a saved result.">
-                Force recompute
-              </button>
-            </details>
-
             {loading && <span className="muted" role="status">Loading play-type analysis…</span>}
           </div>
 
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-            <TabPill active={tab === "overview"} label="Overview" onClick={() => setTab("overview")} />
             <TabPill active={tab === "eda"} label="Distributions" onClick={() => setTab("eda")} />
             <TabPill active={tab === "correlations"} label="Correlations" onClick={() => setTab("correlations")} />
             <TabPill active={tab === "selection"} label="Feature Selection" onClick={() => setTab("selection")} />
-            <TabPill active={tab === "models"} label="Model Tuning" onClick={() => setTab("models")} />
           </div>
         </div>
 
@@ -651,57 +429,9 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
           >
             <div style={{ fontWeight: 900, marginBottom: 6 }}>No results loaded for these settings.</div>
             <div className="muted" style={{ fontSize: 13 }}>
-              Change a setting or open Analysis tools to recompute.
+              Try again in a moment.
             </div>
           </div>
-        ) : null}
-
-        {/* OVERVIEW */}
-        {tab === "overview" ? (
-          <>
-            {data?.dataset ? (
-              <div className="grid" style={{ marginTop: 0 }}>
-                <div className="kpi">
-                  <div className="label">Rows after filters</div>
-                  <div className="value">{fmtInt(data.dataset.rows_after_filters)}</div>
-                  <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                    At least {fmtInt(data.dataset.min_poss_filter)} possessions
-                  </div>
-                </div>
-
-                <div className="kpi">
-                  <div className="label">Coverage</div>
-                  <div className="value">{fmtInt(data.dataset.n_seasons)} seasons</div>
-                  <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>
-                    {fmtInt(data.dataset.n_teams)} teams
-                  </div>
-                </div>
-
-                <div className="kpi">
-                  <div className="label">Play types</div>
-                  <div className="value">{fmtInt(data.dataset.n_play_types)}</div>
-                  <div className="muted" style={{ fontSize: 12, marginTop: 6 }}>Offense only</div>
-                </div>
-              </div>
-            ) : null}
-
-            {takeaways && <div style={{ margin: "16px 0" }}>
-              <h2 style={{ fontSize: 16 }}>Dataset summary</h2>
-              {takeaways.top3.length > 0 && <p>Strongest correlations with {takeaways.target}: {takeaways.top3.map(row =>
-                <strong key={row.feature} className="badge" title={row.feature}>{FEATURE_NAMES[row.feature] ?? row.feature} {row.corr > 0 ? "+" : ""}{fmt(row.corr, 2)}</strong>
-              )}</p>}
-              <p className="muted">{fmtInt(takeaways.missingTotal)} missing cells across the filtered columns.</p>
-            </div>}
-            <details>
-              <summary>What each analysis shows</summary>
-              <ul>
-                <li>Distributions show the spread of values and missing data.</li>
-                <li>Correlations show which statistics move together.</li>
-                <li>Feature Selection compares the inputs kept by three methods.</li>
-                <li>Model Tuning compares the settings tried on these rows.</li>
-              </ul>
-            </details>
-          </>
         ) : null}
 
         {/* EDA */}
@@ -719,48 +449,15 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
               <div>
                 <h2 style={{ margin: "2px 0 6px", fontSize: 18, fontWeight: 900 }}>Distributions</h2>
                 <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                  Check how possessions and PPP are distributed and which columns have missing values.
+                  How possessions and PPP are spread across team play types with at least {fmtInt(data?.dataset?.min_poss_filter ?? minPoss)} possessions.
                 </p>
               </div>
-              <button className="btn" type="button" onClick={() => setTab("overview")}>
-                Back to Overview
-              </button>
             </div>
 
             {data?.eda ? (
-              <div className="grid" style={{ marginTop: 12 }}>
-                <MiniHistogram title="POSS distribution" hist={data.eda.hist_poss} />
-                <MiniHistogram title={`${data.dataset.target_col} distribution`} hist={data.eda.hist_ppp} />
-
-                <div className="kpi">
-                  <div className="label">
-                    <strong style={{ color: "rgba(15,23,42,0.9)" }}>Missing values</strong>
-                  </div>
-
-                  <div style={{ marginTop: 10, display: "grid", gap: 6 }}>
-                    {Object.entries(data.eda.missing_counts ?? {})
-                      .sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
-                      .slice(0, 12)
-                      .map(([k, v]) => (
-                        <div
-                          key={k}
-                          style={{
-                            display: "flex",
-                            justifyContent: "space-between",
-                            gap: 10,
-                            fontSize: 13,
-                          }}
-                        >
-                          <span style={{ fontFamily: "var(--mono)" }}>{k}</span>
-                          <span className="badge">{fmtInt(v)}</span>
-                        </div>
-                      ))}
-                  </div>
-
-                  <div className="muted" style={{ fontSize: 12, marginTop: 8 }}>
-                    Top 12 columns by missing count (after filters).
-                  </div>
-                </div>
+              <div className="grid" style={{ marginTop: 12, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 320px), 1fr))" }}>
+                <Histogram title="Possessions per team play type" xLabel="Possessions in the season" hist={data.eda.hist_poss} digits={0} />
+                <Histogram title="Points per possession (PPP)" xLabel="PPP" hist={data.eda.hist_ppp} digits={2} />
               </div>
             ) : (
               <p className="muted" style={{ marginTop: 12 }}>
@@ -785,12 +482,10 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
               <div>
                 <h2 style={{ margin: "2px 0 6px", fontSize: 18, fontWeight: 900 }}>Correlations</h2>
                 <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                  Compact by default (faster). Blue = positive, red = negative.
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}><span aria-hidden="true" style={dot("rgb(59,130,246)")} />Positive</span>{" "}
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 6, marginLeft: 14 }}><span aria-hidden="true" style={dot("rgb(239,68,68)")} />Negative</span>
                 </p>
               </div>
-              <button className="btn" type="button" onClick={() => setTab("overview")}>
-                Back to Overview
-              </button>
             </div>
 
             {topTargetCorr.length ? (
@@ -856,41 +551,8 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
                 >
                   <div>
                     <h3 style={{ margin: "8px 0 6px", fontSize: 16, fontWeight: 900 }}>
-                      Correlation heatmap ({heatmapMode})
+                      Correlation heatmap
                     </h3>
-                    <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                      Tip: keep it on <strong>Compact</strong> for speed; use <strong>Full</strong> only when needed.
-                    </p>
-                  </div>
-
-                  <div className={styles.toolbar}>
-                    <label style={{ fontSize: 13, fontWeight: 800 }}>
-                      Mode
-                      <select
-                        className="input"
-                        style={{ width: 140, marginLeft: 8 }}
-                        value={heatmapMode}
-                        onChange={(e) => setHeatmapMode(e.target.value as any)}
-                      >
-                        <option value="compact">Compact</option>
-                        <option value="full">Full</option>
-                      </select>
-                    </label>
-
-                    {heatmapMode === "compact" ? (
-                      <label style={{ fontSize: 13, fontWeight: 800 }}>
-                        Top-K
-                        <input
-                          className="input"
-                          style={{ width: 90, marginLeft: 8 }}
-                          type="number"
-                          min={8}
-                          max={32}
-                          value={compactK}
-                          onChange={(e) => setCompactK(Number(e.target.value))}
-                        />
-                      </label>
-                    ) : null}
                   </div>
                 </div>
 
@@ -970,20 +632,14 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
             >
               <div>
                 <h2 style={{ margin: "2px 0 6px", fontSize: 18, fontWeight: 900 }}>Feature Selection</h2>
-                <p className="muted" style={{ fontSize: 13, margin: 0 }}>
-                  Shows we reduced redundancy and picked features systematically (not vibes).
-                </p>
               </div>
-              <button className="btn" type="button" onClick={() => setTab("overview")}>
-                Back to Overview
-              </button>
             </div>
 
             {data?.feature_selection ? (
               <div className="grid" style={{ marginTop: 12 }}>
                 <div className="kpi">
                   <div className="label">
-                    <strong style={{ color: "rgba(15,23,42,0.9)" }}>Correlation filter</strong>
+                    <h3 style={{ margin: 0, fontSize: 18, fontWeight: 900, color: "rgba(15,23,42,0.9)" }}>Correlation filter</h3>
                   </div>
                   <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>
                     Threshold: <strong>{fmt(corrFilter?.threshold, 2)}</strong>
@@ -1001,12 +657,8 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
                     </span>
                   </div>
 
-                  <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>
-                    Why: reduces multicollinearity and makes the model more stable.
-                  </div>
 
-                  <details style={{ marginTop: 10 }}>
-                    <summary style={{ cursor: "pointer", fontSize: 13 }}>Show kept/dropped lists</summary>
+                  <div style={{ marginTop: 10 }}>
                     <div style={{ marginTop: 10, display: "grid", gap: 10 }}>
                       <div>
                         <div style={{ fontWeight: 900, fontSize: 13, marginBottom: 6 }}>Kept</div>
@@ -1034,12 +686,12 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
                         </div>
                       </div>
                     </div>
-                  </details>
+                  </div>
                 </div>
 
                 <div className="kpi">
                   <div className="label">
-                    <strong style={{ color: "rgba(15,23,42,0.9)" }}>SelectKBest (f_regression)</strong>
+                    <h3 style={{ margin: 0, fontSize: 18, fontWeight: 900, color: "rgba(15,23,42,0.9)" }}>SelectKBest (f_regression)</h3>
                   </div>
                   <div className="muted" style={{ fontSize: 13, marginTop: 8 }}>
                     k = <strong>{data.feature_selection.select_k_best.k}</strong>
@@ -1057,14 +709,11 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
                     ))}
                   </div>
 
-                  <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>
-                    Why: fast univariate baseline that ranks features by signal.
-                  </div>
                 </div>
 
                 <div className="kpi">
                   <div className="label">
-                    <strong style={{ color: "rgba(15,23,42,0.9)" }}>RFE (Ridge wrapper)</strong>
+                    <h3 style={{ margin: 0, fontSize: 18, fontWeight: 900, color: "rgba(15,23,42,0.9)" }}>RFE (Ridge wrapper)</h3>
                   </div>
 
                   <div style={{ marginTop: 10, display: "flex", gap: 6, flexWrap: "wrap" }}>
@@ -1079,9 +728,6 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
                     ))}
                   </div>
 
-                  <div className="muted" style={{ fontSize: 12, marginTop: 10 }}>
-                    Why: wrapper method picks features that improve the model the most.
-                  </div>
                 </div>
               </div>
             ) : (
@@ -1092,7 +738,6 @@ export default function StatisticalAnalysisPage({ initialTab = "overview" }: { i
           </>
         ) : null}
 
-        {tab === "models" && <TuningComparison tuning={tuning} loading={loading} />}
 
       </div>
     </section>

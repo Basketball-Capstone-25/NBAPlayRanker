@@ -63,7 +63,7 @@ export default function NavBar() {
       { href: "/data-explorer", label: "Data Explorer" },
       { href: "/baseline", label: "Baseline" },
       { href: "/model-metrics", label: "Model Metrics" },
-      { href: "/statistical-analysis", label: "Statistical Analysis" },
+      { href: "/statistical-analysis", label: "Feature Analysis" },
       { href: "/shot-plan", label: "Shot Plan" },
       { href: "/request-log", label: "Request Log" },
     ],

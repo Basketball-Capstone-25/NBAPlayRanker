@@ -23,11 +23,10 @@ const PRODUCT_LINKS: WhereLink[] = [
   { label: "Baseline", href: "/baseline" },
   { label: "AI Context Simulator", href: "/context" },
   { label: "Model Performance", href: "/model-metrics" },
-  { label: "Statistical Analysis", href: "/statistical-analysis" },
+  { label: "Feature Analysis", href: "/statistical-analysis" },
   { label: "Gameplan", href: "/gameplan" },
   { label: "Shot Plan (Dataset2)", href: "/shot-plan" },
   { label: "Model Metrics (shots)", href: "/model-metrics?dataset=shots" },
-  { label: "Statistical Analysis (shots)", href: "/statistical-analysis?dataset=shots" },
   { label: "Glossary", href: "/glossary" },
 ];
 
@@ -83,7 +82,7 @@ const TERMS: Array<{
   {
     term: "Model Performance",
     meaning:
-      "A defense page that shows holdout evaluation metrics for multiple models (RMSE/MAE/R²), plus tuning evidence pulled from Statistical Analysis.",
+      "A defense page that shows holdout evaluation metrics for multiple models (RMSE/MAE/R²), on the Stage 1 play-type model and the Stage 2 shot model tabs.",
     whyItMatters:
       "Compare errors on held-out data. The regular model uses observed-season features, so these results do not establish pre-game forecast accuracy.",
     tags: ["Pages", "Evaluation", "Models"],
@@ -91,14 +90,14 @@ const TERMS: Array<{
     aliases: ["Metrics page", "Holdout metrics"],
   },
   {
-    term: "Statistical Analysis",
+    term: "Feature Analysis",
     meaning:
-      "A defense page that summarizes EDA, correlations, feature selection, and hyperparameter tuning for Dataset1 ML models.",
+      "A page that shows the distributions, correlations and feature selection behind the Stage 1 play-type model.",
     whyItMatters:
       "Supports the ‘method’ story: systematic analysis and selection steps, not ad-hoc choices.",
     tags: ["Pages", "Evaluation", "AI", "Dataset1"],
-    where: [{ label: "Statistical Analysis", href: "/statistical-analysis" }],
-    aliases: ["EDA page", "Analysis page"],
+    where: [{ label: "Feature Analysis", href: "/statistical-analysis" }],
+    aliases: ["Statistical Analysis", "EDA page", "Analysis page"],
   },
   {
     term: "Gameplan",
@@ -149,14 +148,6 @@ const TERMS: Array<{
     tags: ["Pages", "Dataset2", "Evaluation", "Models"],
     where: [{ label: "Model Metrics (shots)", href: "/model-metrics?dataset=shots" }],
     aliases: ["GroupKFold metrics"],
-  },
-  {
-    term: "Shot Statistical Analysis",
-    meaning: "The Shots tab in Statistical Analysis shows the shot sample, missing values and how inputs relate to points per shot.",
-    whyItMatters: "An analyst can check which inputs have useful signal before interpreting the model scores.",
-    tags: ["Pages", "Dataset2", "Evaluation", "AI"],
-    where: [{ label: "Statistical Analysis (shots)", href: "/statistical-analysis?dataset=shots" }],
-    aliases: ["Shot EDA"],
   },
   // Datasets / Data engineering
   {
@@ -246,7 +237,7 @@ const TERMS: Array<{
     tags: ["Data", "Stats", "Dataset1"],
     where: [
       { label: "Data Explorer", href: "/data-explorer" },
-      { label: "Statistical Analysis", href: "/statistical-analysis" },
+      { label: "Feature Analysis", href: "/statistical-analysis" },
       { label: "Model Performance", href: "/model-metrics" },
     ],
     aliases: ["Min Poss", "Minimum sample"],
@@ -658,7 +649,7 @@ const TERMS: Array<{
       "Provides evidence you searched systematically for good settings rather than picking arbitrary parameters.",
     tags: ["Evaluation", "Models", "AI"],
     where: [
-      { label: "Statistical Analysis", href: "/statistical-analysis" },
+      { label: "Feature Analysis", href: "/statistical-analysis" },
       { label: "Model Performance", href: "/model-metrics" },
     ],
   },
@@ -670,7 +661,7 @@ const TERMS: Array<{
       "Prevents the ‘we picked a model once and hoped’ critique; it shows a deliberate search process.",
     tags: ["Evaluation", "AI"],
     where: [
-      { label: "Statistical Analysis", href: "/statistical-analysis" },
+      { label: "Feature Analysis", href: "/statistical-analysis" },
       { label: "Model Performance", href: "/model-metrics" },
     ],
   },
@@ -682,7 +673,7 @@ const TERMS: Array<{
       "Improves model quality and keeps the approach defensible (you can explain what signals were used).",
     tags: ["Evaluation", "AI"],
     where: [
-      { label: "Statistical Analysis", href: "/statistical-analysis" },
+      { label: "Feature Analysis", href: "/statistical-analysis" },
       { label: "Model Performance", href: "/model-metrics" },
     ],
   },
@@ -693,7 +684,7 @@ const TERMS: Array<{
     whyItMatters:
       "Reduces multicollinearity and keeps models simpler and more stable.",
     tags: ["Evaluation", "Stats"],
-    where: [{ label: "Statistical Analysis", href: "/statistical-analysis" }],
+    where: [{ label: "Feature Analysis", href: "/statistical-analysis" }],
     aliases: ["threshold"],
   },
   {
@@ -703,7 +694,7 @@ const TERMS: Array<{
     whyItMatters:
       "Produces a defendable, compact feature set without manual guessing.",
     tags: ["Evaluation", "AI"],
-    where: [{ label: "Statistical Analysis", href: "/statistical-analysis" }],
+    where: [{ label: "Feature Analysis", href: "/statistical-analysis" }],
     aliases: ["k best"],
   },
   {
@@ -713,7 +704,7 @@ const TERMS: Array<{
     whyItMatters:
       "Another defendable way to narrow to a strong feature set without ad-hoc decisions.",
     tags: ["Evaluation", "AI"],
-    where: [{ label: "Statistical Analysis", href: "/statistical-analysis" }],
+    where: [{ label: "Feature Analysis", href: "/statistical-analysis" }],
   },
   {
     term: "Ridge regression",
@@ -724,7 +715,7 @@ const TERMS: Array<{
     tags: ["Models", "AI"],
     where: [
       { label: "Model Performance", href: "/model-metrics" },
-      { label: "Statistical Analysis", href: "/statistical-analysis" },
+      { label: "Feature Analysis", href: "/statistical-analysis" },
     ],
   },
   {
@@ -736,7 +727,7 @@ const TERMS: Array<{
     tags: ["Models", "AI"],
     where: [
       { label: "Model Performance", href: "/model-metrics" },
-      { label: "Statistical Analysis", href: "/statistical-analysis" },
+      { label: "Feature Analysis", href: "/statistical-analysis" },
     ],
   },
   {
@@ -748,7 +739,7 @@ const TERMS: Array<{
     tags: ["Models", "AI"],
     where: [
       { label: "Model Performance", href: "/model-metrics" },
-      { label: "Statistical Analysis", href: "/statistical-analysis" },
+      { label: "Feature Analysis", href: "/statistical-analysis" },
     ],
   },
   // Visuals + exports
