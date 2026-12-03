@@ -27,8 +27,8 @@ describe("shot page result and export guards", () => {
     if (status === "error") mocks.query.error = "Request failed";
     else mocks.query[status] = true;
     const plan = renderToStaticMarkup(<ShotPlan />), explorer = renderToStaticMarkup(<ShotExplorer />), heatmap = renderToStaticMarkup(<ShotHeatmap />);
-    expect(plan).toMatch(/<button[^>]*disabled=""[^>]*>Export PDF/);
-    expect(explorer).toMatch(/<button[^>]*disabled=""[^>]*>Export CSV/);
+    expect(plan).toMatch(/<button[^>]*disabled=""[^>]*>(?:<svg[\s\S]*?<\/svg>)?Export PDF/);
+    expect(explorer).toMatch(/<button[^>]*disabled=""[^>]*>(?:<svg[\s\S]*?<\/svg>)?Export CSV/);
     expect(heatmap).not.toContain("Download PNG");
     expect(heatmap).not.toContain("Copy summary");
     expect(plan).not.toContain("Top Shot Types");
@@ -64,7 +64,7 @@ describe("shot page result and export guards", () => {
     if (empty) expect(mocks.pdf).toHaveBeenCalledWith(saved);
     else {
       expect(mocks.pdf).not.toHaveBeenCalled();
-      expect(html).toMatch(/<button[^>]*disabled=""[^>]*>Export PDF/);
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*>(?:<svg[\s\S]*?<\/svg>)?Export PDF/);
     }
   });
 
