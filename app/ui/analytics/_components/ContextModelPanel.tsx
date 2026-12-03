@@ -1,58 +1,70 @@
-// Holdout evidence for the Context ML Stage 2 shot model (SCRUM-988).
+// Holdout evidence for the Context ML Stage 2 shot model (SCRUM-988), laid out like the play-type tab.
 
 "use client";
 
 import React, { useEffect, useState } from "react";
-import ContextModelSummaryPanel from "../../recommendation/_components/ContextModelSummaryPanel";
+import { ModelSummaryView } from "../../recommendation/_components/ContextModelSummaryPanel";
+import { fetchContextModelSummary, type ContextModelSummary } from "../../../services/recommendation";
 import {
   fetchContextModelMetrics,
   type ContextModelMetrics,
 } from "../../../services/analytics";
+import styles from "./ModelMetrics.module.css";
 
 type Evaluation = ContextModelMetrics["holdout"];
 
-const MODELS = [
-  ["overall make rate (no model)", "Overall make rate (no model)"],
-  ["shot only (no game context)", "Shot only (no game context)"],
-  ["shot + game context (Stage 2)", "Shot + game context (Stage 2)"],
-] as const;
+const NO_MODEL = "overall make rate (no model)";
+const SHOT_ONLY = "shot only (no game context)";
+const WITH_CONTEXT = "shot + game context (Stage 2)";
+
+const SUBSET_LABELS: Record<string, string> = {
+  all: "All shots",
+  "clutch (Q4/OT, last 5 min, within 5)": "Clutch (Q4/OT, last 5 min, within 5)",
+  "last 2 min, trailing": "Last 2 min, trailing",
+};
 
 const num = (value: number | null | undefined, digits = 4) =>
   value === null || value === undefined || !Number.isFinite(value) ? "—" : value.toFixed(digits);
 const signed = (value: number, digits = 4) => `${value >= 0 ? "+" : ""}${value.toFixed(digits)}`;
 
-/** One season's scores: each subset of shots, the three models and the gain from game context. */
+/** One season's scores in a single table: one row per group of shots. */
 export function EvaluationTables({ evaluation, title }: { evaluation: Evaluation; title: string }) {
-  return <>
-    <h3>{title}</h3>
-    <div className="tableWrap" tabIndex={0} role="region" aria-label={`${title} scores`}>
-      <table>
-        <caption>Lower log loss and Brier score are better; higher AUC is better.</caption>
+  return <section className={styles.detail} aria-label={`${title} scores`}>
+    <h2 className={styles.sectionTitle}>{title}</h2>
+    <div className={styles.tableScroll} tabIndex={0} role="region" aria-label={`${title} table`}>
+      <table className="table">
+        <caption>Log loss: lower is better. AUC: higher is better.</caption>
         <thead>
-          <tr><th scope="col">Shots</th><th scope="col">Model</th><th scope="col">Log loss</th>
-            <th scope="col">Brier</th><th scope="col">AUC</th></tr>
+          <tr>
+            <th scope="col">Shots</th>
+            <th scope="col">Count</th>
+            <th scope="col">No model</th>
+            <th scope="col">Shot only</th>
+            <th scope="col">Shot + game context (Stage 2)</th>
+            <th scope="col">Stage 2 AUC</th>
+            <th scope="col">Gain from game context</th>
+          </tr>
         </thead>
-        {Object.entries(evaluation.subsets).map(([subset, scores]) => <tbody key={subset}>
-          {MODELS.map(([key, label], index) => <tr key={key}>
-            {index === 0 ? <th scope="rowgroup" rowSpan={MODELS.length + 1}>{subset}<br />
-              <small>{scores[key].shots.toLocaleString()} shots</small></th> : null}
-            <th scope="row">{label}</th>
-            <td>{num(scores[key].log_loss)}</td><td>{num(scores[key].brier)}</td><td>{num(scores[key].auc, 3)}</td>
-          </tr>)}
-          {scores.log_loss_gain_from_context ? <tr>
-            <th scope="row">Gain from game context</th>
-            <td colSpan={3} data-testid="context-gain">
-              {signed(scores.log_loss_gain_from_context.mean)} log loss (95% interval{" "}
-              {signed(scores.log_loss_gain_from_context.ci95[0])} to {signed(scores.log_loss_gain_from_context.ci95[1])},
-              {" "}{scores.log_loss_gain_from_context.games.toLocaleString()} games resampled)
-            </td>
-          </tr> : null}
-        </tbody>)}
+        <tbody>
+          {Object.entries(evaluation.subsets).map(([subset, scores]) => {
+            const gain = scores.log_loss_gain_from_context;
+            return <tr key={subset}>
+              <th scope="row">{SUBSET_LABELS[subset] ?? subset}</th>
+              <td>{scores[WITH_CONTEXT].shots.toLocaleString()}</td>
+              <td>{num(scores[NO_MODEL].log_loss)}</td>
+              <td>{num(scores[SHOT_ONLY].log_loss)}</td>
+              <td><strong>{num(scores[WITH_CONTEXT].log_loss)}</strong></td>
+              <td>{num(scores[WITH_CONTEXT].auc, 3)}</td>
+              <td data-testid="context-gain">{gain ? <>{signed(gain.mean)} log loss<br />
+                <small>95% interval {signed(gain.ci95[0])} to {signed(gain.ci95[1])}, {gain.games.toLocaleString()} games resampled</small></> : "—"}</td>
+            </tr>;
+          })}
+        </tbody>
       </table>
     </div>
-    <div className="tableWrap" tabIndex={0} role="region" aria-label={`${title} points per shot`}>
-      <table>
-        <caption>Points per shot: what happened and what the model expected, by game situation.</caption>
+    {evaluation.points_per_shot_by_situation.length ? <div className={styles.tableScroll} tabIndex={0} role="region" aria-label={`${title} points per shot`}>
+      <table className="table">
+        <caption>Points per shot by game situation: what happened and what the model expected.</caption>
         <thead><tr><th scope="col">Situation</th><th scope="col">Shots</th><th scope="col">Observed</th>
           <th scope="col">Predicted</th></tr></thead>
         <tbody>
@@ -62,46 +74,65 @@ export function EvaluationTables({ evaluation, title }: { evaluation: Evaluation
           </tr>)}
         </tbody>
       </table>
+    </div> : null}
+  </section>;
+}
+
+/** Test log loss of every candidate, lowest first, as bars like the play-type RMSE chart. */
+export function LogLossBars({ summary }: { summary: ContextModelSummary }) {
+  const ranked = [...summary.candidates].filter(c => Number.isFinite(c.test_log_loss)).sort((a, b) => a.test_log_loss - b.test_log_loss);
+  const max = Math.max(0, ...ranked.map(c => c.test_log_loss));
+  if (!ranked.length) return null;
+  return <section className={styles.result} aria-labelledby="shot-logloss-title">
+    <div className={styles.resultHead}>
+      <h2 id="shot-logloss-title" className={styles.sectionTitle}>Shot Make Prediction Log Loss</h2>
     </div>
-  </>;
+    <div className={styles.chart} role="group" aria-label="Test log loss by model">
+      <p>Tested on {summary.test_season}, a season the models never saw.</p>
+      <ul>{ranked.map(c => <li key={c.model} data-leading={c.model === summary.chosen_model}>
+        <span>{c.model}</span>
+        <span className={styles.track} aria-hidden="true"><span style={{ width: `${max > 0 ? (c.test_log_loss / max) * 100 : 0}%` }} /></span>
+        <span className={styles.value}>{c.test_log_loss.toFixed(4)}</span>
+      </li>)}</ul>
+    </div>
+  </section>;
 }
 
 /** Shows how the Stage 2 shot model scored on a season it never saw, and on the season in progress. */
 export default function ContextModelPanel() {
   const [report, setReport] = useState<ContextModelMetrics | null>(null);
+  const [summary, setSummary] = useState<ContextModelSummary | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
     setReport(null);
+    setSummary(null);
     setError(null);
     fetchContextModelMetrics(controller.signal).then(result => {
       if (!controller.signal.aborted) setReport(result);
     }).catch((reason: unknown) => {
       if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : "Unable to load the context model metrics.");
     });
+    fetchContextModelSummary(controller.signal).then(result => {
+      if (!controller.signal.aborted) setSummary(result);
+    }).catch(() => { /* The model comparison is optional; the holdout table still shows. */ });
     return () => controller.abort();
   }, [attempt]);
 
-  return <section aria-labelledby="context-model-heading">
-    <h2 id="context-model-heading">Context model (Stage 2)</h2>
-    <p className="muted">Context ML is a stacked model. Stage 1 predicts each play type&apos;s points per possession
-      for the matchup. Stage 2 is a gradient-boosting model of whether a shot is made, given the shot and the game
-      situation; it rescales Stage 1 for the chosen situation. No hand-set weights are used.</p>
-    {error ? <div role="alert"><p>{error}</p>
+  return <section aria-label="Shot model metrics" className={styles.panel}>
+    {error ? <div role="alert" className={styles.empty}><p>{error}</p>
       <button type="button" className="btn" onClick={() => setAttempt(value => value + 1)}>Retry</button></div> : null}
-    {!report && !error ? <p className="muted" role="status">Loading the context model metrics…</p> : null}
+    {!report && !error ? <p className={styles.empty} role="status">Loading the shot model metrics…</p> : null}
+    {summary ? <LogLossBars summary={summary} /> : null}
+    {summary ? <ModelSummaryView data={summary} /> : null}
     {report ? <>
-      <p>Trained on {report.train_seasons.join(", ")}; tested on {report.test_season}, which it never saw.
-        The model used in the app is refitted on {(report.lookup_table_trained_on ?? report.train_seasons).join(", ")}.</p>
       <EvaluationTables evaluation={report.holdout} title={`Holdout season ${report.holdout.season}`} />
       {report.season_in_progress ? <EvaluationTables evaluation={report.season_in_progress}
         title={`Season in progress ${report.season_in_progress.season} (accuracy check only)`} /> : null}
-      <p className="muted">The gain is the average drop in log loss per shot when game context is added. Its
-        interval comes from resampling whole games, so a range above zero means the improvement is not chance.</p>
+      <p className={styles.note}>Trained on {report.train_seasons.join(", ")}; tested on {report.test_season}. The gain is the
+        average drop in log loss per shot when game context is added. A 95% interval above zero means the improvement is not chance.</p>
     </> : null}
-    {/* How the Stage 2 model was chosen and what drives it (the notebook has the full walk-through). */}
-    <div style={{ marginTop: 16 }}><ContextModelSummaryPanel /></div>
   </section>;
 }

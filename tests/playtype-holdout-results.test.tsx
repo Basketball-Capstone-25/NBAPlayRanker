@@ -5,6 +5,7 @@ import type { ModelMetricsResponse } from "../app/services/analytics";
 import { HoldoutResults } from "../app/ui/analytics/_components/ModelMetricsPageClient";
 
 vi.mock("../app/services/analytics", () => ({ fetchModelMetrics: vi.fn() }));
+vi.mock("../app/services/dataExplorer", () => ({ fetchMetaOptions: vi.fn(), fetchTeamPlaytypesPreview: vi.fn() }));
 vi.mock("../lib/supabase/client", () => ({ createClient: vi.fn() }));
 
 function report(scores: [string, number][]): ModelMetricsResponse {
@@ -17,26 +18,28 @@ function report(scores: [string, number][]): ModelMetricsResponse {
 }
 
 describe("play-type season holdout", () => {
-  it("labels the lowest returned error and links to the separate tuning experiment", () => {
-    const html = renderToStaticMarkup(<HoldoutResults data={report([["Ridge", 0.06], ["GradientBoosting", 0.04]])} />);
-    expect(html).toMatch(/Lowest holdout error<\/h2><p[^>]*>Gradient Boosting<\/p>/);
+  it("titles the chart by what it compares and shows the table and comparison open", () => {
+    const html = renderToStaticMarkup(<HoldoutResults data={report([["Ridge", 0.06], ["GradientBoosting", 0.04], ["Baseline (league mean)", 0.08]])} />);
+    expect(html).toContain("PPP Prediction RMSE");
+    expect(html).not.toContain("Lowest holdout error");
     expect(html).toContain("0.0400");
     expect(html).toContain("4 season folds");
-    expect(html).toContain("/statistical-analysis?dataset=synergy&amp;view=tuning");
-    expect(html).toContain("Full holdout table and export");
-    expect(html).not.toContain("p-value</dt><dd>&lt;0.0001");
+    expect(html).toContain("Model Metrics Table");
+    expect(html).not.toContain("R²");
+    expect(html).not.toContain("<details");
+    expect(html).toContain("Compare models on a 100-possession scale (points)");
+    expect(html).not.toContain("Swap");
+    expect(html).not.toContain("p-value");
   });
 
-  it("credits both models when errors tie and leaves missing scores unranked", () => {
+  it("leaves missing scores unranked", () => {
     const html = renderToStaticMarkup(<HoldoutResults data={report([["RandomForest", NaN], ["Ridge", 0.04], ["GradientBoosting", 0.04]])} />);
-    expect(html).toMatch(/Joint lowest holdout error<\/h2><p[^>]*>Ridge · Gradient Boosting<\/p>/);
     expect(html).not.toContain("NaN");
     expect(html).not.toContain("0.0000");
   });
 
-  it("shows an empty result instead of a winner when the report has no rows", () => {
+  it("shows an empty result when the report has no rows", () => {
     const html = renderToStaticMarkup(<HoldoutResults data={report([])} />);
     expect(html).toContain("No models returned scores");
-    expect(html).not.toContain("Lowest holdout error");
   });
 });

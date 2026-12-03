@@ -22,8 +22,10 @@ describe("context model panel", () => {
   it("shows the three models, the gain from game context with its interval, and points per shot", () => {
     const html = renderToStaticMarkup(<EvaluationTables evaluation={evaluation} title="Holdout season 2025-26" />);
     expect(html).toContain("Shot + game context (Stage 2)");
+    expect(html).toContain("All shots");
     expect(html).toContain("0.6359");
-    expect(html).toContain("+0.0009 log loss (95% interval +0.0007 to +0.0011");
+    expect(html).toContain("+0.0009 log loss");
+    expect(html).toContain("95% interval +0.0007 to +0.0011");
     expect(html).toContain("1,314 games resampled");
     expect(html).toContain("last 2 min, tied");
     expect(html).toContain("0.861");
