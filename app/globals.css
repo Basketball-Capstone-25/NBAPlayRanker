@@ -1010,4 +1010,4 @@ summary { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .auth-stage-path { animation: none; stroke-dashoffset: 0; } }
 
 /* Printing the pre-game plan: hide the site header. */
-@media print { .npr-header { display: none !important; } }
+@media print { .npr-header, .footer { display: none !important; } .container { padding: 0; } }

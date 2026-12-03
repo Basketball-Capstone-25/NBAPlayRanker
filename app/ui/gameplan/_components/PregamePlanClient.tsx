@@ -213,7 +213,7 @@ export function PlanSheet({ plan, notes, setNotes }: { plan: Plan; notes: string
         </section>
       </div>
 
-      <section className={styles.block}>
+      <section className={`${styles.block} ${styles.defence}`}>
         <h3>4. Defence: what {opp} likes to run</h3>
         {theirGoTo.length ? <ul className={styles.list}>{theirGoTo.map((r) => {
           const d = ourDef.get(r.play_type);
@@ -228,7 +228,7 @@ export function PlanSheet({ plan, notes, setNotes }: { plan: Plan; notes: string
         <PlayerMadeShotsPanel our={our} opp={opp} />
       </section>
 
-      <section className={styles.block}>
+      <section className={`${styles.block} ${styles.notesBlock}`}>
         <h3>6. Coach&apos;s notes</h3>
         <textarea className={styles.notes} aria-label="Coach notes" placeholder="Matchups, rotations, reminders…" value={notes} onChange={(e) => setNotes(e.target.value)} />
         <div className={styles.printNotes}>{notes}</div>

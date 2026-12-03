@@ -43,4 +43,30 @@
   .notes { display: none; }
   .printNotes { display: block; min-height: 60px; border-top: 1px solid #cbd5e1; padding-top: 6px; }
   .heatmap select, .heatmap input { border: 0; }
+  /* Fit the standard plan on one US Letter page (SCRUM-995). */
+  .sheet { gap: 8px; column-gap: 16px; grid-template-columns: 1fr 1fr; color: #000; }
+  .sheet > * { grid-column: 1 / -1; }
+  /* Defence and notes sit beside the court; without a court they keep the full width. */
+  .defence, .notesBlock { grid-column: 1; }
+  .heatmap { grid-column: 2; grid-row: span 2; }
+  .sheet:not(:has(.heatmap svg)) .defence, .sheet:not(:has(.heatmap svg)) .notesBlock { grid-column: 1 / -1; }
+  .sheetHead h2 { font-size: 20px; margin: 2px 0; }
+  .block h3 { font-size: 13px; margin: 0 0 4px; }
+  .muted, .line, .footnote { font-size: 9.5px; line-height: 1.35; }
+  .line { margin-top: 2px; }
+  .plays { grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 4px; }
+  .play { padding: 5px 8px; border-radius: 8px; }
+  .playHead { gap: 6px; }
+  .playHead strong { font-size: 12px; }
+  .rank { width: 18px; height: 18px; font-size: 10px; }
+  .ppp { font-size: 11px; }
+  .twoCol { grid-template-columns: 1fr 1fr; gap: 12px; }
+  .list { font-size: 10px; line-height: 1.35; gap: 2px; }
+  .printNotes { min-height: 30px; font-size: 10px; }
+  /* The court prints small, without its pickers; with no player chosen the section is left out. */
+  .heatmap:not(:has(svg)) { display: none; }
+  .heatmap :global(.card) { margin: 0 !important; padding: 0; border: 0; box-shadow: none; }
+  .heatmap :global(.sectionTitle), .heatmap fieldset, .heatmap label { display: none !important; }
+  .heatmap p { font-size: 9.5px !important; margin: 2px 0 !important; }
+  .heatmap svg { max-width: 2.1in !important; }
 }
