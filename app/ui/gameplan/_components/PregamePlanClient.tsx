@@ -200,14 +200,16 @@ export function PlanSheet({ plan, notes, setNotes }: { plan: Plan; notes: string
           <h3>2. Where {opp} is weak</h3>
           {weakSpots.length ? <ul className={styles.list}>{weakSpots.map((r) => (
             <li key={r.play_type}><strong>{playtypeName(r.play_type)}</strong>: they give up {pts(r.allowed_ppp)} points per 100 plays (league {pts(r.league_allowed_ppp)}).</li>
-          ))}</ul> : <p className={styles.muted}>No play type where they give up more than the league with enough possessions.</p>}
+          ))}</ul> : !dashboard ? <p className={styles.warn}>Could not load {opp}&apos;s defensive profile, so weak spots were not checked. Generate the plan again to retry.</p>
+            : <p className={styles.muted}>No play type where they give up more than the league with enough possessions.</p>}
         </section>
 
         <section className={styles.block}>
           <h3>3. Where {our} scores best</h3>
           {strengths.length ? <ul className={styles.list}>{strengths.map((r) => (
             <li key={r.play_type}><strong>{playtypeName(r.play_type)}</strong>: {pts(r.ppp)} points per 100 plays (league {pts(r.league_ppp)}), {r.usage_pct.toFixed(1)}% of our plays.</li>
-          ))}</ul> : <p className={styles.muted}>Usage and efficiency data are unavailable for this season.</p>}
+          ))}</ul> : !dashboard ? <p className={styles.warn}>Could not load our usage and efficiency. Generate the plan again to retry.</p>
+            : <p className={styles.muted}>Usage and efficiency data are unavailable for this season.</p>}
         </section>
       </div>
 
@@ -217,7 +219,8 @@ export function PlanSheet({ plan, notes, setNotes }: { plan: Plan; notes: string
           const d = ourDef.get(r.play_type);
           return <li key={r.play_type}><strong>{playtypeName(r.play_type)}</strong>: {r.opponent!.usage_pct?.toFixed(1)}% of their plays, {pts(r.opponent!.ppp)} points per 100.
             {d ? ` We allow ${pts(d.allowed_ppp)} per 100 on it (league ${pts(d.league_allowed_ppp)})${d.allowed_ppp_delta > 0 ? " — a spot to prepare for." : "."}` : ""}</li>;
-        })}</ul> : <p className={styles.muted}>Their play mix is unavailable for this season.</p>}
+        })}</ul> : !profiles ? <p className={styles.warn}>Could not load {opp}&apos;s play mix. Generate the plan again to retry.</p>
+          : <p className={styles.muted}>Their play mix is unavailable for this season.</p>}
       </section>
 
       <section className={`${styles.block} ${styles.heatmap}`}>

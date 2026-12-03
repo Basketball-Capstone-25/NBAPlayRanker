@@ -41,6 +41,22 @@ describe("pre-game plan", () => {
     expect(html).toContain("1. Plays to run");
     expect(html).toContain("Layup (2)");
     expect(html).toContain("If they switch");
-    expect(html).toContain("Their play mix is unavailable");
+    expect(html).toContain("weak spots were not checked");
+    expect(html).toContain("play mix. Generate the plan again");
+  });
+
+  it("separates a failed opponent lookup from one with no weak spots (SCRUM-994)", () => {
+    const dashboard = (rows: object[]) => ({ opponent_defense: { rows }, usage_efficiency: { rows: [] } }) as any;
+    const sheet = (d: any) => renderToStaticMarkup(<PlanSheet notes="" setNotes={() => {}} plan={{
+      key: "k", seasons: "2024-25", profileSeason: "2024-25", our: "TOR", opp: "BOS", focus: 50,
+      plays: [play("Cut", 1.3)], dashboard: d, ourDefense: null, outcomes: null, profiles: null, createdAt: "today",
+    }} />);
+    expect(sheet(null)).toContain("weak spots were not checked");
+    const empty = sheet(dashboard([]));
+    expect(empty).toContain("No play type where they give up more than the league");
+    expect(empty).not.toContain("weak spots were not checked");
+    const found = sheet(dashboard([{ play_type: "Isolation", sample_ok: true, allowed_ppp: 1.1, league_allowed_ppp: 0.95, allowed_ppp_delta: 0.15 }]));
+    expect(found).toContain("they give up 110.0 points per 100 plays");
+    expect(found).not.toContain("No play type where they give up");
   });
 });
