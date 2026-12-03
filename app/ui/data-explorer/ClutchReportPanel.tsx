@@ -43,66 +43,70 @@ function pps(split: ZoneSplit): string {
   return split.points_per_shot === null ? "—" : split.points_per_shot.toFixed(2);
 }
 
-function SplitCells({ split }: { split: ZoneSplit }) {
+function SplitCells({ split, threshold }: { split: ZoneSplit; threshold: number }) {
   const style = split.small_sample ? SMALL_STYLE : undefined;
+  const title = split.small_sample ? `Fewer than ${threshold} shots` : undefined;
   return (
     <>
-      <td style={style} data-small-sample={split.small_sample ? "true" : undefined}>
-        {split.shots}
-        {split.small_sample ? <span title="Small sample"> *</span> : null}
-      </td>
-      <td style={style}>{split.makes}</td>
-      <td style={style}>{pps(split)}</td>
+      <td style={style} title={title} data-small-sample={split.small_sample ? "true" : undefined}>{split.shots}</td>
+      <td style={style} title={title}>{split.makes}</td>
+      <td style={style} title={title}>{pps(split)}</td>
     </>
   );
 }
 
-/** Both teams side by side by zone; zones under the small-sample threshold are shaded and starred. */
+const CELL: React.CSSProperties = { padding: "6px 10px", textAlign: "right" };
+
+/** One team's shots by zone, with a total row. */
+function TeamClutchTable({ heading, abbr, rows, total, threshold }: {
+  heading: string; abbr: string; threshold: number;
+  rows: { zone: string; label: string; split: ZoneSplit }[]; total: ZoneSplit;
+}) {
+  return (
+    <div style={{ minWidth: 0 }}>
+      <h3 style={{ margin: "10px 0 6px", fontSize: 16, fontWeight: 800 }}>{heading}</h3>
+      <div style={{ overflowX: "auto" }}>
+        <table aria-label={`Clutch shots by zone, ${abbr}`} style={{ borderCollapse: "collapse", fontSize: 13 }}>
+          <thead>
+            <tr>
+              <th scope="col" style={{ ...CELL, textAlign: "left", paddingLeft: 0 }}>Zone</th>
+              <th scope="col" style={CELL}>Shots</th>
+              <th scope="col" style={CELL}>Makes</th>
+              <th scope="col" style={CELL}>Pts/shot</th>
+            </tr>
+          </thead>
+          <tbody style={{ fontVariantNumeric: "tabular-nums" }}>
+            {rows.map((row) => (
+              <tr key={row.zone}>
+                <th scope="row" style={{ ...CELL, textAlign: "left", paddingLeft: 0, fontWeight: 600 }}>{row.label}</th>
+                <SplitCells split={row.split} threshold={threshold} />
+              </tr>
+            ))}
+            <tr style={{ fontWeight: 700, borderTop: "1px solid #e3e7ef" }}>
+              <th scope="row" style={{ ...CELL, textAlign: "left", paddingLeft: 0 }}>All zones</th>
+              <SplitCells split={total} threshold={threshold} />
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+/** Our team and the opponent in separate tables; small samples are shaded, with the reason on hover. */
 export function ClutchTable({ report }: { report: ClutchReport }) {
   const { team, opp } = report.filters;
   if (report.rows.length === 0) {
     return <p className="muted" style={{ fontSize: 13 }}>{report.message ?? "No shots match these situations."}</p>;
   }
+  const threshold = report.small_sample_threshold;
   return (
-    <>
-      <div style={{ overflowX: "auto" }}>
-        <table aria-label={`Clutch shots by zone, ${team} vs ${opp}`} style={{ width: "100%", borderCollapse: "collapse", fontSize: 13, textAlign: "center" }}>
-          <thead>
-            <tr>
-              <th />
-              <th colSpan={3} scope="colgroup">{team}</th>
-              <th colSpan={3} scope="colgroup">{opp}</th>
-            </tr>
-            <tr>
-              <th scope="col" style={{ textAlign: "left" }}>Zone</th>
-              {[team, opp].flatMap((t) => [
-                <th key={`${t}-s`} scope="col">Shots</th>,
-                <th key={`${t}-m`} scope="col">Makes</th>,
-                <th key={`${t}-p`} scope="col">Pts/shot</th>,
-              ])}
-            </tr>
-          </thead>
-          <tbody>
-            {report.rows.map((row) => (
-              <tr key={row.zone}>
-                <th scope="row" style={{ textAlign: "left", fontWeight: 600 }}>{row.label}</th>
-                <SplitCells split={row.team} />
-                <SplitCells split={row.opp} />
-              </tr>
-            ))}
-            <tr style={{ fontWeight: 700 }}>
-              <th scope="row" style={{ textAlign: "left" }}>All zones</th>
-              <SplitCells split={report.totals.team} />
-              <SplitCells split={report.totals.opp} />
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p className="muted" style={{ fontSize: 12 }}>
-        * Fewer than {report.small_sample_threshold} shots: a small sample, so treat its rate with caution.
-        {report.dataset_version ? ` Data version ${report.dataset_version.slice(0, 19)}.` : ""}
-      </p>
-    </>
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 280px), 1fr))", gap: 18 }}>
+      <TeamClutchTable heading={`${team} (your team)`} abbr={team} threshold={threshold}
+        rows={report.rows.map((r) => ({ zone: r.zone, label: r.label, split: r.team }))} total={report.totals.team} />
+      <TeamClutchTable heading={`${opp} (opponent)`} abbr={opp} threshold={threshold}
+        rows={report.rows.map((r) => ({ zone: r.zone, label: r.label, split: r.opp }))} total={report.totals.opp} />
+    </div>
   );
 }
 
@@ -130,18 +134,14 @@ export function ClutchCoachLinkFeedback({ filters, copy }: { filters: ClutchFilt
     </label>;
 }
 
-/** Downloads and a Context ML link that the analyst can share with a coach. */
-export function ClutchActions({ filters, downloading, onDownload, downloadError = "" }: {
-  filters: ClutchFilters;
+/** PDF and CSV downloads of the report on screen. */
+export function ClutchActions({ downloading, onDownload, downloadError = "" }: {
+  filters?: ClutchFilters;
   downloading: "" | ClutchFormat;
   onDownload(format: ClutchFormat): void;
   /** A failed download is shown under the buttons and keeps the report on screen. */
   downloadError?: string;
 }) {
-  const [copy, setCopy] = useState<CoachLinkCopy | null>(null);
-  async function copyLink() {
-    setCopy(await copyClutchCoachLink(filters, window.location.origin, text => navigator.clipboard.writeText(text)));
-  }
   return (
     <>
     <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
@@ -151,11 +151,8 @@ export function ClutchActions({ filters, downloading, onDownload, downloadError 
       <button className="btn btn--secondary" type="button" disabled={!!downloading} onClick={() => onDownload("csv")}>
         <ExportIcon />{downloading === "csv" ? "Preparing CSV…" : "Export CSV"}
       </button>
-      <button className="btn" type="button" onClick={copyLink}>Copy coach link</button>
-      <span className="muted" style={{ fontSize: 12 }}>For a coach account.</span>
     </div>
     {downloadError ? <p role="alert" style={{ fontSize: 13 }}>{downloadError}</p> : null}
-    <ClutchCoachLinkFeedback filters={filters} copy={copy} />
     </>
   );
 }
@@ -164,7 +161,7 @@ function toInt(value: string): number {
   return value.trim() === "" ? NaN : Number(value);
 }
 
-/** Late-game zone comparison for two teams, with PDF/CSV download and a coach link. */
+/** Late-game zone comparison for two teams, with PDF/CSV download. */
 export default function ClutchReportPanel({ seasons, teams, teamNames, season = "", team = "" }: ClutchReportPanelProps) {
   const [draft, setDraft] = useState<ClutchFilters>({ season, team, opp: "", ...DEFAULT_CLUTCH });
   const [report, setReport] = useState<ClutchReport | null>(null);

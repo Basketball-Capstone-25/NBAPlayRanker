@@ -99,17 +99,20 @@ describe("clutch report as a Context ML coach link", () => {
 });
 
 describe("clutch report display", () => {
-  it("shows both teams side by side by zone with totals", () => {
+  it("shows our team and the opponent in separate tables with totals", () => {
     const html = renderToStaticMarkup(<ClutchTable report={report} />);
-    for (const text of ["TOR", "BOS", "At the rim", "Corner 3", "All zones", "1.50", "Pts/shot", "Data version sha256:test"])
+    for (const text of ["TOR (your team)", "BOS (opponent)", "At the rim", "Corner 3", "All zones", "1.50", "Pts/shot"])
       expect(html).toContain(text);
+    expect(html.match(/<table/g)).toHaveLength(2);
+    expect(html).not.toContain(" *");
+    expect(html).not.toContain("Data version");
     expect(html.indexOf("At the rim")).toBeLessThan(html.indexOf("Corner 3"));
   });
 
   it("flags zones with fewer than 20 shots and not a zone with exactly 20", () => {
     const html = renderToStaticMarkup(<ClutchTable report={report} />);
     expect(html.match(/data-small-sample="true"/g)).toHaveLength(4); // rim x2, BOS corner 3, BOS total
-    expect(html).toContain("Fewer than 20 shots: a small sample");
+    expect(html).toContain('title="Fewer than 20 shots"');
     expect(html).toMatch(/<td[^>]*>20<\/td>/);
   });
 
@@ -120,12 +123,12 @@ describe("clutch report display", () => {
     expect(html).not.toContain("<table");
   });
 
-  it("offers downloads and a coach handoff instead of navigating the analyst to a forbidden page", () => {
+  it("offers PDF and CSV downloads without a coach link", () => {
     const html = renderToStaticMarkup(<ClutchActions filters={filters} downloading="" onDownload={() => {}} />);
     expect(html).toContain("Export PDF");
     expect(html).toContain("Export CSV");
-    expect(html).toContain("Copy coach link");
-    expect(html).toContain("For a coach account");
+    expect(html).not.toContain("Copy coach link");
+    expect(html).not.toContain("For a coach account");
     expect(html).not.toContain('href="/context');
   });
 

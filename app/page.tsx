@@ -50,7 +50,7 @@ export default function Page() {
 
     <section className={styles.analyst} aria-labelledby="analyst-heading">
       <div><p className={styles.kicker}>ANALYST WORKSPACE</p><h2 id="analyst-heading">Go straight to the evidence.</h2><p>Browse the source data, inspect shot locations and check model performance.</p></div>
-      <div className={styles.tools}><Link href="/data-explorer">Data Explorer <span aria-hidden>→</span></Link><Link href="/baseline">Baseline <span aria-hidden>→</span></Link><Link href="/model-metrics">Model Metrics <span aria-hidden>→</span></Link><Link href="/shot-plan">Shot Plan <span aria-hidden>→</span></Link></div>
+      <div className={styles.tools}><Link href="/data-explorer">Data Explorer <span aria-hidden>→</span></Link><Link href="/baseline">Baseline <span aria-hidden>→</span></Link><Link href="/model-metrics">Model Metrics <span aria-hidden>→</span></Link><Link href="/shot-plan">Shot Analysis <span aria-hidden>→</span></Link></div>
     </section>
     <p className={styles.access}>Workspace access requires an approved coach or analyst account. <Link href="/glossary">New to the terms?</Link></p>
   </section>;

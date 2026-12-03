@@ -1,6 +1,6 @@
 "use client";
 
-// Shot Plan (Baseline)
+// Shot Analysis (Baseline)
 // This page is Dataset2-focused (NBA play-by-play shot data).
 // It does two things:
 //   1) Calls the backend baseline shot-plan ranker to recommend *what* to shoot.
@@ -8,12 +8,10 @@
 
 import ExportIcon from "../../_shared/components/ExportIcon";
 import React, { useEffect, useMemo, useState } from "react";
-import Link from "next/link";
 import styles from "../../data-explorer/AnalystWorkspace.module.css";
 import { useShotResult } from "./useShotResult";
 import { useAccountTeam } from "../../_shared/useAccountTeam";
 import { loadShotOptions } from "./shotOptions";
-import { ShotHeatmapCounts } from "./ShotHeatmapCounts";
 import { heatmapPresetFilters, type HeatmapPreset } from "./heatmapPresets";
 import { shotHeatmapExportUrl } from "../../../domain/shot-heatmap-export";
 import ClutchReportPanel from "../../data-explorer/ClutchReportPanel";
@@ -109,7 +107,6 @@ export default function ShotPlanPage() {
   const [maxShots, setMaxShots] = useState<number>(35000);
 
   // Toggle to show reason text for the top pick.
-  const [showWhy, setShowWhy] = useState<boolean>(false);
 
   const [inputError, setInputError] = useState<string | null>(null);
   const [metadataError, setMetadataError] = useState<string | null>(null);
@@ -243,29 +240,20 @@ export default function ShotPlanPage() {
     });
   }
 
+  const CARD_HEADING: React.CSSProperties = { fontSize: "1.6rem", fontWeight: 800, color: "#14213d", lineHeight: 1.2, marginBottom: 4 };
+  const FILTER_LABEL: React.CSSProperties = { fontSize: 15, fontWeight: 800, color: "#14213d" };
+
   return (
     <div className={`page ${styles.workspace}`}>
       <header className={styles.header}>
-        <h1>Shot Plan</h1>
+        <h1>Shot Analysis</h1>
         <p className="muted">Rank shot types and zones using season-long offense and defense, including regular-season and playoff games.</p>
-        <Link href="/data-explorer?dataset=shots">Browse individual shots</Link>
       </header>
 
       {/* Inputs */}
       <section className="card">
         <div style={{ display: "flex", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
           <h2 style={{ margin: 0 }}>Inputs</h2>
-          <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-            {/* Toggle “why” rationale blocks (from backend RATIONALE field) */}
-            <label style={{ display: "flex", gap: 8, alignItems: "center" }}>
-              <input
-                type="checkbox"
-                checked={showWhy}
-                onChange={(e) => setShowWhy(e.target.checked)}
-              />
-              <span className="muted">Show “Why” explanations</span>
-            </label>
-          </div>
         </div>
 
         {/* Matchup selectors */}
@@ -344,66 +332,6 @@ export default function ShotPlanPage() {
           </div>
         </div>
 
-        <details className={styles.tools}>
-          <summary>Heatmap filters and sample size{shotType || zone ? ` · ${[shotType, zone].filter(Boolean).join(" · ")}` : ""}</summary>
-          <p>These settings apply only to attempts against the selected opponent. Rankings still use each team’s season totals.</p>
-          <div className={styles.columns}>
-            {/* maxShots */}
-            <div>
-              <label className="label" htmlFor="shot-plan-input-6">Heatmap max shots</label>
-              <input id="shot-plan-input-6"
-                className="input"
-                type="number"
-                min={1000}
-                max={100000}
-                step={1000}
-                value={maxShots}
-                onChange={(e) => setMaxShots(Number(e.target.value || "0"))}
-              />
-              <div className="muted" style={{ marginTop: 6 }}>
-                Samples the heatmap when more attempts match.
-              </div>
-            </div>
-
-            <div>
-              <label className="label" htmlFor="shot-plan-input-7">Heatmap shot type (optional)</label>
-              <select id="shot-plan-input-7" className="input" value={shotType} onChange={(e) => setShotType(e.target.value)}>
-                <option value="">(All shot types)</option>
-                {(meta?.shotTypes ?? []).map((s: string) => (
-                  <option key={s} value={s}>
-                    {s}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="label" htmlFor="shot-plan-input-8">Heatmap zone (optional)</label>
-              <select id="shot-plan-input-8" className="input" value={zone} onChange={(e) => setZone(e.target.value)}>
-                <option value="">(All zones)</option>
-                {(meta?.zones ?? []).map((z: string) => (
-                  <option key={z} value={z}>
-                    {z}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          {/* Zone presets, from the former Shot Heatmap page. */}
-          <div className={styles.toolbar} role="group" aria-label="Zone presets" style={{ marginTop: 10 }}>
-            <strong>Zone presets</strong>
-            {HEATMAP_PRESETS.map(p => {
-              const filters = meta && heatmapPresetFilters(p.key, meta.zones ?? []);
-              const selected = Boolean(filters && filters.shotType === shotType && filters.zone === zone);
-              return <button key={p.key} type="button" className={selected ? "btn primary" : "btn btn--secondary"}
-                aria-pressed={selected} disabled={!filters}
-                onClick={() => { if (filters) { setShotType(filters.shotType); setZone(filters.zone); } }}>
-                {p.label}
-              </button>;
-            })}
-          </div>
-        </details>
-
         {/* Actions */}
         <div style={{ display: "flex", gap: 10, marginTop: 14, flexWrap: "wrap" }}>
           <button className="btn primary" onClick={run} disabled={loading || !meta}>
@@ -440,18 +368,19 @@ export default function ShotPlanPage() {
 
       {/* Results */}
       <section className="card">
-        <h2>Shot Plan Results</h2>
-        <p className={styles.notice}>Rankings use estimated points per shot attempt.</p>
+        <h2>Shot Analysis Results</h2>
 
         {/* Until rank is fetched, show a gentle instruction */}
         {!rank ? (
-          <p className="muted">{loading ? "Loading shot plan…" : "Run to see recommended shot types and zones."}</p>
+          <p className="muted">{loading ? "Loading shot analysis…" : "Run to see recommended shot types and zones."}</p>
         ) : (
           <>
             {/* Backend returns canonical keys: season, our_team, opp_team, k, w_off, w_def */}
-            <p className="muted">
-              <b>{teamLabel(rank.our_team)}</b> vs <b>{teamLabel(rank.opp_team)}</b> · {rank.season}
-              {" · "}Top {rank.k} · {Math.round(rank.w_off * 100)}% offense / {Math.round(rank.w_def * 100)}% defense
+            <h3 style={{ margin: "4px 0 2px", fontSize: 18 }}>
+              {teamLabel(rank.our_team)} vs {teamLabel(rank.opp_team)}
+            </h3>
+            <p className="muted" style={{ marginTop: 0 }}>
+              {rank.season} · Top {rank.k} · {Math.round(rank.w_off * 100)}% offense / {Math.round(rank.w_def * 100)}% defense
             </p>
 
             {/* Quick summary cards */}
@@ -459,29 +388,15 @@ export default function ShotPlanPage() {
               className={styles.columns}
             >
               <div className="kpi">
-                <div className="muted">Best shot type</div>
+                <div style={CARD_HEADING}>Best shot type</div>
                 <div className="big">{bestShotType?.SHOT_TYPE ?? "-"}</div>
-                <div className="muted">
-                  Estimated points/attempt {fmt(bestShotType?.EPA_PRED)} • Our attempts{" "}
-                  {fmtInt(bestShotType?.attempts_OFF)}
-                </div>
+                <div className="muted">Estimated points/attempt {fmt(bestShotType?.EPA_PRED)}</div>
               </div>
 
               <div className="kpi">
-                <div className="muted">Best zone</div>
+                <div style={CARD_HEADING}>Best zone</div>
                 <div className="big">{bestZone?.ZONE ?? "-"}</div>
-                <div className="muted">
-                  Estimated points/attempt {fmt(bestZone?.EPA_PRED)} • Our attempts{" "}
-                  {fmtInt(bestZone?.attempts_OFF)}
-                </div>
-              </div>
-
-              <div className="kpi">
-                <div className="muted">Best shooter (optional)</div>
-                <div className="big">{rank?.best_shooter?.PLAYER_NAME ?? "-"}</div>
-                <div className="muted">
-                  {rank?.best_shooter?.ROLE ? `Role: ${rank.best_shooter.ROLE}` : "—"}
-                </div>
+                <div className="muted">Estimated points/attempt {fmt(bestZone?.EPA_PRED)}</div>
               </div>
             </div>
 
@@ -514,16 +429,6 @@ export default function ShotPlanPage() {
               </table>
             </div>
 
-            {/* Optional “why” block for the top-ranked shot type */}
-            {showWhy && topShotTypes?.length ? (
-              <div className="card" style={{ marginTop: 12 }}>
-                <div className="label">Why this shot type is recommended</div>
-                <div className="muted" style={{ marginTop: 6 }}>
-                  {topShotTypes[0]?.RATIONALE ?? "No rationale returned."}
-                </div>
-              </div>
-            ) : null}
-
             {/* Top zones table */}
             <h3 style={{ marginTop: 18 }}>Top Zones</h3>
             <div className="card" style={{ padding: 0, overflowX: "auto" }}>
@@ -553,15 +458,6 @@ export default function ShotPlanPage() {
               </table>
             </div>
 
-            {/* Optional “why” block for the top-ranked zone */}
-            {showWhy && topZones?.length ? (
-              <div className="card" style={{ marginTop: 12 }}>
-                <div className="label">Why this zone is recommended</div>
-                <div className="muted" style={{ marginTop: 6 }}>
-                  {topZones[0]?.RATIONALE ?? "No rationale returned."}
-                </div>
-              </div>
-            ) : null}
           </>
         )}
       </section>
@@ -569,6 +465,69 @@ export default function ShotPlanPage() {
       {/* Heatmap */}
       <section className="card">
         <h2>Matchup heatmap</h2>
+        <div style={{ marginTop: 12 }}>
+          <h3 style={{ margin: "0 0 4px", fontSize: 18, fontWeight: 800 }}>Heatmap filters</h3>
+          <p className="muted" style={{ marginTop: 0 }}>These apply only to attempts against the selected opponent. Rankings still use each team’s season totals.</p>
+          <div className={styles.columns}>
+            {/* maxShots */}
+            <div>
+              <label className="label" style={FILTER_LABEL} htmlFor="shot-plan-input-6">Heatmap max shots</label>
+              <input id="shot-plan-input-6"
+                className="input"
+                type="number"
+                min={1000}
+                max={100000}
+                step={1000}
+                value={maxShots}
+                onChange={(e) => setMaxShots(Number(e.target.value || "0"))}
+              />
+              <div className="muted" style={{ marginTop: 6 }}>
+                Samples the heatmap when more attempts match.
+              </div>
+            </div>
+
+            <div>
+              <label className="label" style={FILTER_LABEL} htmlFor="shot-plan-input-7">Heatmap shot type (optional)</label>
+              <select id="shot-plan-input-7" className="input" value={shotType} onChange={(e) => setShotType(e.target.value)}>
+                <option value="">(All shot types)</option>
+                {(meta?.shotTypes ?? []).map((s: string) => (
+                  <option key={s} value={s}>
+                    {s}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="label" style={FILTER_LABEL} htmlFor="shot-plan-input-8">Heatmap zone (optional)</label>
+              <select id="shot-plan-input-8" className="input" value={zone} onChange={(e) => setZone(e.target.value)}>
+                <option value="">(All zones)</option>
+                {(meta?.zones ?? []).map((z: string) => (
+                  <option key={z} value={z}>
+                    {z}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+          {/* Zone presets, from the former Shot Heatmap page. */}
+          <div className={styles.toolbar} role="group" aria-label="Zone presets" style={{ marginTop: 10 }}>
+            <strong style={FILTER_LABEL}>Zone presets</strong>
+            {HEATMAP_PRESETS.map(p => {
+              const filters = meta && heatmapPresetFilters(p.key, meta.zones ?? []);
+              const selected = Boolean(filters && filters.shotType === shotType && filters.zone === zone);
+              return <button key={p.key} type="button" className={selected ? "btn primary" : "btn btn--secondary"}
+                aria-pressed={selected} disabled={!filters}
+                onClick={() => { if (filters) { setShotType(filters.shotType); setZone(filters.zone); } }}>
+                {p.label}
+              </button>;
+            })}
+          </div>
+          <button className="btn primary" type="button" style={{ marginTop: 12 }} onClick={run} disabled={loading || !meta}>
+            {loading ? "Updating…" : "Update heatmap"}
+          </button>
+        </div>
+
 
         {/* Heatmap is only available after Run() */}
         {!heatmap ? (
@@ -576,15 +535,6 @@ export default function ShotPlanPage() {
             : <p className="muted">{loading ? "Loading heatmap…" : "Run to display shot attempts for this matchup."}</p>
         ) : (
           <>
-            {/* Caption is optional because backend may return only image_base64 */}
-            <p className="muted">
-              {heatmap.caption
-                ? heatmap.caption
-                : `Heatmap • ${teamLabel(query.inputs!.our)} vs ${teamLabel(query.inputs!.opp)} • ${query.inputs!.season}`}
-            </p>
-
-            <ShotHeatmapCounts heatmap={heatmap} />
-
             <div className="card" style={{ padding: 14 }}>
               {/* image_base64 is returned by backend; we render it as a data URL */}
               {/* eslint-disable-next-line @next/next/no-img-element */}

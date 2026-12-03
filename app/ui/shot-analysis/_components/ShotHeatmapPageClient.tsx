@@ -238,7 +238,7 @@ export default function ShotHeatmapPage() {
       <header className={styles.header}>
         <h1>Shot Heatmap</h1>
         <p className="muted">See where a team took its shots against one opponent, including regular-season and playoff games.</p>
-        <Link href="/shot-plan">Back to Shot Plan</Link>
+        <Link href="/shot-plan">Back to Shot Analysis</Link>
       </header>
 
       <section className="card">

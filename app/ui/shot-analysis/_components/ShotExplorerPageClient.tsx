@@ -142,7 +142,7 @@ export default function ShotExplorerPage() {
     <div className={`page ${styles.workspace}`}>
       <header className={styles.header}>
         <h1>Shot Explorer</h1>
-        <p className="muted">Browse individual attempts from regular-season and playoff games, or compare recommendations in <Link href="/shot-plan">Shot Plan</Link>.</p>
+        <p className="muted">Browse individual attempts from regular-season and playoff games, or compare recommendations in <Link href="/shot-plan">Shot Analysis</Link>.</p>
       </header>
 
       {/* Filters: all user inputs + actions live here */}
