@@ -1,18 +1,26 @@
 # NBA Play Ranker
 
-A decision-support tool for basketball coaches and analysts. Coaches get ranked play-type recommendations for upcoming matchups; analysts explore the underlying data, evaluate model performance, and review shot-level analysis.
+A decision-support web app for basketball coaches and analysts. Coaches pick a
+matchup and get ranked play-type recommendations, adjusted for the game
+situation, plus a printable pre-game plan. Analysts explore the play-type and
+shot data, check the models, and review shot-level analysis.
 
-Use the [project work checklist](CONTRIBUTING.md) for Jira, model, code and test
-updates. The [current release guide](docs/iteration-17/README.md) records the
-latest verified work and the remaining team milestones.
+- **Live app:** https://nbaplayranker-seven.vercel.app
+- **API docs:** https://nba-playranker-api-937082897804.northamerica-northeast1.run.app/docs
+- **Specifications:** SRS, SDD and STP in [docs/specifications](docs/specifications)
+- **Hosting:** see [DEPLOYMENT.md](DEPLOYMENT.md)
+- **Team workflow:** see [CONTRIBUTING.md](CONTRIBUTING.md) for Jira, model, code and test updates
 
-The [Iteration 14 elaboration evidence](docs/iteration-14/README.md) links the
-assigned stories, test results, deployment records and native model revision 51.
-This release adds analyst Top-K uplift JSON/CSV endpoints, a Calibration tab
-on Model Metrics, and the coach-owned Gameplan storage schema. Calibration is a
-retrospective season-holdout diagnostic; browser Gameplan cloud persistence is
-the separate future SCRUM-482 task. The storage API contract is documented in
-[gameplan-storage-contract.md](docs/gameplan-storage-contract.md).
+## How it works
+
+1. **Baseline:** each play type's points per possession (PPP) for the matchup,
+   shrunk toward the league average when the sample is small.
+2. **Stage 1 (ML):** a Ridge model predicts matchup PPP for each play type from
+   completed seasons. Coaches can pool one or more completed seasons.
+3. **Stage 2 (context):** a trained shot-context model turns the score margin,
+   period and time left into a per-play-type adjustment. No hand-set weights.
+4. The season in progress is kept out of training and used only to check
+   accuracy. A weekly GitHub Actions job refreshes it and opens a pull request.
 
 ## Quick Start
 
@@ -102,34 +110,38 @@ docker run --rm --env-file .env -p 8000:8080 nba-playranker-api
 
 ## Pages
 
-### Public
+Access depends on the account role (`coach` or `analyst`) stored in Supabase.
+New accounts stay pending until an administrator assigns a role.
+
+### Public and signed-in
 | Route | Purpose |
 |-------|---------|
-| `/` | Landing page with workflow overview |
-| `/login` | Sign in with Supabase auth |
-| `/signup` | Register a new account |
-| `/forgot-password` | Request password reset email |
-| `/reset-password` | Set new password after email link |
-| `/glossary` | Definitions for basketball and ML terms (requires sign-in) |
+| `/` | Home page |
+| `/login`, `/signup` | Sign in or register |
+| `/forgot-password`, `/reset-password` | Password reset by email |
+| `/account` | Account details and team (signed in) |
+| `/glossary` | Basketball and model terms (signed in) |
+| `/data-dictionary` | Column definitions for both datasets (signed in) |
 
 ### Coach
-| Route | Purpose |
-|-------|---------|
-| `/matchup` | Top-K baseline play-type rankings for a chosen matchup |
-| `/context` | AI context simulator — re-ranks plays using game situation (score, period, time) |
-| `/gameplan` | Visual game plan built from ranked output |
+| Route | Nav label | Purpose |
+|-------|-----------|---------|
+| `/matchup-dashboard` | Matchup dashboard | Top plays, opponent weak spots, team profiles and trends for a matchup |
+| `/context` | Game context | Re-ranks plays for a game situation (score, period, time left), typed or spoken |
+| `/gameplan` | Gameplan | One-page printable pre-game plan with plays, weak spots, defence and notes |
 
 ### Analyst
-| Route | Purpose |
-|-------|---------|
-| `/data-explorer` | Browse Synergy play-type data with filtering and CSV export |
-| `/statistical-analysis` | ML model evaluation (RMSE, MAE, R²) |
-| `/model-metrics` | Cross-validation comparison and held-out PPP calibration |
-| `/shot-explorer` | Browse NBA play-by-play shot data |
-| `/shot-heatmap` | Court heatmap of shot locations by team/player |
-| `/shot-plan` | Shot-type ranking by location and context |
-| `/shot-model-metrics` | Shot prediction model cross-validation metrics |
-| `/shot-statistical-analysis` | Shot model statistical breakdown |
+| Route | Nav label | Purpose |
+|-------|-----------|---------|
+| `/data-explorer` | Data Explorer | Filter, save and export play-type and shot data; data checks |
+| `/baseline` | Baseline | Transparent baseline rankings with court diagrams |
+| `/model-metrics` | Model Metrics | PPP model errors, holdout results and the Stage 2 shot model |
+| `/statistical-analysis` | Feature Analysis | Play-type model features and distributions |
+| `/shot-plan` | Shot Analysis | Shot-type and zone rankings, heatmap and clutch tables |
+| `/request-log` | Request Log | Recent API requests with endpoint, time and status |
+
+Older routes (`/matchup`, `/shot-explorer`, `/shot-heatmap`,
+`/shot-model-metrics`, `/shot-statistical-analysis`) redirect to the pages above.
 
 ---
 
@@ -167,34 +179,20 @@ npm run build
 ```
 
 On Windows, use `backend\.venv\Scripts\python` for the Python command. For the
-faster backend subset, add `-m "not integration"`. Passing tests do not replace
-the authenticated coach/analyst browser walkthrough against the deployment.
-
-| File | What it covers |
-|------|----------------|
-| `test_baseline.py` | Baseline recommender output shape and values |
-| `test_baseline_api.py` | `/rank-plays/baseline` endpoint validation |
-| `test_ridge_model.py` | Ridge pipeline structure, fitting, regularization |
-| `test_context_ml.py` | Context factors, time calculations, labeling |
-| `test_access_control.py` | JWT validation, role extraction, session checks |
-| `test_access_control_api_bypass.py` | RBAC enforcement across coach/analyst endpoints |
-| `test_supabase_jwt.py` | ES256 signature/issuer/expiry checks without a legacy secret; fail-closed errors |
-| `test_access_analyst_workspace_api.py` | Analyst workspace filtering and limits |
-| `test_nlp_parser.py`, `test_nlp_integration.py`, `test_nlp_explain.py` | Prompt extraction, defaults, explanations and API integration |
-| `test_pbp_cache.py` | Shot cache generation without the raw download and clean-input invalidation |
-| `test_topk_uplift.py` | Weighted uplift arithmetic, JSON/CSV parity, validation and analyst access |
-| `test_calibration.py` | Temporal folds, train-only preprocessing, calibration metrics and sparse bins |
-| `middleware.auth-analyst.test.ts` | Analyst middleware routing |
-| `middleware.auth-coach.test.ts` | Coach middleware routing |
-| `export-route.test.ts`, `authenticated-download.test.ts` | Session-cookie export proxy, allowed file paths, role failures and download delivery |
+faster backend subset, add `-m "not integration"`. Backend tests are in
+`backend/tests` and frontend tests are in `tests`. CI runs both suites on every
+push. Passing tests do not replace the coach and analyst browser walkthrough on
+the deployed app; the manual test plan is in Jira (BST).
 
 ---
 
 ## Tech Stack
 
 - **Frontend:** Next.js 15, React 19, TypeScript, Supabase SSR
-- **Backend:** FastAPI, Python 3.11
-- **ML:** scikit-learn (Ridge regression), pandas, scipy
+- **Backend:** FastAPI, Python 3.11, pandas, PyArrow
+- **ML:** scikit-learn (Ridge for play-type PPP; a selected classifier for the Stage 2 shot-context model), SciPy
+- **Language input:** spaCy and NLTK for typed or spoken game situations
 - **Auth:** Supabase
-- **Visualization:** SportyPy (court diagrams), Matplotlib (heatmaps), ReportLab (PDF export)
-- **Testing:** pytest (backend), Vitest (frontend)
+- **Visualization and export:** SportyPy (court diagrams), Matplotlib (heatmaps), ReportLab (PDF)
+- **Hosting:** Vercel (frontend), Google Cloud Run (API), GitHub Actions (CI, deploy, weekly refresh)
+- **Testing:** pytest, Vitest
