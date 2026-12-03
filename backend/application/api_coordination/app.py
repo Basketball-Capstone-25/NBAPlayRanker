@@ -365,7 +365,7 @@ def pipeline_info() -> Dict[str, Any]:
         "modeling": [
             "Baseline model: shrink team offense/defense toward league baselines and combine them 50/50 into PPP_PRED; rows are ranked by PPP_PRED, or by EDGE (PPP_PRED minus the weighted league average) when chosen.",
             "ML model: a model selected offline estimates offense PPP from observed-season team play-type features.",
-            "AI use case: ML-based PPP blended with opponent defense, then adjusted using small, transparent context bonuses/penalties. The coaching-condition weight shifts are judgment-based settings, not fitted values.",
+            "AI use case: Stage 1 ML-based PPP blended with opponent defense, then multiplied by the Stage 2 shot-context model for the game situation. Coaching conditions are noted with the ranking; only need a three changes the order.",
         ],
         "etl_reference": "See backend/data/etl/build_synergy_dataset.R for the dataset build logic (if applicable in your repo).",
     }
