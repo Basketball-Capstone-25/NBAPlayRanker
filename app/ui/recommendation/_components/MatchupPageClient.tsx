@@ -475,6 +475,16 @@ export default function MatchupPage() {
           grid-template-columns: 1fr;
           gap: 10px;
         }
+        .inputs > label,
+        .inputs :global(legend) {
+          font-size: 17px !important;
+          font-weight: 800 !important;
+          letter-spacing: -0.02em;
+        }
+        .inputs > label :global(.input) {
+          font-size: 14px;
+          font-weight: 400;
+        }
         @media (min-width: 640px) {
           .inputs {
             grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -859,10 +869,6 @@ export default function MatchupPage() {
             <button className="btn btnPrimary" type="button" onClick={runBaseline} disabled={!canRun || loading}>
               <Icon name="play" /> {loading ? "Running…" : "Run Baseline"}
             </button>
-
-            <ReportExport payload={exportPayload}
-              disabledReason={loading ? "Wait for the rankings to finish." : !resultsCurrent && rows.length ? "Inputs changed. Run Baseline again before exporting." : undefined}
-              description="Export the displayed rankings and matchup settings." />
           </div>
 
         </div>
@@ -874,7 +880,7 @@ export default function MatchupPage() {
       <div className="card resultsCard">
         <div className="sectionTitle">
           <h2>Top recommendations</h2>
-          {resultsCurrent ? <span className="badge">{our} vs {opp} • {seasonSelectionLabel(season)} regular season</span> : null}
+          {resultsCurrent ? <span className="badge">{our} vs {opp} • {seasonSelectionLabel(season)}</span> : null}
         </div>
 
         {!loading && !resultsCurrent ? (
@@ -889,7 +895,7 @@ export default function MatchupPage() {
               </p>
             ) : null}
             <p className="muted" style={{ margin: "0 0 4px", fontSize: 12 }}>
-              Bars show the baseline&apos;s predicted points per possession; ML is the machine-learning prediction for the same matchup.
+              Bars show the baseline&apos;s predicted points per possession.
             </p>
 
             {/* Top-K bars */}
@@ -903,9 +909,6 @@ export default function MatchupPage() {
                       <div style={{ fontWeight: 900, fontSize: 12 }}>
                         {r.pppPred === null ? "Unranked" : `#${idx + 1}`} {playtypeName(r.playType)}
                         {topPicks.has(idx) ? <TopPickBadge tied={topTied} /> : null}
-                      </div>
-                      <div className="muted">
-                        league avg <span className="mono">{fmt(r.leagueRef, 3)}</span> <span className="mono">{fmtEdge(r.edge, 3)}</span> edge
                       </div>
                       <details className="scored">
                         <summary>How this was scored</summary>
@@ -924,93 +927,14 @@ export default function MatchupPage() {
                       </div>
                     )}
 
-                    <div className="mono">
-                      {fmt(r.pppPred, 3)}
-                      <div className="muted" style={{ fontSize: 11 }} data-testid="ml-ppp">ML {fmt(r.pppMl, 3)}</div>
-                    </div>
+                    <div className="mono">{fmt(r.pppPred, 3)}</div>
                   </div>
                 );
               })}
             </div>
 
-            {/* Court map (simple, coach-friendly) */}
-            <div style={{ marginTop: 14 }}>
-              <div className="sectionTitle">
-                <h2>Court map</h2>
-              </div>
-
-              <div className="grid2">
-                <div>
-                  <label>
-                    Play type
-                    <select
-                      className="input"
-                      value={vizPlayType}
-                      onChange={(e) => setVizPlayType(e.target.value)}
-                      disabled={!rows.length}
-                    >
-                      {rows.length ? (
-                        rows.map((rr) => (
-                          <option key={rr.playType} value={rr.playType}>
-                            {playtypeName(rr.playType)}
-                          </option>
-                        ))
-                      ) : (
-                        <option value="">Run baseline first…</option>
-                      )}
-                    </select>
-                  </label>
-
-                  <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
-                    <button className="btn" type="button" onClick={() => runViz()} disabled={!vizReady || vizLoading}>
-                      <Icon name="map" /> {vizLoading ? "Generating…" : "Generate map"}
-                    </button>
-
-                    <button
-                      className="btn"
-                      type="button"
-                      disabled={!vizReady}
-                      onClick={() => authenticatedDownload(getPdfUrlForPlayType(vizPlayType)).catch(e => setError(String(e)))}
-                    >
-                      <Icon name="pdf" /> Download court diagram
-                    </button>
-                  </div>
-
-                  {vizError ? <div className="error">{vizError}</div> : null}
-                  {mapNotice ? (
-                    <p className="muted">{mapNotice}</p>
-                  ) : currentViz?.caption ? (
-                    <p className="muted" style={{ marginTop: 10 }}>
-                      {currentViz.caption}
-                    </p>
-                  ) : null}
-                </div>
-
-                <div>
-                  {mapNotice ? null : !currentViz ? (
-                    <div
-                      style={{
-                        borderRadius: 14,
-                        border: "1px dashed rgba(15,23,42,0.18)",
-                        padding: 12,
-                        background: "rgba(255,255,255,0.7)",
-                      }}
-                    >
-                      <p className="muted" style={{ margin: 0 }}>
-                        No map yet. Generate a map for the selected play type.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="imgFrame">
-                      <img src={`data:image/png;base64,${currentViz.image_base64}`} alt={`Court map for ${playtypeName(vizPlayType)}`} />
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-
             {/* Details (kept for defense / trust, but not in the main coach flow) */}
-            <details style={{ marginTop: 14 }}>
+            <details style={{ marginTop: 12 }}>
               <summary style={{ cursor: "pointer", fontWeight: 900, color: "rgba(15,23,42,0.9)" }}>
                 Show details table
               </summary>
@@ -1030,7 +954,6 @@ export default function MatchupPage() {
                       <th>Edge</th>
                       <th>League avg</th>
                       <th>Pred PPP</th>
-                      <th>ML PPP</th>
                       <th>Our PPP (shrunk)</th>
                       <th>Opp Allowed (shrunk)</th>
                       <th>Gap</th>
@@ -1057,7 +980,6 @@ export default function MatchupPage() {
                           <td>{fmtEdge(r.edge, 3)}</td>
                           <td>{fmt(r.leagueRef, 3)}</td>
                           <td>{fmt(r.pppPred, 3)}</td>
-                          <td>{fmt(r.pppMl, 3)}</td>
                           <td>{fmt(r.pppOff, 3)}</td>
                           <td>{fmt(r.pppDef, 3)}</td>
                           <td>{fmt(r.pppGap, 3)}</td>
@@ -1081,14 +1003,77 @@ export default function MatchupPage() {
                 </table>
               </div>
             </details>
+
+            <div style={{ marginTop: 14 }}>
+              <ReportExport payload={exportPayload}
+                disabledReason={loading ? "Wait for the rankings to finish." : !resultsCurrent && rows.length ? "Inputs changed. Run Baseline again before exporting." : undefined}
+                description="Export the displayed rankings and matchup settings." />
+            </div>
           </>
         )}
       </div>
 
-      <SeasonSummary filters={summaryReady && parseSeasonSelection(season).length === 1 ? { season, our, opp, k, w_off: norm.wOff } : null}
-        unavailableReason={parseSeasonSelection(season).length > 1
-          ? "The season summary compares with one recorded season. Pick a single season to see it."
-          : "Run Baseline to see the summary for these rankings."} />
+      {/* Court map: its own section; the map appears under the buttons. */}
+      {resultsCurrent && !loading ? (
+        <div className="card">
+          <div className="sectionTitle">
+            <h2>Court map</h2>
+          </div>
+
+          <label>
+            Play type
+            <select
+              className="input"
+              value={vizPlayType}
+              onChange={(e) => setVizPlayType(e.target.value)}
+              disabled={!rows.length}
+            >
+              {rows.length ? (
+                rows.map((rr) => (
+                  <option key={rr.playType} value={rr.playType}>
+                    {playtypeName(rr.playType)}
+                  </option>
+                ))
+              ) : (
+                <option value="">Run baseline first…</option>
+              )}
+            </select>
+          </label>
+
+          <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
+            <button className="btn" type="button" onClick={() => runViz()} disabled={!vizReady || vizLoading}>
+              <Icon name="map" /> {vizLoading ? "Generating…" : "Generate map"}
+            </button>
+
+            <button
+              className="btn"
+              type="button"
+              disabled={!vizReady}
+              onClick={() => authenticatedDownload(getPdfUrlForPlayType(vizPlayType)).catch(e => setError(String(e)))}
+            >
+              <Icon name="pdf" /> Download court diagram
+            </button>
+          </div>
+
+          {vizError ? <div className="error">{vizError}</div> : null}
+          {mapNotice ? <p className="muted">{mapNotice}</p> : null}
+
+          {mapNotice ? null : !currentViz ? (
+            <p className="muted" style={{ marginTop: 12 }}>
+              No map yet. Generate a map for the selected play type.
+            </p>
+          ) : (
+            <div className="imgFrame" style={{ marginTop: 12, maxWidth: 640 }}>
+              <img src={`data:image/png;base64,${currentViz.image_base64}`} alt={`Court map for ${playtypeName(vizPlayType)}`} />
+            </div>
+          )}
+        </div>
+      ) : null}
+
+      {parseSeasonSelection(season).length > 1 ? null : (
+        <SeasonSummary filters={summaryReady ? { season, our, opp, k, w_off: norm.wOff } : null}
+          unavailableReason="Run Baseline to see the summary for these rankings." />
+      )}
 
       <details className="moreInfo">
         <summary>How these rankings work</summary>
