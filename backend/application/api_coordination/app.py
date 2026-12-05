@@ -784,6 +784,7 @@ def ml_statistical_analysis(
     n_splits: int = Query(5, ge=2, le=10),
     min_poss: int = Query(25, ge=0, le=200),
     refresh: bool = Query(False),
+    features_only: bool = Query(False),
 ) -> Dict[str, Any]:
     """Analyze the loaded play-type data using the requested folds and possession cutoff."""
     payload = compute_ml_analysis(
@@ -792,6 +793,7 @@ def ml_statistical_analysis(
         n_splits=int(n_splits),
         min_poss=int(min_poss),
         force_refresh=bool(refresh),
+        features_only=features_only,
     )
     return jsonable_encoder(payload)
 

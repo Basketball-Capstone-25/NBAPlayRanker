@@ -187,15 +187,16 @@ def compute_ml_analysis(
     n_splits: int = 5,
     min_poss: int = 25,
     force_refresh: bool = False,
+    features_only: bool = False,
 ) -> Dict[str, Any]:
     """Analyze qualified offensive play-type rows and reuse results for matching source data, possession cutoff and fold count."""
     global _CACHE
     input_signature = _analysis_signature(team_df, league_df)
 
-    if _CACHE and not force_refresh and _CACHE.n_splits == n_splits and _CACHE.min_poss == min_poss and _CACHE.input_signature == input_signature:
+    if _CACHE and not features_only and not force_refresh and _CACHE.n_splits == n_splits and _CACHE.min_poss == min_poss and _CACHE.input_signature == input_signature:
         return _CACHE.payload
 
-    if not force_refresh:
+    if not features_only and not force_refresh:
         disk_payload = _read_disk_cache(n_splits=n_splits, min_poss=min_poss, input_signature=input_signature)
         if disk_payload:
             _CACHE = _Cache(n_splits=n_splits, min_poss=min_poss, payload=disk_payload, input_signature=input_signature)
@@ -249,17 +250,22 @@ def compute_ml_analysis(
     n_unique_seasons = int(df["SEASON"].nunique())
     actual_splits = min(n_splits, n_unique_seasons)
 
+    summary = {
+        "dataset": dataset,
+        "eda": eda,
+        "correlations": correlations,
+        "target_feature_corr": target_corr,
+    }
     if actual_splits < 2:
+        summary["feature_selection"] = {
+            "correlation_filter": corr_prune,
+            "select_k_best": {"k": 0, "selected": [], "scores": []},
+            "rfe": {"selected": [], "ranking": []},
+        }
+        if features_only:
+            return summary
         payload = {
-            "dataset": dataset,
-            "eda": eda,
-            "correlations": correlations,
-            "target_feature_corr": target_corr,
-            "feature_selection": {
-                "correlation_filter": corr_prune,
-                "select_k_best": {"k": 0, "selected": [], "scores": []},
-                "rfe": {"selected": [], "ranking": []},
-            },
+            **summary,
             "model_selection": {
                 "tuning": {
                     "cv": "Not enough distinct seasons for GroupKFold tuning.",
@@ -277,8 +283,6 @@ def compute_ml_analysis(
         _CACHE = _Cache(n_splits=n_splits, min_poss=min_poss, payload=payload, input_signature=input_signature)
         return payload
 
-    gkf = GroupKFold(n_splits=actual_splits)
-
     skb = SelectKBest(score_func=f_regression, k=min(6, X.shape[1]))
     skb.fit(X, y)
     skb_scores = [{"feature": FEATURE_COLS[i], "score": float(skb.scores_[i])} for i in range(len(FEATURE_COLS))]
@@ -292,12 +296,17 @@ def compute_ml_analysis(
     rfe_selected = [FEATURE_COLS[i] for i, keep in enumerate(rfe.get_support()) if keep]
     rfe_ranking = [{"feature": FEATURE_COLS[i], "rank": int(rfe.ranking_[i])} for i in range(len(FEATURE_COLS))]
 
-    feature_selection = {
+    summary["feature_selection"] = {
         "correlation_filter": corr_prune,
         "select_k_best": {"k": int(skb.k), "selected": skb_selected, "scores": skb_scores},
         "rfe": {"selected": rfe_selected, "ranking": sorted(rfe_ranking, key=lambda r: r["rank"])},
     }
 
+    # The analyst's feature charts do not use model tuning scores.
+    if features_only:
+        return summary
+
+    gkf = GroupKFold(n_splits=actual_splits)
     model_features = corr_prune["kept"] if corr_prune.get("kept") else FEATURE_COLS
     X_m = df[model_features].to_numpy(dtype=float)
 
@@ -358,11 +367,7 @@ def compute_ml_analysis(
     }
 
     payload = {
-        "dataset": dataset,
-        "eda": eda,
-        "correlations": correlations,
-        "target_feature_corr": target_corr,
-        "feature_selection": feature_selection,
+        **summary,
         "model_selection": {
             "tuning": tuning,
             "notes": [

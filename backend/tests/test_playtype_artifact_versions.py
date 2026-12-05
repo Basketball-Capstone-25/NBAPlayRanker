@@ -62,3 +62,21 @@ def test_packaged_default_survives_other_settings_and_rejects_a_changed_dataset(
     assert analysis._read_disk_cache(5, 25, "source-2") is None
     cache.write_text("{")
     assert analysis._read_disk_cache(5, 25, "source-1") == {"value": "default"}
+
+
+def test_feature_analysis_on_a_cache_miss_uses_current_rows_without_model_tuning(tmp_path, monkeypatch):
+    from domain.baseline_recommendation import BaselineRecommender
+    from infrastructure.model_management.ml_models import DATA_CSV_PATH
+
+    tables = BaselineRecommender(str(DATA_CSV_PATH))
+    monkeypatch.setattr(analysis, "_CACHE", None)
+    monkeypatch.setattr(analysis, "ANALYSIS_CACHE_PATH", tmp_path / "cache.json")
+    monkeypatch.setattr(analysis.GridSearchCV, "fit", lambda *a, **kw: pytest.fail("unexpected model tuning"))
+    result = analysis.compute_ml_analysis(tables.team_df, tables.league_df, features_only=True)
+    stricter = analysis.compute_ml_analysis(tables.team_df, tables.league_df, min_poss=200, features_only=True)
+    assert stricter["dataset"]["rows_after_filters"] < result["dataset"]["rows_after_filters"]
+    assert sum(result["eda"]["hist_poss"]["counts"]) == result["dataset"]["rows_after_filters"]
+    assert result["feature_selection"]["rfe"]["selected"]
+    assert "model_selection" not in result
+    assert analysis._CACHE is None
+    assert not analysis.ANALYSIS_CACHE_PATH.exists()
