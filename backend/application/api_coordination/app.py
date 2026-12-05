@@ -43,6 +43,7 @@ from domain.baseline_recommendation.season_pooling import parse_seasons
 from domain.context_ml_recommendation import rank_ml_with_context
 from domain.shot_analysis import CLEAN_PARQUET, run_shot_model_cv, compute_shot_ml_analysis
 from domain.statistical_analysis import compute_ml_analysis
+from domain.statistical_analysis.ml_stat_analysis import load_api_analysis_tables
 from infrastructure.model_management import paired_t_test_rmse, run_cv_evaluation
 from infrastructure.model_management.ml_models import validate_prediction_provenance
 
@@ -150,9 +151,10 @@ def _normalize_shot_team_abbr(abbr: str) -> str:
 
 # Load baseline tables ONCE and reuse (fast for multi-user requests).
 try:
-    rec = BaselineRecommender(str(SYNERGY_CSV))
+    rec, packaged_analysis = load_api_analysis_tables(SYNERGY_CSV)
+    logger.info("Packaged full play-type analysis available: %s", packaged_analysis is not None)
 except (OSError, ValueError, KeyError) as exc:
-    rec = None
+    rec, packaged_analysis = None, None
     logger.error("Play-type data unavailable: %s (%s). Check /ready.", SYNERGY_CSV.name, type(exc).__name__)
 if rec is not None:
     app.include_router(create_topk_uplift_router(rec, SYNERGY_CSV))
@@ -794,6 +796,7 @@ def ml_statistical_analysis(
         min_poss=int(min_poss),
         force_refresh=bool(refresh),
         features_only=features_only,
+        packaged_default=packaged_analysis,
     )
     return jsonable_encoder(payload)
 

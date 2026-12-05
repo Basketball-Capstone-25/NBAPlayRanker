@@ -1,4 +1,4 @@
-"""Prepare the default Feature Analysis response with the same runtime and data as the API."""
+"""Prepare the full five-fold play-type analysis with the same data and code as the API."""
 
 from shutil import copyfile
 
@@ -17,6 +17,9 @@ def main() -> None:
     if analysis._read_cached_result(cache, 5, 25, signature) is None:
         raise RuntimeError("The default analysis did not match the packaged play-type data.")
     copyfile(cache, cache.with_name("ml_analysis_default.json"))
+    _, packaged = analysis.load_api_analysis_tables(DATA_CSV_PATH)
+    if packaged is None:
+        raise RuntimeError("The API could not verify the packaged default against the source CSV.")
 
 
 if __name__ == "__main__":

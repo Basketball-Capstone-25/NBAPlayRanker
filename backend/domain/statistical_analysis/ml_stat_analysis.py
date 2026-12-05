@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Any, Dict, List, Optional, Tuple
 import json
 import hashlib
@@ -9,6 +10,8 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+import scipy
+import sklearn
 
 from sklearn.ensemble import RandomForestRegressor, GradientBoostingRegressor
 from sklearn.feature_selection import RFE, SelectKBest, f_regression
@@ -17,6 +20,7 @@ from sklearn.model_selection import GroupKFold, GridSearchCV
 from sklearn.pipeline import Pipeline
 from sklearn.preprocessing import StandardScaler
 
+from domain.baseline_recommendation import baseline_recommender
 from infrastructure.model_management import FEATURE_COLS, TARGET_COL
 
 
@@ -32,6 +36,16 @@ _CACHE: Optional[_Cache] = None
 
 ANALYSIS_CACHE_PATH = Path(__file__).resolve().parents[2] / "data" / "cache" / "ml_analysis_cache.json"
 SCHEMA_VERSION = "ml_analysis_v3_regular_season"
+
+
+@lru_cache(maxsize=1)
+def _analysis_build_id() -> str:
+    """Identify the aggregation, analysis recipe and numerical libraries that produced a result."""
+    recipe = hashlib.sha256(Path(__file__).read_bytes())
+    recipe.update(Path(baseline_recommender.__file__).read_bytes())
+    recipe.update(json.dumps([FEATURE_COLS, TARGET_COL, np.__version__, pd.__version__,
+                              sklearn.__version__, scipy.__version__]).encode())
+    return recipe.hexdigest()
 
 
 def _analysis_signature(team_df: pd.DataFrame, league_df: pd.DataFrame) -> str:
@@ -54,26 +68,45 @@ def _read_disk_cache(n_splits: int, min_poss: int, input_signature: str) -> Opti
     return None
 
 
-def _read_cached_result(path: Path, n_splits: int, min_poss: int, input_signature: str) -> Optional[Dict[str, Any]]:
+def _read_record(path: Path, n_splits: int, min_poss: int) -> Optional[dict]:
     try:
-        if not path.exists():
-            return None
-
         raw = json.loads(path.read_text(encoding="utf-8"))
-
-        if raw.get("schema_version") != SCHEMA_VERSION:
-            return None
-        if raw.get("input_signature") != input_signature:
-            return None
-        if int(raw.get("n_splits", -1)) != int(n_splits):
-            return None
-        if int(raw.get("min_poss", -1)) != int(min_poss):
-            return None
-
-        payload = raw.get("payload")
-        return payload if isinstance(payload, dict) else None
-    except Exception:
+    except (OSError, UnicodeError, ValueError):
         return None
+    if not isinstance(raw, dict) or not isinstance(raw.get("payload"), dict):
+        return None
+    if (raw.get("schema_version"), raw.get("build_id"), raw.get("n_splits"), raw.get("min_poss")) != (
+        SCHEMA_VERSION, _analysis_build_id(), n_splits, min_poss
+    ):
+        return None
+    return raw
+
+
+def _read_cached_result(path: Path, n_splits: int, min_poss: int, input_signature: str) -> Optional[Dict[str, Any]]:
+    raw = _read_record(path, n_splits, min_poss)
+    return raw["payload"] if raw is not None and raw.get("input_signature") == input_signature else None
+
+
+def load_api_analysis_tables(csv: Path) -> Tuple[baseline_recommender.BaselineRecommender, Optional[_Cache]]:
+    """Bind the image default to the exact local tables when loading a verified CSV at startup."""
+    tables = baseline_recommender.BaselineRecommender(str(csv))
+    raw = _read_record(ANALYSIS_CACHE_PATH.with_name("ml_analysis_default.json"), 5, 25)
+    if raw is None:
+        return tables, None
+    payload = raw["payload"]
+    dataset = payload.get("dataset")
+    if not isinstance(dataset, dict) or not isinstance(payload.get("model_selection"), dict):
+        return tables, None
+    # Fresh tables were built here from these exact source bytes. Hardware may round a
+    # derived float differently. Bind once, before any caller can change either table.
+    origin = (dataset.get("dataset_version"), dataset.get("aggregation_version"),
+              dataset.get("season_phase"), dataset.get("min_poss_filter"))
+    if origin != (
+        tables.raw_df.attrs["dataset_version"], baseline_recommender.AGGREGATION_VERSION,
+        baseline_recommender.SEASON_PHASE, 25
+    ):
+        return tables, None
+    return tables, _Cache(5, 25, payload, _analysis_signature(tables.team_df, tables.league_df))
 
 
 def _write_disk_cache(n_splits: int, min_poss: int, payload: Dict[str, Any], input_signature: str) -> None:
@@ -83,6 +116,7 @@ def _write_disk_cache(n_splits: int, min_poss: int, payload: Dict[str, Any], inp
             json.dumps(
                 {
                     "schema_version": SCHEMA_VERSION,
+                    "build_id": _analysis_build_id(),
                     "input_signature": input_signature,
                     "n_splits": int(n_splits),
                     "min_poss": int(min_poss),
@@ -188,15 +222,17 @@ def compute_ml_analysis(
     min_poss: int = 25,
     force_refresh: bool = False,
     features_only: bool = False,
+    packaged_default: Optional[_Cache] = None,
 ) -> Dict[str, Any]:
     """Analyze qualified offensive play-type rows and reuse results for matching source data, possession cutoff and fold count."""
     global _CACHE
     input_signature = _analysis_signature(team_df, league_df)
 
-    if _CACHE and not features_only and not force_refresh and _CACHE.n_splits == n_splits and _CACHE.min_poss == min_poss and _CACHE.input_signature == input_signature:
-        return _CACHE.payload
-
     if not features_only and not force_refresh:
+        requested = (n_splits, min_poss, input_signature)
+        for entry in (_CACHE, packaged_default):
+            if entry is not None and (entry.n_splits, entry.min_poss, entry.input_signature) == requested:
+                return entry.payload
         disk_payload = _read_disk_cache(n_splits=n_splits, min_poss=min_poss, input_signature=input_signature)
         if disk_payload:
             _CACHE = _Cache(n_splits=n_splits, min_poss=min_poss, payload=disk_payload, input_signature=input_signature)
