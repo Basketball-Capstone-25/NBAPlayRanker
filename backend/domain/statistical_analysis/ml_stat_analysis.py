@@ -45,11 +45,21 @@ def _analysis_signature(team_df: pd.DataFrame, league_df: pd.DataFrame) -> str:
 
 
 def _read_disk_cache(n_splits: int, min_poss: int, input_signature: str) -> Optional[Dict[str, Any]]:
+    # A custom query can replace the runtime cache. The default packaged with
+    # the image stays available until it no longer matches the loaded tables.
+    for path in (ANALYSIS_CACHE_PATH, ANALYSIS_CACHE_PATH.with_name("ml_analysis_default.json")):
+        payload = _read_cached_result(path, n_splits, min_poss, input_signature)
+        if payload is not None:
+            return payload
+    return None
+
+
+def _read_cached_result(path: Path, n_splits: int, min_poss: int, input_signature: str) -> Optional[Dict[str, Any]]:
     try:
-        if not ANALYSIS_CACHE_PATH.exists():
+        if not path.exists():
             return None
 
-        raw = json.loads(ANALYSIS_CACHE_PATH.read_text(encoding="utf-8"))
+        raw = json.loads(path.read_text(encoding="utf-8"))
 
         if raw.get("schema_version") != SCHEMA_VERSION:
             return None

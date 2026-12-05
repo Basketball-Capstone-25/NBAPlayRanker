@@ -47,3 +47,18 @@ def test_disk_analysis_cache_rejects_wrong_source_or_legacy_schema(tmp_path, mon
     raw["schema_version"] = "ml_analysis_v2"
     path.write_text(json.dumps(raw))
     assert analysis._read_disk_cache(5, 25, "current-signature") is None
+
+
+def test_packaged_default_survives_other_settings_and_rejects_a_changed_dataset(tmp_path, monkeypatch):
+    cache = tmp_path / "ml_analysis_cache.json"
+    monkeypatch.setattr(analysis, "ANALYSIS_CACHE_PATH", cache)
+    analysis._write_disk_cache(5, 25, {"value": "default"}, "source-1")
+    cache.rename(tmp_path / "ml_analysis_default.json")
+    analysis._write_disk_cache(3, 50, {"value": "custom"}, "source-1")
+    assert analysis._read_disk_cache(3, 50, "source-1") == {"value": "custom"}
+    assert analysis._read_disk_cache(5, 25, "source-1") == {"value": "default"}
+    assert analysis._read_disk_cache(5, 26, "source-1") is None
+    assert analysis._read_disk_cache(4, 25, "source-1") is None
+    assert analysis._read_disk_cache(5, 25, "source-2") is None
+    cache.write_text("{")
+    assert analysis._read_disk_cache(5, 25, "source-1") == {"value": "default"}
