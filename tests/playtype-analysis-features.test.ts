@@ -8,6 +8,13 @@ vi.mock("../lib/supabase/client", () => ({
 describe("play-type correlation filter results", () => {
   afterEach(() => vi.unstubAllGlobals());
 
+  it("requests only the feature charts when the page opens", async () => {
+    const request = vi.fn(async () => Response.json({}));
+    vi.stubGlobal("fetch", request);
+    await fetchMlAnalysis({ featuresOnly: true });
+    expect(request.mock.calls[0]).toEqual(expect.arrayContaining([expect.stringContaining("features_only=true")]));
+  });
+
   it.each([
     { dropped: ["REL_LEAGUE", "FG_PCT"] },
     { removed: ["REL_LEAGUE", "FG_PCT"] },

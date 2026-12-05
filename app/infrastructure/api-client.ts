@@ -267,7 +267,7 @@ export type MlAnalysisResponse = {
   correlations: { labels: string[]; matrix: number[][] };
   target_feature_corr: Array<{ feature: string; corr: number; abs: number }>;
   feature_selection: any;
-  model_selection: any;
+  model_selection?: any;
 };
 
 // Types (Dataset2 / Shots Intelligence + Viz)
@@ -763,6 +763,7 @@ export async function fetchMlAnalysis(opts?: {
   nSplits?: number;
   minPoss?: number;
   refresh?: boolean;
+  featuresOnly?: boolean;
 }): Promise<MlAnalysisResponse> {
   const nSplits = opts?.nSplits ?? 5;
   const minPoss = opts?.minPoss ?? 25;
@@ -770,6 +771,7 @@ export async function fetchMlAnalysis(opts?: {
   const params = new URLSearchParams();
   params.set("n_splits", String(nSplits));
   params.set("min_poss", String(minPoss));
+  if (opts?.featuresOnly) params.set("features_only", "true");
   if (opts?.refresh) params.set("refresh", "true");
 
   const raw = await fetchJson<MlAnalysisResponse>(

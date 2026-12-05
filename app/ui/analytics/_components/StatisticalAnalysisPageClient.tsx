@@ -44,7 +44,7 @@ type MlAnalysisResponse = {
     select_k_best: { k: number; selected: string[]; scores: { feature: string; score: number }[] };
     rfe: { selected: string[]; ranking: { feature: string; rank: number }[] };
   };
-  model_selection: {
+  model_selection?: {
     tuning: Tuning;
   };
 };
@@ -256,7 +256,7 @@ export default function StatisticalAnalysisPage() {
     setLoading(true);
     setErr(null);
     try {
-      const res = await fetchMlAnalysis({ nSplits, minPoss });
+      const res = await fetchMlAnalysis({ nSplits, minPoss, featuresOnly: true });
       if (requestId !== reqIdRef.current) return;
       setData(res);
     } catch (e) {
