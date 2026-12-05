@@ -86,43 +86,6 @@ function corrBg(v: number) {
 
 type TabKey = "eda" | "correlations" | "selection";
 
-/** ===== session cache (fast load without backend) ===== */
-const CACHE_PREFIX = "statAnalysis:v2:";
-
-function makeCacheKey(nSplits: number, minPoss: number) {
-  return `${CACHE_PREFIX}nSplits=${nSplits}&minPoss=${minPoss}`;
-}
-
-type CachePayload = {
-  ts: number;
-  nSplits: number;
-  minPoss: number;
-  data: MlAnalysisResponse;
-};
-
-function readCache(nSplits: number, minPoss: number): CachePayload | null {
-  try {
-    const key = makeCacheKey(nSplits, minPoss);
-    const raw = sessionStorage.getItem(key);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as CachePayload;
-    if (!parsed?.data?.dataset?.target_col) return null;
-    return parsed;
-  } catch {
-    return null;
-  }
-}
-
-function writeCache(payload: CachePayload) {
-  try {
-    const key = makeCacheKey(payload.nSplits, payload.minPoss);
-    sessionStorage.setItem(key, JSON.stringify(payload));
-  } catch {
-    // ignore quota / serialization failures
-  }
-}
-
-
 /**
  * MiniHistogram
  * -------------
@@ -276,7 +239,7 @@ export function TuningComparison({ tuning, loading }: { tuning?: Tuning; loading
   </section>;
 }
 
-/** Reuses analysis for the same fold count and possession cutoff so changing views does not require another backend run. */
+/** The API checks the loaded dataset before reusing an analysis result. */
 export default function StatisticalAnalysisPage() {
   const [tab, setTab] = useState<TabKey>("eda");
 
@@ -284,22 +247,18 @@ export default function StatisticalAnalysisPage() {
   const nSplits = 5;
   const minPoss = 25;
   const [data, setData] = useState<MlAnalysisResponse | null>(null);
-  const [cacheTs, setCacheTs] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const reqIdRef = useRef(0);
 
-  const runAnalysis = useCallback(async (refresh = false) => {
+  const runAnalysis = useCallback(async () => {
     const requestId = ++reqIdRef.current;
     setLoading(true);
     setErr(null);
     try {
-      const res = await fetchMlAnalysis({ nSplits, minPoss, refresh });
+      const res = await fetchMlAnalysis({ nSplits, minPoss });
       if (requestId !== reqIdRef.current) return;
-      const ts = Date.now();
       setData(res);
-      setCacheTs(ts);
-      writeCache({ ts, nSplits, minPoss, data: res });
     } catch (e) {
       if (requestId === reqIdRef.current) {
         setErr(e instanceof Error ? e.message : "Could not load this analysis.");
@@ -310,20 +269,11 @@ export default function StatisticalAnalysisPage() {
   }, [nSplits, minPoss]);
 
   useEffect(() => {
-    const cached = readCache(nSplits, minPoss);
-    setData(cached?.data ?? null);
-    setCacheTs(cached?.ts ?? null);
-    setErr(null);
-    setLoading(!cached);
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    if (!cached) {
-      timer = setTimeout(() => runAnalysis(), 600);
-    }
+    void runAnalysis();
     return () => {
-      clearTimeout(timer);
       reqIdRef.current++;
     };
-  }, [nSplits, minPoss, runAnalysis]);
+  }, [runAnalysis]);
 
   const topTargetCorr = useMemo(() => {
     const rows = data?.target_feature_corr ?? [];
