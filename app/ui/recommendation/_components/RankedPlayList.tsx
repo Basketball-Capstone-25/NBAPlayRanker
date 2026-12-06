@@ -9,6 +9,7 @@ import React from "react";
 import TopPickCall from "../../_shared/components/TopPickCall";
 import TopPickBadge from "../../_shared/components/TopPickBadge";
 import styles from "./RankedPlayList.module.css";
+import PlaytypeAnimation from "./PlaytypeAnimation";
 
 export type RankedPlay = {
   playType: string;
@@ -89,6 +90,7 @@ export default function RankedPlayList({
               ) : null}
               {stageLabel(play) ? <div className={styles.stages} data-testid="stages">{stageLabel(play)}</div> : null}
               <div className={styles.reason}>{play.reason}</div>
+              <PlaytypeAnimation playType={play.playType} />
             </div>
             <div className={styles.ppp}>
               {Number.isFinite(play.ppp) ? play.ppp.toFixed(2) : "—"}
