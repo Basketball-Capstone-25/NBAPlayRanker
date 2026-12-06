@@ -17,15 +17,15 @@ export function hasPlaytypeAnimation(playType: string): boolean {
 }
 
 /** Collapsed link under a play card that opens the play's court sequence; renders nothing for other plays.
- * `compact` shows the court alone, for narrow cards. */
+ * `compact` keeps it narrow for the #1 play card. */
 export default function PlaytypeAnimation({ playType, compact = false }: { playType: string; compact?: boolean }) {
   if (!hasPlaytypeAnimation(playType)) return null;
   const name = playtypeName(playType);
   return (
     <details className="moreInfo" data-testid="play-animation" style={{ marginTop: 8 }}>
       <summary>See how {name} is run</summary>
-      <div style={{ display: "grid", gap: 8, marginTop: 8, maxWidth: compact ? 380 : 860 }}>
-        <img src={compact ? `/playtype-animations/${playType}-court.gif` : `/playtype-animations/${playType}.gif`}
+      <div style={{ display: "grid", gap: 8, marginTop: 8, maxWidth: compact ? 260 : 380 }}>
+        <img src={`/playtype-animations/${playType}.gif`}
           alt={`Animated sequence of a ${name} play on the court`} loading="lazy" style={{ width: "100%", height: "auto" }} />
       </div>
     </details>

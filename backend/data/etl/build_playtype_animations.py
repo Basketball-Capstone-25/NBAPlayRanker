@@ -3,8 +3,7 @@
 Run from the repository root:  python backend/data/etl/build_playtype_animations.py
 
 Each play type gets a looping GIF, public/playtype-animations/<PLAY_TYPE>.gif: a simplified
-sequence on the SportyPy NBA court with its steps, plus <PLAY_TYPE>-court.gif, the court alone
-for narrow cards. The movement is hand-scripted to explain the play;
+sequence on the SportyPy NBA court. The movement is hand-scripted to explain the play;
 it is not tracking data or model output.
 """
 from __future__ import annotations
@@ -23,7 +22,7 @@ ROOT = Path(__file__).resolve().parents[3]
 OUT = ROOT / "public" / "playtype-animations"
 
 FPS = 15
-BLUE, RED, BALL, INK, MUTED = "#1f4e9c", "#c0392b", "#f08a24", "#1d2433", "#6b7588"
+BLUE, RED, BALL, INK = "#1f4e9c", "#c0392b", "#f08a24", "#1d2433"
 HOOP = (41.75, 0.0)          # SportyPy offense basket: x toward the baseline, y across the court
 
 
@@ -70,15 +69,6 @@ def grab(fig) -> Image.Image:
 # Court sequence (SportyPy)
 # ---------------------------------------------------------------------------
 PNR_HANDLER = {
-    "title": "Pick-and-Roll Ball Handler",
-    "steps": [
-        "Ball handler brings it up; his defender is in front",
-        "A teammate sets a screen on that defender",
-        "Handler drives off the screen; defender is stuck behind it",
-        "Screener rolls to the rim and pulls the big defender back",
-        "Handler finishes: pull-up, floater or layup (or hits the roller)",
-    ],
-    "step_times": [0.0, 1.5, 3.2, 4.8, 6.6],
     "duration": 10.0,
     "shot": (6.8, 7.8),          # release and arrival times
     "shooter": "1",
@@ -98,15 +88,6 @@ PNR_HANDLER = {
 
 
 PNR_ROLL_MAN = {
-    "title": "Pick-and-Roll Roll Man",
-    "steps": [
-        "Ball handler brings it up; a big comes up to screen",
-        "The big sets the screen on the handler's defender",
-        "Handler attacks and draws both defenders",
-        "Screener rolls hard to the rim behind the defence",
-        "Handler passes to the roller for a layup or dunk",
-    ],
-    "step_times": [0.0, 1.5, 3.2, 4.8, 6.0],
     "duration": 10.0,
     "handler": "1",
     "shooter": "5",
@@ -127,14 +108,6 @@ PNR_ROLL_MAN = {
 }
 
 SPOT_UP = {
-    "title": "Spot-Up",
-    "steps": [
-        "Ball handler attacks the defence off the dribble",
-        "The corner defender leaves his man to help on the drive",
-        "Handler kicks the ball out to the open corner",
-        "Shooter catches with feet set and shoots before the closeout",
-    ],
-    "step_times": [0.0, 1.5, 3.6, 4.6],
     "duration": 9.0,
     "handler": "1",
     "shooter": "2",
@@ -154,18 +127,14 @@ SPOT_UP = {
 
 
 def build_court_animation(spec: dict, path: Path) -> None:
-    fig = plt.figure(figsize=(11.5, 4.6), dpi=100, facecolor="white")
-    ax = fig.add_axes([0.0, 0.0, 0.33, 1.0])
+    fig = plt.figure(figsize=(3.8, 4.6), dpi=100, facecolor="white")
+    ax = fig.add_axes([0.0, 0.0, 1.0, 1.0])
     NBACourt().draw(ax=ax, display_range="offense")
     ax.set_xlim(13.5, 48.5)
     ax.set_ylim(-26.5, 26.5)
     ax.set_aspect("equal")
     ax.axis("off")
     ax.set_title("")
-    txt = fig.add_axes([0.355, 0.04, 0.635, 0.92])
-    txt.axis("off")
-    txt.set_xlim(0, 1)
-    txt.set_ylim(0, 1)
 
     frames, dynamic = [], []
     for k in range(int(spec["duration"] * FPS)):
@@ -221,25 +190,9 @@ def build_court_animation(spec: dict, path: Path) -> None:
             add(ax.text(HOOP[0] - 5, HOOP[1] - 6, "Score", fontsize=11, weight="bold", color=INK, ha="center",
                         zorder=80, bbox=dict(fc="white", ec="none", pad=1.5)))
 
-        active = sum(t >= s for s in spec["step_times"]) - 1
-        add(txt.text(0, 0.97, f"Play type: {spec['title']}", fontsize=18, weight="bold", color=INK, va="top"))
-        add(txt.text(0, 0.84, "How the possession is created · illustrative sequence, not tracking data",
-                     fontsize=11, color=MUTED, va="top"))
-        y = 0.68
-        for i, step in enumerate(spec["steps"]):
-            color = BLUE if i == active else (INK if i < active else "#c3c9d4")
-            add(txt.text(0.018, y - 0.025, str(i + 1), color="white", fontsize=10, weight="bold", ha="center",
-                         va="center", bbox=dict(boxstyle="circle,pad=0.3", fc=color, ec="none")))
-            add(txt.text(0.05, y, step, fontsize=13.5, color=color, va="top", weight="bold" if i == active else "normal"))
-            y -= 0.125
-        add(txt.text(0, 0.0, "Blue = our team · Red = opponent · Court drawn with SportyPy",
-                     fontsize=10.5, color=MUTED, va="bottom", style="italic"))
         frames.append(grab(fig))
     plt.close(fig)
     to_gif(frames, path)
-    # Court-only crop for narrow cards, such as the #1 play card on Game context.
-    court_px = int(0.33 * frames[0].width)
-    to_gif([f.crop((0, 0, court_px, f.height)) for f in frames], path.with_name(f"{path.stem}-court.gif"))
 
 
 PLAYS = {   # play type key -> court sequence
