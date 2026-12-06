@@ -68,6 +68,10 @@
   color: #0b6bcb;
 }
 
+.edgeGain {
+  color: #15803d;
+}
+
 @media (max-width: 720px) {
   .play {
     grid-template-columns: 44px 1fr;

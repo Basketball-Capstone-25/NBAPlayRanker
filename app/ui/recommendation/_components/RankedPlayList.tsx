@@ -29,12 +29,18 @@ export function shotLabel(shot: NonNullable<RankedPlay["shots"]>[number]): strin
   return `${name} ${Math.round(shot.make_prob * 100)}%`;
 }
 
-/** One string, e.g. "league avg 1.13 +0.05 edge", so it renders as a single text node. */
-function edgeLabel(play: RankedPlay): string {
+/** "league avg 1.13 +0.05 edge", with a positive edge in green to show the gain. */
+function EdgeLine({ play }: { play: RankedPlay }) {
   const edge = Number(play.edge);
   const league = Number(play.leagueRef);
   const signed = `${edge >= 0 ? "+" : ""}${edge.toFixed(2)}`;
-  return Number.isFinite(league) ? `league avg ${league.toFixed(2)} ${signed} edge` : `${signed} edge`;
+  const gain = Number(edge.toFixed(2)) > 0;
+  return (
+    <span className={styles.edge}>
+      {Number.isFinite(league) ? `league avg ${league.toFixed(2)} ` : null}
+      <span className={gain ? styles.edgeGain : undefined} data-testid="edge-value" data-gain={gain}>{`${signed} edge`}</span>
+    </span>
+  );
 }
 
 /** Large ranked list: rank, call on #1, play name, best shot zone, best shots and expected PPP. */
@@ -84,7 +90,7 @@ export default function RankedPlayList({
             <div className={styles.ppp}>
               {Number.isFinite(play.ppp) ? play.ppp.toFixed(2) : "—"}
               <span className={styles.pppLabel}>expected PPP</span>
-              {Number.isFinite(play.edge) ? <span className={styles.edge}>{edgeLabel(play)}</span> : null}
+              {Number.isFinite(play.edge) ? <EdgeLine play={play} /> : null}
             </div>
           </li>
         );
