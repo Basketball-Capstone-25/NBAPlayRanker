@@ -10,6 +10,7 @@ import ReportExport from "../../_shared/components/ReportExport";
 import SeasonMultiSelect from "../../_shared/components/SeasonMultiSelect";
 import { linkedSeasons, seasonSelectionLabel } from "../../../domain/season-selection";
 import RankedPlayList, { shotLabel } from "./RankedPlayList";
+import PlaytypeAnimation from "./PlaytypeAnimation";
 import VoiceSituationButton from "./VoiceSituationButton";
 import PlayerMadeShotsPanel from "./PlayerMadeShotsPanel";
 import type { SituationField, VoiceSituation } from "../../../domain/voice-situation";
@@ -1057,6 +1058,7 @@ function ContextInner() {
                   <span className="muted" style={{ fontSize: 13 }}>
                     This play leads in most matchups, so it stays here and the list focuses on the next best options.
                   </span>
+                  <PlaytypeAnimation playType={displayRows[0].playType} compact />
                   {topTied ? (
                     <span className="muted" style={{ fontSize: 12 }} data-testid="top-pick-tie">
                       Tied with {[...topPicks].slice(1).map((i) => displayRows[i].playType).join(", ")} on expected PPP.
