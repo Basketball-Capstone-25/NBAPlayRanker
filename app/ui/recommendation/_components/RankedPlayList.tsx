@@ -33,9 +33,10 @@ export function stageLabel(play: RankedPlay): string {
   return `Stage 1 ML ${play.stage1Ppp!.toFixed(3)} x Stage 2 situation ${play.contextMult!.toFixed(3)} = ${play.ppp.toFixed(3)}`;
 }
 
-/** "Layup (2) 61% · 1.22 pts": one shot option. */
+/** "Layup 61%": one shot option and its make chance. Threes are marked so a 2 and a 3 of the same type stay apart. */
 export function shotLabel(shot: NonNullable<RankedPlay["shots"]>[number]): string {
-  return `${shot.shot_type} (${shot.points}) ${Math.round(shot.make_prob * 100)}% · ${shot.expected_points.toFixed(2)} pts`;
+  const name = shot.points === 3 ? `3PT ${shot.shot_type}` : shot.shot_type;
+  return `${name} ${Math.round(shot.make_prob * 100)}%`;
 }
 
 /** One string, e.g. "league avg 1.13 +0.05 edge", so it renders as a single text node. */

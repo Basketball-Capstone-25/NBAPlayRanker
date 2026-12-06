@@ -82,7 +82,8 @@ describe("stacked model details", () => {
               { shot_type: "Pullup", points: 3, make_prob: 0.33, expected_points: 0.99, change_vs_usual: -0.05 }] };
     const html = renderToStaticMarkup(<RankedPlayList plays={[play]} current topPicks={new Set([0])} />);
     expect(html).toContain("Stage 1 ML 1.074 x Stage 2 situation 0.976 = 1.048");
-    expect(html).toContain("Layup (2) 61% · 1.22 pts");
-    expect(html).toContain("Pullup (3) 33% · 0.99 pts");
+    expect(html).toContain("Layup 61%");
+    expect(html).toContain("3PT Pullup 33%");
+    expect(html).not.toContain("pts");
   });
 });
