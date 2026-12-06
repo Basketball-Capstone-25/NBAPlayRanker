@@ -47,12 +47,6 @@
   color: #0b6bcb;
 }
 
-.reason {
-  font-size: 18px;
-  color: rgba(15, 23, 42, 0.75);
-  margin-top: 4px;
-}
-
 .ppp {
   font-size: 28px;
   font-weight: 900;
@@ -87,7 +81,7 @@
   }
 }
 
-/* SCRUM-991: the shot model's best shots and the two model stages. */
+/* SCRUM-991: the shot model's best shots. */
 .shots {
   display: flex;
   flex-wrap: wrap;
@@ -110,11 +104,4 @@
   background: #e8f1ff;
   border-color: #0b6bcb;
   color: #0b4a8f;
-}
-
-.stages {
-  margin-top: 6px;
-  font-size: 14px;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  color: rgba(15, 23, 42, 0.7);
 }

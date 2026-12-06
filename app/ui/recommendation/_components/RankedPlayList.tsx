@@ -2,7 +2,7 @@
 
 // UI Layer — Context ML ranked plays in one large, readable list (SCRUM-795).
 // Same look as the retired Quick-Call screen: big rank, a direct call on #1,
-// the play, its best shot zone, a one-line reason and expected PPP.
+// the play, its best shot zone, its best shots and expected PPP.
 // SCRUM-978: under each PPP, the league average and the edge it adds up from.
 
 import React from "react";
@@ -19,19 +19,9 @@ export type RankedPlay = {
   /** League average PPP for the play type, with the same offence/defence weights. */
   leagueRef?: number;
   shotZone?: string;
-  reason: string;
-  /** Stage 1 (ML play-type PPP) and Stage 2 (shot model situation multiplier), SCRUM-991. */
-  stage1Ppp?: number;
-  contextMult?: number;
   /** Best shots for this play in the situation, from the shot model. */
   shots?: readonly { shot_type: string; points: number; make_prob: number; expected_points: number; change_vs_usual: number }[];
 };
-
-/** "ML 1.08 x 0.97 situation = 1.05": how the two stages combine for one play. */
-export function stageLabel(play: RankedPlay): string {
-  if (!Number.isFinite(play.stage1Ppp) || !Number.isFinite(play.contextMult)) return "";
-  return `Stage 1 ML ${play.stage1Ppp!.toFixed(3)} x Stage 2 situation ${play.contextMult!.toFixed(3)} = ${play.ppp.toFixed(3)}`;
-}
 
 /** "Layup 61%": one shot option and its make chance. Threes are marked so a 2 and a 3 of the same type stay apart. */
 export function shotLabel(shot: NonNullable<RankedPlay["shots"]>[number]): string {
@@ -47,7 +37,7 @@ function edgeLabel(play: RankedPlay): string {
   return Number.isFinite(league) ? `league avg ${league.toFixed(2)} ${signed} edge` : `${signed} edge`;
 }
 
-/** Large ranked list: rank, call on #1, play name, best shot zone, reason and expected PPP. */
+/** Large ranked list: rank, call on #1, play name, best shot zone, best shots and expected PPP. */
 export default function RankedPlayList({
   plays,
   current,
@@ -89,8 +79,6 @@ export default function RankedPlayList({
                   ))}
                 </div>
               ) : null}
-              {stageLabel(play) ? <div className={styles.stages} data-testid="stages">{stageLabel(play)}</div> : null}
-              <div className={styles.reason}>{play.reason}</div>
               <PlaytypeAnimation playType={play.playType} />
             </div>
             <div className={styles.ppp}>

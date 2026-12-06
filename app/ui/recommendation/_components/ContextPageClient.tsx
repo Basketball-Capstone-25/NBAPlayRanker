@@ -17,7 +17,7 @@ import type { SituationField, VoiceSituation } from "../../../domain/voice-situa
 import { topPickIndexes } from "../../../domain/top-pick";
 import { useAccountTeam } from "../../_shared/useAccountTeam";
 import { contextReport, resultKey } from "../../../infrastructure/report-export";
-import { contextReason, type ContextRow } from "../../../domain/context-analysis";
+import { type ContextRow } from "../../../domain/context-analysis";
 
 type MetaOptions = {
   seasons: string[];
@@ -1032,9 +1032,6 @@ function ContextInner() {
                     edge: r.edge_display,
                     leagueRef: r.leagueRef,
                     shotZone: r.shotZone,
-                    reason: contextReason(Number(r.deltaPPP_display), r.contextLabel),
-                    stage1Ppp: r.mlPPP,
-                    contextMult: r.contextMult,
                     shots: r.shotOptions,
                   }))}
                   current={resultsCurrent}
