@@ -9,6 +9,7 @@ import { LatestRequest } from "../../../infrastructure/latest-request";
 import ReportExport from "../../_shared/components/ReportExport";
 import SeasonMultiSelect from "../../_shared/components/SeasonMultiSelect";
 import { linkedSeasons, seasonSelectionLabel } from "../../../domain/season-selection";
+import CoachPageHelp from "../../_shared/components/CoachPageHelp";
 import RankedPlayList, { shotLabel } from "./RankedPlayList";
 import PlaytypeAnimation from "./PlaytypeAnimation";
 import VoiceSituationButton from "./VoiceSituationButton";
@@ -830,7 +831,7 @@ function ContextInner() {
       {/* Header */}
       <div className="hero">
         <h1>Find the right play for this moment</h1>
-        <p className="sub">Choose a matchup, add the score and clock, then compare your options.</p>
+        <CoachPageHelp>Choose the teams, then enter the score margin, quarter and time left. Run the ranking to compare which plays to call in that situation.</CoachPageHelp>
 
         <div className="presetRow">
           {CLUTCH_PRESETS.map((p) => (

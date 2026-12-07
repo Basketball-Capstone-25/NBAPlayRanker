@@ -1,3 +1,4 @@
+import React from "react";
 import styles from "./coach-page-help.module.css";
 
 export default function CoachPageHelp({ children }: { children: string }) {

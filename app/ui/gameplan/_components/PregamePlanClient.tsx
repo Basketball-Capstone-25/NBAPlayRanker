@@ -5,6 +5,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import styles from "./PregamePlan.module.css";
+import CoachPageHelp from "../../_shared/components/CoachPageHelp";
 import SeasonMultiSelect from "../../_shared/components/SeasonMultiSelect";
 import PlayerMadeShotsPanel from "../../recommendation/_components/PlayerMadeShotsPanel";
 import { contextRank, fetchMetaOptions, recommendationSeasonsOf, type MetaOptions } from "../../../services/recommendation";
@@ -105,7 +106,7 @@ export default function PregamePlanClient() {
       <header className={`${styles.hero} ${styles.noPrint}`}>
         <p className={styles.eyebrow}>Coach workspace · Pre-game</p>
         <h1>Build your pre-game plan</h1>
-        <p>Pick the matchup and get a one-page plan: what to run, where they are weak, what they like to run, and where your players score against them. For in-game calls, use Game context.</p>
+        <CoachPageHelp>Choose your team and opponent to see which plays to practise and where their defense gives up points.</CoachPageHelp>
       </header>
 
       <section className={`${styles.inputs} ${styles.noPrint}`}>
