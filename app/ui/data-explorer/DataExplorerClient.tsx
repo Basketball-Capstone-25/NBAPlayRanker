@@ -551,7 +551,7 @@ export default function DataExplorerClient({ initialDataset = "synergy" }: { ini
             </button>
 
             <button className="btn" type="button" onClick={exportCsv} disabled={!season || loading || exporting || synergyBlocked} aria-busy={exporting}>
-              <ExportIcon />{exporting ? "Exporting…" : "Export CSV"}
+              <ExportIcon />{exporting ? "Exporting…" : "Export play-type rows (CSV)"}
             </button>
           </div>
         </div>

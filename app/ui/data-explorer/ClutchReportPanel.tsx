@@ -146,10 +146,10 @@ export function ClutchActions({ downloading, onDownload, downloadError = "" }: {
     <>
     <div style={{ display: "flex", gap: 10, flexWrap: "wrap", alignItems: "center" }}>
       <button className="btn btn--secondary" type="button" disabled={!!downloading} onClick={() => onDownload("pdf")}>
-        <ExportIcon />{downloading === "pdf" ? "Preparing PDF…" : "Export PDF"}
+        <ExportIcon />{downloading === "pdf" ? "Preparing PDF…" : "Export clutch report (PDF)"}
       </button>
       <button className="btn btn--secondary" type="button" disabled={!!downloading} onClick={() => onDownload("csv")}>
-        <ExportIcon />{downloading === "csv" ? "Preparing CSV…" : "Export CSV"}
+        <ExportIcon />{downloading === "csv" ? "Preparing CSV…" : "Export clutch report (CSV)"}
       </button>
     </div>
     {downloadError ? <p role="alert" style={{ fontSize: 13 }}>{downloadError}</p> : null}

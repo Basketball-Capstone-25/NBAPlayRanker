@@ -269,10 +269,10 @@ export default function ShotDataExplorer({ initialQuery = null, onOpenOther, ref
         </div>
         <div className={styles.actions}>
           <button className={styles.button} type="button" disabled={!canExport} onClick={() => void exportFile("csv")}>
-            <ExportIcon />{exporting === "csv" ? "Exporting shots…" : "Export CSV"}
+            <ExportIcon />{exporting === "csv" ? "Exporting shots…" : "Export matching shots (CSV)"}
           </button>
           <button className={styles.button} type="button" disabled={!canExport} onClick={() => void exportFile("json")}>
-            <ExportIcon />{exporting === "json" ? "Exporting shots…" : "Export JSON"}
+            <ExportIcon />{exporting === "json" ? "Exporting shots…" : "Export matching shots (JSON)"}
           </button>
         </div>
       </div>

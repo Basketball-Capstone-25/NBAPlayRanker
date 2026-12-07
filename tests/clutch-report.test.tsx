@@ -125,8 +125,8 @@ describe("clutch report display", () => {
 
   it("offers PDF and CSV downloads without a coach link", () => {
     const html = renderToStaticMarkup(<ClutchActions filters={filters} downloading="" onDownload={() => {}} />);
-    expect(html).toContain("Export PDF");
-    expect(html).toContain("Export CSV");
+    expect(html).toContain("Export clutch report (PDF)");
+    expect(html).toContain("Export clutch report (CSV)");
     expect(html).not.toContain("Copy coach link");
     expect(html).not.toContain("For a coach account");
     expect(html).not.toContain('href="/context');
@@ -138,7 +138,7 @@ describe("clutch report display", () => {
     );
     expect(failed).toContain('role="alert"');
     expect(failed).toContain("Sign in to download this file.");
-    expect(failed.indexOf("Export CSV")).toBeLessThan(failed.indexOf("Sign in to download this file."));
+    expect(failed.indexOf("Export clutch report (CSV)")).toBeLessThan(failed.indexOf("Sign in to download this file."));
     const ok = renderToStaticMarkup(<ClutchActions filters={filters} downloading="" onDownload={() => {}} />);
     expect(ok).not.toContain('role="alert"');
   });
