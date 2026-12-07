@@ -119,12 +119,11 @@ export async function middleware(request: NextRequest) {
     return NextResponse.redirect(url);
   }
 
-  if (matchesRoute(path, coachOnly) && role !== "coach") {
-    return NextResponse.redirect(new URL(defaultPathForRole(role), request.url));
-  }
-
-  if (matchesRoute(path, analystOnly) && role !== "analyst") {
-    return NextResponse.redirect(new URL(defaultPathForRole(role), request.url));
+  const wrongWorkspace = role === "coach" ? matchesRoute(path, analystOnly) : matchesRoute(path, coachOnly);
+  if (wrongWorkspace) {
+    const url = new URL(defaultPathForRole(role), request.url);
+    url.searchParams.set("access", "wrong-workspace");
+    return NextResponse.redirect(url);
   }
 
   return response;

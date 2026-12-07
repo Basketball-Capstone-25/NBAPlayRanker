@@ -52,7 +52,7 @@ describe("Analyst access control in middleware", () => {
 
     expect(res.status).toBeGreaterThanOrEqual(300);
     expect(res.status).toBeLessThan(400);
-    expect(res.headers.get("location")).toContain("/matchup-dashboard");
+    expect(res.headers.get("location")).toBe("http://localhost:3000/matchup-dashboard?access=wrong-workspace");
   });
 
   it("redirects unauthenticated user to /login with next", async () => {

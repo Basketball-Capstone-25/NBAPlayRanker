@@ -28,6 +28,13 @@ describe("Coach access control in middleware", () => {
     process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = "test-key";
   });
 
+  it("explains the redirect when an analyst opens a coach route", async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: "a1" } } });
+    mockSingle.mockResolvedValue({ data: { role: "analyst" } });
+    const res = await middleware(new NextRequest("http://localhost:3000/context"));
+    expect(res.headers.get("location")).toBe("http://localhost:3000/data-explorer?access=wrong-workspace");
+  });
+
   it("redirects signed-in coach from auth page to /matchup-dashboard", async () => {
     mockGetUser.mockResolvedValue({
       data: { user: { id: "c1", user_metadata: { role: "coach" } } },
