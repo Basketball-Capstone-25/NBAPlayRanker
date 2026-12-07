@@ -8,6 +8,7 @@ import { fetchPlaytypeDashboard } from "../../../services/playtype-dashboard";
 import { DashboardRequest, emptyDashboard, selectDashboard, withRequestDeadline, type DashboardState } from "../../../infrastructure/playtype-dashboard";
 import { playtypeName, type DashboardFilters, type PlaytypeDashboard } from "../../../domain/playtype-dashboard";
 import { UsageEfficiencyChart, OpponentDefenseChart, signed } from "./PlaytypeCharts";
+import CoachPageHelp from "../../_shared/components/CoachPageHelp";
 import LeagueComparisonPanel from "./LeagueComparisonPanel";
 import SeasonTrendPanel from "./SeasonTrendPanel";
 import TeamComparisonPanel from "./TeamComparisonPanel";
@@ -148,7 +149,9 @@ export default function MatchupDashboardClient() {
 
   return <div className={styles.page}>
     <header className={styles.header}><div><span className={styles.kicker}>Coach workspace · Regular season</span>
-      <h1>Matchup dashboard</h1><p>Find a strength, spot a concern, and decide what to review before the next game.</p></div>
+      <h1>Matchup dashboard</h1>
+      <CoachPageHelp>Choose a season, your team and an opponent. Compare the plays you run with the ones their defense struggles to stop, then pick one to practise.</CoachPageHelp>
+    </div>
     </header>
     {metaError ? <div className={styles.card} role="alert"><p>{metaError}</p><button className={styles.button} onClick={() => setMetaAttempt(x => x + 1)}>Retry team list</button></div>
       : !meta ? <div className={styles.card} role="status">Loading teams and seasons…</div> : <>

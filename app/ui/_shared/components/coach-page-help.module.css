@@ -1,0 +1,13 @@
+.help {
+  max-width: 64ch;
+  font-size: 0.9rem;
+}
+
+.help summary {
+  width: fit-content;
+  min-height: 44px;
+  padding-block: 11px;
+  box-sizing: border-box;
+  color: #513397;
+  font-weight: 600;
+}
