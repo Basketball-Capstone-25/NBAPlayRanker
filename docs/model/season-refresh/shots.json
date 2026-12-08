@@ -1,0 +1,406 @@
+{
+  "season": "2026-27",
+  "refreshed_at": "2026-12-07T23:53:27+00:00",
+  "copied": [
+    "cache/shots_canonical.parquet",
+    "cache/shots_canonical.parquet.source.json",
+    "shots_agg.parquet",
+    "shots_agg.parquet.source.json",
+    "shots_agg_league.parquet",
+    "shots_agg_league.parquet.source.json",
+    "shots_clean.parquet",
+    "shots_clean.parquet.source.json"
+  ],
+  "seasons": [
+    {
+      "source": "play_by_play_2021.parquet",
+      "raw_events": 545461,
+      "excluded_non_regular_playoff_events": 3387,
+      "shot_rows": 205739,
+      "unknown_attempt_value_rows": 25037,
+      "quality": {
+        "rows": 205739,
+        "invalid_participant_rows": 0,
+        "self_opponent_rows": 0,
+        "unsupported_team_rows": 0,
+        "incomplete_game_groups": 0,
+        "missing_margin_rows": 0,
+        "location_conflict_rows": 0,
+        "geometry_only_zone_rows": 25037,
+        "valid_attribution": true
+      },
+      "sample_checks": 100,
+      "source_quarantine": {
+        "reason": "Field-goal event score does not match the preceding event plus its awarded points; whole game quarantined without guessing which event is correct.",
+        "games": [],
+        "excluded_games": 0,
+        "excluded_shots": 0,
+        "inconsistent_shot_events": 0
+      }
+    },
+    {
+      "source": "play_by_play_2022.parquet",
+      "raw_events": 617779,
+      "excluded_non_regular_playoff_events": 3331,
+      "shot_rows": 230939,
+      "unknown_attempt_value_rows": 28932,
+      "quality": {
+        "rows": 230939,
+        "invalid_participant_rows": 0,
+        "self_opponent_rows": 0,
+        "unsupported_team_rows": 0,
+        "incomplete_game_groups": 0,
+        "missing_margin_rows": 0,
+        "location_conflict_rows": 1,
+        "geometry_only_zone_rows": 28932,
+        "valid_attribution": true
+      },
+      "sample_checks": 100,
+      "source_quarantine": {
+        "reason": "Field-goal event score does not match the preceding event plus its awarded points; whole game quarantined without guessing which event is correct.",
+        "games": [
+          {
+            "game_id": "401359840",
+            "shot_rows": 184,
+            "inconsistent_event_ids": [
+              "40135984046",
+              "40135984048",
+              "401359840137",
+              "401359840147",
+              "401359840149"
+            ]
+          },
+          {
+            "game_id": "401360543",
+            "shot_rows": 164,
+            "inconsistent_event_ids": [
+              "401360543621"
+            ]
+          }
+        ],
+        "excluded_games": 2,
+        "excluded_shots": 348,
+        "inconsistent_shot_events": 6
+      }
+    },
+    {
+      "source": "play_by_play_2023.parquet",
+      "raw_events": 620855,
+      "excluded_non_regular_playoff_events": 3331,
+      "shot_rows": 231108,
+      "unknown_attempt_value_rows": 28447,
+      "quality": {
+        "rows": 231108,
+        "invalid_participant_rows": 0,
+        "self_opponent_rows": 0,
+        "unsupported_team_rows": 0,
+        "incomplete_game_groups": 0,
+        "missing_margin_rows": 0,
+        "location_conflict_rows": 4,
+        "geometry_only_zone_rows": 28447,
+        "valid_attribution": true
+      },
+      "sample_checks": 100,
+      "source_quarantine": {
+        "reason": "Field-goal event score does not match the preceding event plus its awarded points; whole game quarantined without guessing which event is correct.",
+        "games": [
+          {
+            "game_id": "401468281",
+            "shot_rows": 164,
+            "inconsistent_event_ids": [
+              "4014682819",
+              "40146828149",
+              "401468281647"
+            ]
+          },
+          {
+            "game_id": "401468511",
+            "shot_rows": 181,
+            "inconsistent_event_ids": [
+              "401468511538"
+            ]
+          },
+          {
+            "game_id": "401469149",
+            "shot_rows": 174,
+            "inconsistent_event_ids": [
+              "401469149121",
+              "401469149149",
+              "401469149156",
+              "401469149158",
+              "401469149160",
+              "401469149191"
+            ]
+          },
+          {
+            "game_id": "401469200",
+            "shot_rows": 185,
+            "inconsistent_event_ids": [
+              "40146920027",
+              "40146920096",
+              "401469200247",
+              "401469200292",
+              "401469200270",
+              "401469200249",
+              "401469200281",
+              "401469200254",
+              "401469200260",
+              "401469200263",
+              "401469200271",
+              "401469200369",
+              "401469200282",
+              "401469200286",
+              "401469200511",
+              "401469200545",
+              "401469200604"
+            ]
+          }
+        ],
+        "excluded_games": 4,
+        "excluded_shots": 704,
+        "inconsistent_shot_events": 27
+      }
+    },
+    {
+      "source": "play_by_play_2024.parquet",
+      "raw_events": 614447,
+      "excluded_non_regular_playoff_events": 3283,
+      "shot_rows": 231614,
+      "unknown_attempt_value_rows": 27790,
+      "quality": {
+        "rows": 231614,
+        "invalid_participant_rows": 0,
+        "self_opponent_rows": 0,
+        "unsupported_team_rows": 0,
+        "incomplete_game_groups": 0,
+        "missing_margin_rows": 0,
+        "location_conflict_rows": 0,
+        "geometry_only_zone_rows": 27790,
+        "valid_attribution": true
+      },
+      "sample_checks": 100,
+      "source_quarantine": {
+        "reason": "Field-goal event score does not match the preceding event plus its awarded points; whole game quarantined without guessing which event is correct.",
+        "games": [
+          {
+            "game_id": "401584717",
+            "shot_rows": 186,
+            "inconsistent_event_ids": [
+              "401584717208",
+              "401584717212",
+              "401584717362",
+              "401584717445",
+              "401584717467"
+            ]
+          },
+          {
+            "game_id": "401585387",
+            "shot_rows": 177,
+            "inconsistent_event_ids": [
+              "40158538722"
+            ]
+          },
+          {
+            "game_id": "401585411",
+            "shot_rows": 180,
+            "inconsistent_event_ids": [
+              "401585411152",
+              "401585411158",
+              "401585411159",
+              "401585411173",
+              "401585411620",
+              "401585411703"
+            ]
+          },
+          {
+            "game_id": "401585412",
+            "shot_rows": 180,
+            "inconsistent_event_ids": [
+              "401585412683",
+              "401585412690"
+            ]
+          },
+          {
+            "game_id": "401585413",
+            "shot_rows": 189,
+            "inconsistent_event_ids": [
+              "401585413524",
+              "401585413528",
+              "401585413532",
+              "401585413567",
+              "401585413586",
+              "401585413589"
+            ]
+          },
+          {
+            "game_id": "401616465",
+            "shot_rows": 184,
+            "inconsistent_event_ids": [
+              "40161646532",
+              "40161646567",
+              "40161646534",
+              "40161646569",
+              "40161646538",
+              "40161646573",
+              "40161646575",
+              "40161646543",
+              "40161646577"
+            ]
+          }
+        ],
+        "excluded_games": 6,
+        "excluded_shots": 1096,
+        "inconsistent_shot_events": 29
+      }
+    },
+    {
+      "source": "play_by_play_2025.parquet",
+      "raw_events": 624997,
+      "excluded_non_regular_playoff_events": 3251,
+      "shot_rows": 233890,
+      "unknown_attempt_value_rows": 0,
+      "quality": {
+        "rows": 233890,
+        "invalid_participant_rows": 0,
+        "self_opponent_rows": 0,
+        "unsupported_team_rows": 0,
+        "incomplete_game_groups": 0,
+        "missing_margin_rows": 0,
+        "location_conflict_rows": 3,
+        "geometry_only_zone_rows": 0,
+        "valid_attribution": true
+      },
+      "sample_checks": 100,
+      "source_quarantine": {
+        "reason": "Field-goal event score does not match the preceding event plus its awarded points; whole game quarantined without guessing which event is correct.",
+        "games": [
+          {
+            "game_id": "401704805",
+            "shot_rows": 181,
+            "inconsistent_event_ids": [
+              "401704805697",
+              "401704805454",
+              "401704805578",
+              "401704805580",
+              "401704805582",
+              "401704805758",
+              "401704805600",
+              "401704805710",
+              "401704805712"
+            ]
+          }
+        ],
+        "excluded_games": 1,
+        "excluded_shots": 181,
+        "inconsistent_shot_events": 9
+      }
+    },
+    {
+      "source": "play_by_play_2026.parquet",
+      "raw_events": 642472,
+      "excluded_non_regular_playoff_events": 3511,
+      "shot_rows": 234638,
+      "unknown_attempt_value_rows": 0,
+      "quality": {
+        "rows": 234638,
+        "invalid_participant_rows": 0,
+        "self_opponent_rows": 0,
+        "unsupported_team_rows": 0,
+        "incomplete_game_groups": 0,
+        "missing_margin_rows": 0,
+        "location_conflict_rows": 2,
+        "geometry_only_zone_rows": 0,
+        "valid_attribution": true
+      },
+      "sample_checks": 100,
+      "source_quarantine": {
+        "reason": "Field-goal event score does not match the preceding event plus its awarded points; whole game quarantined without guessing which event is correct.",
+        "games": [
+          {
+            "game_id": "401810087",
+            "shot_rows": 177,
+            "inconsistent_event_ids": [
+              "401810087370",
+              "401810087375",
+              "401810087380",
+              "401810087386",
+              "401810087408",
+              "401810087422",
+              "401810087417",
+              "401810087426",
+              "401810087428",
+              "401810087437",
+              "401810087439",
+              "401810087446",
+              "401810087470",
+              "401810087453",
+              "401810087455",
+              "401810087464",
+              "401810087479",
+              "401810087484",
+              "401810087487",
+              "401810087552",
+              "401810087573",
+              "401810087578",
+              "401810087582",
+              "401810087643",
+              "401810087647",
+              "401810087649",
+              "401810087652",
+              "401810087662",
+              "401810087684",
+              "401810087707"
+            ]
+          }
+        ],
+        "excluded_games": 1,
+        "excluded_shots": 177,
+        "inconsistent_shot_events": 30
+      }
+    },
+    {
+      "source": "play_by_play_2027.parquet",
+      "raw_events": 166165,
+      "excluded_non_regular_playoff_events": 0,
+      "shot_rows": 59229,
+      "unknown_attempt_value_rows": 0,
+      "quality": {
+        "rows": 59229,
+        "invalid_participant_rows": 0,
+        "self_opponent_rows": 0,
+        "unsupported_team_rows": 0,
+        "incomplete_game_groups": 0,
+        "missing_margin_rows": 0,
+        "location_conflict_rows": 0,
+        "geometry_only_zone_rows": 0,
+        "valid_attribution": true
+      },
+      "sample_checks": 100,
+      "source_quarantine": {
+        "reason": "Field-goal event score does not match the preceding event plus its awarded points; whole game quarantined without guessing which event is correct.",
+        "games": [],
+        "excluded_games": 0,
+        "excluded_shots": 0,
+        "inconsistent_shot_events": 0
+      }
+    }
+  ],
+  "quality": {
+    "rows": 1427157,
+    "invalid_participant_rows": 0,
+    "self_opponent_rows": 0,
+    "unsupported_team_rows": 0,
+    "incomplete_game_groups": 0,
+    "missing_margin_rows": 0,
+    "location_conflict_rows": 10,
+    "geometry_only_zone_rows": 110206,
+    "valid_attribution": true
+  },
+  "quality_exclusions": {
+    "score_inconsistent_games": 14,
+    "score_inconsistent_shots": 2506,
+    "location_conflict_rows": 10,
+    "geometry_only_zone_rows": 110206,
+    "unknown_attempt_values": 110206
+  }
+}
