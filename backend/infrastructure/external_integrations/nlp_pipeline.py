@@ -8,6 +8,9 @@ Goals:
   and surface structured hints that the parser/recommender can consume.
 
 Notes:
+- The basketball vocabulary and the clock, score and period patterns come from
+  nlp_lexicon.json (through nlp_synonyms and nlp_lexicon), so this module holds
+  no word lists of its own.
 - This module is intentionally import-safe. If the spaCy English model is not
   installed, it falls back to `spacy.blank("en")` so the backend still runs.
 - NLTK WordNet is optional. If the corpus is unavailable, synonym expansion
@@ -17,8 +20,7 @@ Notes:
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-import re
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
 
 import nltk
 from nltk.stem import PorterStemmer
@@ -30,176 +32,41 @@ from spacy.pipeline import EntityRuler
 from spacy.tokens import Doc
 
 try:
-    from nltk.corpus import wordnet as wn
+    from .nlp_lexicon import SPACY_MODEL, compile_pattern, section  # type: ignore
+    from .nlp_synonyms import (  # type: ignore
+        CANONICAL_SYNONYMS,
+        TERM_ENTITY_LABELS as ENTITY_LABELS,
+        canonicalize_term,
+        expand_synonyms,
+        normalize_basketball_text,
+        wordnet_available,
+    )
+    from .nlp_text_utils import dedupe_keep_order, num_from_token  # type: ignore
 except Exception:  # pragma: no cover
-    wn = None  # type: ignore
+    from nlp_lexicon import SPACY_MODEL, compile_pattern, section
+    from nlp_synonyms import (
+        CANONICAL_SYNONYMS,
+        TERM_ENTITY_LABELS as ENTITY_LABELS,
+        canonicalize_term,
+        expand_synonyms,
+        normalize_basketball_text,
+        wordnet_available,
+    )
+    from nlp_text_utils import dedupe_keep_order, num_from_token
 
-
-# ---------------------------------------------------------------------
-# Shared vocabulary
-# ---------------------------------------------------------------------
 
 STEMMER = PorterStemmer()
 PIPELINE_VERSION = "1.0.0"
-DEFAULT_SPACY_MODEL = "en_core_web_sm"
+DEFAULT_SPACY_MODEL = SPACY_MODEL
 
-_WS_RE = re.compile(r"\s+")
-_SCORE_PAIR_RE = re.compile(r"\b(?P<our>\d{2,3})\s*(?:-|/|to)\s*(?P<opp>\d{2,3})\b")
-_MARGIN_DOWN_RE = re.compile(
-    r"\b(?:down|trailing|behind)\s*(?:by\s*)?(?P<n>\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b"
-)
-_MARGIN_UP_RE = re.compile(
-    r"\b(?:up|leading|ahead)\s*(?:by\s*)?(?P<n>\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b"
-)
-_TIME_MMSS_RE = re.compile(r"\b(?P<mm>\d{1,2})\s*:\s*(?P<ss>\d{2})\b")
-_SHOT_CLOCK_RE = re.compile(
-    r"\b(?:(?P<a>\d{1,2})\s*(?:on|left\s+on)?\s+the\s+shot\s+clock|shot\s+clock\s+(?:at|is|under)?\s*(?P<b>\d{1,2})|(?P<c>\d{1,2})\s+to\s+shoot)\b"
-)
-_WORD_NUMBERS = {
-    "zero": 0,
-    "one": 1,
-    "two": 2,
-    "three": 3,
-    "four": 4,
-    "five": 5,
-    "six": 6,
-    "seven": 7,
-    "eight": 8,
-    "nine": 9,
-    "ten": 10,
-    "eleven": 11,
-    "twelve": 12,
-}
-
-# Custom basketball lexicon used for normalization + synonym handling.
-CANONICAL_SYNONYMS: Dict[str, Tuple[str, ...]] = {
-    "after_timeout": ("after timeout", "out of timeout", "after the timeout", "ato"),
-    "slob": ("slob", "sideline out of bounds", "sideline oob"),
-    "blob": ("blob", "baseline out of bounds", "baseline oob"),
-    "advance_ball": ("advance the ball", "advanced it", "frontcourt advance"),
-    "quick2": (
-        "quick 2",
-        "quick two",
-        "fast 2",
-        "fast two",
-        "get a quick 2",
-        "get a quick two",
-        "need a quick 2",
-        "need a quick two",
-    ),
-    "need3": (
-        "need a 3",
-        "need 3",
-        "need three",
-        "need a three",
-        "hunt a 3",
-        "hunt three",
-        "look for a 3",
-        "look for three",
-        "clean 3",
-        "clean three",
-    ),
-    "must_score": ("must score", "have to score", "need a bucket", "need points"),
-    "last_shot": ("last shot", "hold for one", "hold for the last shot", "play for the last shot"),
-    "safe": ("protect the ball", "take care of it", "no turnovers", "safe possession", "value the ball"),
-    "stop": ("need a stop", "get a stop", "must get a stop", "defensive stop"),
-    "no_three": (
-        "no three",
-        "take away the three",
-        "take away the 3",
-        "run them off the line",
-        "dont give up a 3",
-        "don't give up a 3",
-    ),
-    "foul_game": ("foul game", "give foul", "foul up 3", "up 3 foul", "take the foul"),
-    "two_for_one": ("2 for 1", "2-for-1", "two for one"),
-    "switch": ("switch", "switching", "switch everything", "switching everything", "switch-heavy"),
-    "drop": ("drop", "drop coverage"),
-    "hedge": ("hedge", "hard hedge", "show"),
-    "blitz": ("blitz", "trap the ball", "trapping the ball", "send two"),
-    "ice": ("ice", "down the side pick and roll"),
-    "under": ("go under", "under the screen", "duck under"),
-    "top_lock": ("top lock", "top-lock", "deny the handoff", "deny the catch"),
-    "zone_2_3": ("2-3 zone", "2 3 zone", "2-3"),
-    "zone_3_2": ("3-2 zone", "3 2 zone", "3-2"),
-    "zone_1_3_1": ("1-3-1", "1 3 1", "1-3-1 zone"),
-    "box_and_1": ("box and 1", "box-and-1", "box and one"),
-    "matchup_zone": ("matchup zone", "match up zone"),
-    "push": ("push", "run", "run out", "early offense", "pace up", "play fast", "get out and run"),
-    "slow": ("slow", "slow it down", "burn clock", "milk clock", "walk it up", "use clock"),
-    "ball_screen": (
-        "pick and roll",
-        "pick-and-roll",
-        "pnr",
-        "p&r",
-        "ball screen",
-        "high screen",
-        "drag screen",
-        "ghost screen",
-        "slip screen",
-        "screen and roll",
-    ),
-    "handoff": ("handoff", "hand off", "dho", "zoom action", "pistol"),
-    "post_up": ("post up", "post-up", "post touch", "throw it inside", "seal inside", "duck in"),
-    "isolation": ("iso", "isolation", "clear out", "empty side iso"),
-    "spot_up": ("spot up", "spot-up", "catch and shoot", "corner three", "slot three", "kick out three"),
-    "off_screen": ("off screen", "off-screen", "stagger", "flare", "pin down", "elevator", "hammer"),
-    "cut": ("cut", "back cut", "45 cut", "dive", "slip cut"),
-    "transition": ("transition", "early offense", "run out", "hit ahead"),
-}
-
-ENTITY_LABELS: Dict[str, str] = {
-    "quick2": "NEED",
-    "need3": "NEED",
-    "must_score": "NEED",
-    "last_shot": "NEED",
-    "safe": "NEED",
-    "stop": "NEED",
-    "no_three": "NEED",
-    "foul_game": "NEED",
-    "two_for_one": "NEED",
-    "after_timeout": "SPECIAL_SITUATION",
-    "slob": "SPECIAL_SITUATION",
-    "blob": "SPECIAL_SITUATION",
-    "advance_ball": "SPECIAL_SITUATION",
-    "switch": "DEFENSE_STYLE",
-    "drop": "DEFENSE_STYLE",
-    "hedge": "DEFENSE_STYLE",
-    "blitz": "DEFENSE_STYLE",
-    "ice": "DEFENSE_STYLE",
-    "under": "DEFENSE_STYLE",
-    "top_lock": "DEFENSE_STYLE",
-    "zone_2_3": "DEFENSE_STYLE",
-    "zone_3_2": "DEFENSE_STYLE",
-    "zone_1_3_1": "DEFENSE_STYLE",
-    "box_and_1": "DEFENSE_STYLE",
-    "matchup_zone": "DEFENSE_STYLE",
-    "push": "PACE_INTENT",
-    "slow": "PACE_INTENT",
-    "ball_screen": "PLAY_FAMILY",
-    "handoff": "PLAY_FAMILY",
-    "post_up": "PLAY_FAMILY",
-    "isolation": "PLAY_FAMILY",
-    "spot_up": "PLAY_FAMILY",
-    "off_screen": "PLAY_FAMILY",
-    "cut": "PLAY_FAMILY",
-    "transition": "PLAY_FAMILY",
-}
-
-PERIOD_PATTERNS: Tuple[Tuple[str, str], ...] = (
-    ("5", r"\b(?:ot|overtime|extra\s+time)\b"),
-    ("4", r"\b(?:q\s*4|4(?:th)?\s*(?:q|quarter)|fourth\s+quarter|late\s+fourth|late\s+game|end\s+of\s+game)\b"),
-    ("3", r"\b(?:q\s*3|3(?:rd)?\s*(?:q|quarter)|third\s+quarter)\b"),
-    ("2", r"\b(?:q\s*2|2(?:nd)?\s*(?:q|quarter)|second\s+quarter)\b"),
-    ("1", r"\b(?:q\s*1|1(?:st)?\s*(?:q|quarter)|first\s+quarter)\b"),
-)
-
-CANONICAL_LOOKUP: Dict[str, str] = {}
-for canonical, variants in CANONICAL_SYNONYMS.items():
-    CANONICAL_LOOKUP[canonical] = canonical
-    for variant in variants:
-        CANONICAL_LOOKUP[variant.lower()] = canonical
-
+# Clock, score and period patterns shared with the parser (see nlp_lexicon.json).
+_PERIOD_RULES: List[Tuple[int, str]] = [(int(p), str(rx)) for p, rx in section("period")["patterns"]]
+_TIME_MMSS_RE = compile_pattern(section("game_clock")["mm_ss"])
+_SHOT_CLOCK_RES = [compile_pattern(rx) for rx in section("shot_clock")["patterns"]]
+_SHOT_CLOCK_MAX = int(section("shot_clock")["max"])
+_MARGIN_DOWN_RE = compile_pattern(section("score_margin")["down"])
+_MARGIN_UP_RE = compile_pattern(section("score_margin")["up"])
+_SCORE_PAIR_RE = compile_pattern(section("score_margin")["score_pair"])
 
 # ---------------------------------------------------------------------
 # Data classes
@@ -245,90 +112,6 @@ class NLPPipelineResult:
 # ---------------------------------------------------------------------
 # Helpers
 # ---------------------------------------------------------------------
-
-def _clean_space(text: str) -> str:
-    return _WS_RE.sub(" ", (text or "").strip())
-
-
-def _num_from_token(token: str) -> Optional[int]:
-    t = (token or "").strip().lower()
-    if not t:
-        return None
-    if t.isdigit():
-        return int(t)
-    return _WORD_NUMBERS.get(t)
-
-
-def _dedupe_keep_order(values: Iterable[str]) -> List[str]:
-    out: List[str] = []
-    seen: Set[str] = set()
-    for value in values:
-        if not value:
-            continue
-        if value in seen:
-            continue
-        out.append(value)
-        seen.add(value)
-    return out
-
-
-def _safe_wordnet_synonyms(term: str) -> List[str]:
-    if wn is None:
-        return []
-    try:
-        synonyms: Set[str] = set()
-        for synset in wn.synsets(term):
-            for lemma in synset.lemma_names():
-                candidate = lemma.replace("_", " ").lower().strip()
-                if candidate:
-                    synonyms.add(candidate)
-        return sorted(synonyms)
-    except Exception:
-        return []
-
-
-def canonicalize_term(term: str) -> str:
-    """Look up a basketball alias, keeping the lowercased input when it has no entry."""
-    if not term:
-        return ""
-    lowered = term.strip().lower()
-    return CANONICAL_LOOKUP.get(lowered, lowered)
-
-
-def expand_synonyms(term: str) -> List[str]:
-    """Return the preferred term first, followed by distinct basketball and optional WordNet synonyms."""
-    canonical = canonicalize_term(term)
-    custom = list(CANONICAL_SYNONYMS.get(canonical, ()))
-    wordnet_terms = _safe_wordnet_synonyms(term)
-    return _dedupe_keep_order([canonical, *custom, *wordnet_terms])
-
-
-def normalize_basketball_text(text: str) -> str:
-    """Standardize punctuation and coaching shorthand before token and phrase matching."""
-    normalized = _clean_space(
-        (text or "")
-        .replace("—", "-")
-        .replace("–", "-")
-        .replace("’", "'")
-        .replace("“", '"')
-        .replace("”", '"')
-        .lower()
-    )
-
-    # Replace longer phrases first so short aliases do not partially rewrite text.
-    replacement_pairs: List[Tuple[str, str]] = []
-    for canonical, variants in CANONICAL_SYNONYMS.items():
-        for variant in variants:
-            replacement_pairs.append((variant.lower(), canonical))
-    replacement_pairs.sort(key=lambda x: len(x[0]), reverse=True)
-
-    for variant, canonical in replacement_pairs:
-        pattern = re.compile(rf"(?<!\w){re.escape(variant)}(?!\w)")
-        normalized = pattern.sub(canonical, normalized)
-
-    normalized = _clean_space(normalized)
-    return normalized
-
 
 def _build_entity_patterns() -> List[Dict[str, Any]]:
     patterns: List[Dict[str, Any]] = []
@@ -394,7 +177,7 @@ class BasketballNLPPipeline:
         for match_id, start, end in matches:
             label = self._nlp.vocab.strings[match_id]
             grouped.setdefault(label, []).append(doc[start:end].text)
-        return {k: _dedupe_keep_order(v) for k, v in grouped.items()}
+        return {k: dedupe_keep_order(v) for k, v in grouped.items()}
 
     def _collect_entities(self, doc: Doc, normalized_text: str) -> List[NLPEntityInfo]:
         entities: List[NLPEntityInfo] = []
@@ -421,10 +204,10 @@ class BasketballNLPPipeline:
             _push(ent.label_, ent.text, ent.start_char, ent.end_char, canonical, "spacy_entity_ruler")
 
         # Supplemental numeric + temporal extraction stays deterministic and transparent.
-        for period_value, pattern in PERIOD_PATTERNS:
-            m = re.search(pattern, normalized_text)
+        for period_value, pattern in _PERIOD_RULES:
+            m = compile_pattern(pattern).search(normalized_text)
             if m:
-                _push("PERIOD", m.group(0), m.start(), m.end(), period_value, "regex_support")
+                _push("PERIOD", m.group(0), m.start(), m.end(), str(period_value), "regex_support")
                 break
 
         m = _TIME_MMSS_RE.search(normalized_text)
@@ -435,23 +218,21 @@ class BasketballNLPPipeline:
                 total_seconds = mm * 60 + ss
                 _push("GAME_CLOCK", m.group(0), m.start(), m.end(), str(total_seconds), "regex_support")
 
-        m = _SHOT_CLOCK_RE.search(normalized_text)
-        if m:
-            raw = m.group("a") or m.group("b") or m.group("c")
-            if raw is not None:
-                shot_clock = int(raw)
-                if 0 <= shot_clock <= 24:
-                    _push("SHOT_CLOCK", m.group(0), m.start(), m.end(), str(shot_clock), "regex_support")
+        for shot_clock_re in _SHOT_CLOCK_RES:
+            m = shot_clock_re.search(normalized_text)
+            if m and 0 <= int(m.group("s")) <= _SHOT_CLOCK_MAX:
+                _push("SHOT_CLOCK", m.group(0), m.start(), m.end(), str(int(m.group("s"))), "regex_support")
+                break
 
         m = _MARGIN_DOWN_RE.search(normalized_text)
         if m:
-            n = _num_from_token(m.group("n"))
+            n = num_from_token(m.group("n"))
             if n is not None:
                 _push("SCORE_MARGIN", m.group(0), m.start(), m.end(), str(-abs(n)), "regex_support")
         else:
             m = _MARGIN_UP_RE.search(normalized_text)
             if m:
-                n = _num_from_token(m.group("n"))
+                n = num_from_token(m.group("n"))
                 if n is not None:
                     _push("SCORE_MARGIN", m.group(0), m.start(), m.end(), str(abs(n)), "regex_support")
 
@@ -522,7 +303,7 @@ class BasketballNLPPipeline:
                 hints["score_state"] = value
 
         for key in ("needs", "defense_styles", "special_situations", "play_families", "pace_intents"):
-            hints[key] = _dedupe_keep_order([str(v) for v in hints[key]])
+            hints[key] = dedupe_keep_order([str(v) for v in hints[key]])
 
         # Convenience booleans for downstream parser/recommender wiring.
         for need in hints["needs"]:
@@ -533,7 +314,7 @@ class BasketballNLPPipeline:
             hints[f"vs_{style}"] = True
         for family in hints["play_families"]:
             hints.setdefault("preferred_play_families", []).append(family)
-        hints["preferred_play_families"] = _dedupe_keep_order(hints.get("preferred_play_families", []))
+        hints["preferred_play_families"] = dedupe_keep_order(hints.get("preferred_play_families", []))
 
         return hints
 
@@ -566,7 +347,7 @@ class BasketballNLPPipeline:
             "spacy_model_loaded": self._nlp.meta.get("basketball_loaded_model", self.model_name),
             "spacy_pipe_names": list(self._nlp.pipe_names),
             "nltk_version": getattr(nltk, "__version__", None),
-            "wordnet_available": bool(_safe_wordnet_synonyms("fast")) if wn is not None else False,
+            "wordnet_available": wordnet_available(),
             "token_count": len(tokens),
             "sentence_count": sum(1 for _ in doc.sents),
         }
@@ -590,7 +371,7 @@ class BasketballNLPPipeline:
             "spacy_model_loaded": self._nlp.meta.get("basketball_loaded_model", self.model_name),
             "spacy_pipe_names": list(self._nlp.pipe_names),
             "nltk_version": getattr(nltk, "__version__", None),
-            "wordnet_available": bool(_safe_wordnet_synonyms("fast")) if wn is not None else False,
+            "wordnet_available": wordnet_available(),
         }
 
 
