@@ -38,7 +38,6 @@ Important design choices:
 from pathlib import Path
 import logging
 import os
-import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 import numpy as np
@@ -49,29 +48,13 @@ from domain.baseline_recommendation.baseline_recommender import validate_rank_by
 from domain.baseline_recommendation.season_pooling import parse_seasons, pool_seasons, pooled_label
 from infrastructure.data_access.dataset_metadata import read_versioned_csv
 
-try:
-    from infrastructure.external_integrations.nlp_reasoning import infer_play_family_from_name
-except Exception:  # pragma: no cover
-
-        def infer_play_family_from_name(play_name: str) -> Optional[str]:
-            name = (play_name or "").strip().lower().replace("_", " ").replace("-", " ")
-            if not name:
-                return None
-            alias_map = {
-                "ball_screen": ["pick", "pnr", "ball screen", "drag", "ghost", "slip"],
-                "handoff": ["handoff", "hand off", "dho", "zoom", "pistol"],
-                "post_up": ["post", "duck in", "seal"],
-                "isolation": ["iso", "isolation", "clear out"],
-                "spot_up": ["spot up", "catch and shoot", "kick out", "corner three"],
-                "off_screen": ["off screen", "stagger", "flare", "pin down", "elevator", "hammer"],
-                "cut": ["cut", "back cut", "45 cut", "dive"],
-                "transition": ["transition", "early offense", "hit ahead", "run out", "push"],
-            }
-            for family, aliases in alias_map.items():
-                for alias in aliases:
-                    if alias in name:
-                        return family
-            return None
+from infrastructure.external_integrations.nlp_reasoning import infer_play_family_from_name
+from infrastructure.external_integrations.nlp_taxonomy import (
+    parse_period,
+    parse_score_margin,
+    parse_time_remaining_seconds,
+)
+from infrastructure.external_integrations.nlp_text_utils import clamp, dedupe_keep_order, normalize_prompt, safe_float
 
 
 # ---------------------------------------------------------------------
@@ -121,60 +104,9 @@ FAMILIES: Tuple[str, ...] = (
 # Parsing guardrails / validation helpers
 # ---------------------------------------------------------------------
 
-_WORD_NUMBERS = {
-    "zero": 0,
-    "one": 1,
-    "two": 2,
-    "three": 3,
-    "four": 4,
-    "five": 5,
-    "six": 6,
-    "seven": 7,
-    "eight": 8,
-    "nine": 9,
-    "ten": 10,
-}
-
-_MARGIN_DOWN_RE = re.compile(
-    r"\b(?:down|trailing|behind)\s*(?:by\s*)?(?P<n>\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b",
-    flags=re.IGNORECASE,
-)
-_MARGIN_UP_RE = re.compile(
-    r"\b(?:up|leading|ahead)\s*(?:by\s*)?(?P<n>\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b",
-    flags=re.IGNORECASE,
-)
-_MARGIN_TIED_RE = re.compile(r"\b(?:tie|tied|even)\b", flags=re.IGNORECASE)
-
-_PERIOD_PATTERNS: Tuple[Tuple[int, re.Pattern[str]], ...] = (
-    (5, re.compile(r"\b(?:ot|overtime)\b", flags=re.IGNORECASE)),
-    (4, re.compile(r"\b(?:q\s*4|4th\s*(?:q|quarter)|fourth\s+quarter)\b", flags=re.IGNORECASE)),
-    (3, re.compile(r"\b(?:q\s*3|3rd\s*(?:q|quarter)|third\s+quarter)\b", flags=re.IGNORECASE)),
-    (2, re.compile(r"\b(?:q\s*2|2nd\s*(?:q|quarter)|second\s+quarter)\b", flags=re.IGNORECASE)),
-    (1, re.compile(r"\b(?:q\s*1|1st\s*(?:q|quarter)|first\s+quarter)\b", flags=re.IGNORECASE)),
-)
-
-_TIME_MMSS_RE = re.compile(r"\b(?P<mm>\d{1,2})\s*:\s*(?P<ss>\d{2})\b")
-_TIME_SECONDS_RE = re.compile(r"\b(?P<s>\d{1,3})\s*(?:s|sec|secs|second|seconds)\b", flags=re.IGNORECASE)
-_TIME_MINUTES_RE = re.compile(r"\b(?P<m>\d{1,2})\s*(?:m|min|mins|minute|minutes)\b", flags=re.IGNORECASE)
-
-
 # ---------------------------------------------------------------------
 # Small helpers
 # ---------------------------------------------------------------------
-
-def _clamp(x: float, lo: float, hi: float) -> float:
-    return float(max(lo, min(hi, x)))
-
-
-def _safe_float(x: Any) -> Optional[float]:
-    try:
-        v = float(x)
-        if np.isnan(v) or np.isinf(v):
-            return None
-        return float(v)
-    except Exception:
-        return None
-
 
 def _safe_str(x: Any) -> Optional[str]:
     if isinstance(x, str):
@@ -205,31 +137,6 @@ def _truthy(x: Any) -> bool:
     if isinstance(x, str):
         return x.strip().lower() in {"1", "true", "yes", "y", "on"}
     return False
-
-
-def _num_from_token(token: Any) -> Optional[int]:
-    if token is None:
-        return None
-    t = str(token).strip().lower()
-    if not t:
-        return None
-    if t.isdigit():
-        return int(t)
-    return _WORD_NUMBERS.get(t)
-
-
-def _dedupe_keep_order(values: Sequence[str]) -> List[str]:
-    out: List[str] = []
-    seen = set()
-    for value in values:
-        if not isinstance(value, str):
-            continue
-        s = value.strip()
-        if not s or s in seen:
-            continue
-        out.append(s)
-        seen.add(s)
-    return out
 
 
 def _get_ml_pred_df() -> pd.DataFrame:
@@ -290,29 +197,14 @@ def _parse_margin_hint(value: Any) -> Optional[float]:
     if not text:
         return None
 
-    if _MARGIN_TIED_RE.search(text):
-        return 0.0
-
-    m = _MARGIN_DOWN_RE.search(text)
-    if m:
-        n = _num_from_token(m.group("n"))
-        if n is not None:
-            return float(-abs(n))
-
-    m = _MARGIN_UP_RE.search(text)
-    if m:
-        n = _num_from_token(m.group("n"))
-        if n is not None:
-            return float(abs(n))
-
-    return None
+    return parse_score_margin(normalize_prompt(text))[0]
 
 
 def _parse_period_hint(value: Any) -> Optional[int]:
     if value is None:
         return None
 
-    numeric = _safe_float(value)
+    numeric = safe_float(value)
     if numeric is not None:
         period = int(round(float(numeric)))
         if 1 <= period <= 5:
@@ -322,18 +214,14 @@ def _parse_period_hint(value: Any) -> Optional[int]:
     if not text:
         return None
 
-    for parsed_period, pattern in _PERIOD_PATTERNS:
-        if pattern.search(text):
-            return parsed_period
-
-    return None
+    return parse_period(normalize_prompt(text))[0]
 
 
 def _parse_time_hint(value: Any) -> Optional[float]:
     if value is None:
         return None
 
-    numeric = _safe_float(value)
+    numeric = safe_float(value)
     if numeric is not None and 0.0 <= float(numeric) <= 720.0:
         return float(numeric)
 
@@ -341,22 +229,7 @@ def _parse_time_hint(value: Any) -> Optional[float]:
     if not text:
         return None
 
-    m = _TIME_MMSS_RE.search(text)
-    if m:
-        mm = int(m.group("mm"))
-        ss = int(m.group("ss"))
-        if 0 <= ss < 60:
-            return float(mm * 60 + ss)
-
-    m = _TIME_SECONDS_RE.search(text)
-    if m:
-        return float(int(m.group("s")))
-
-    m = _TIME_MINUTES_RE.search(text)
-    if m:
-        return float(int(m.group("m")) * 60)
-
-    return None
+    return parse_time_remaining_seconds(normalize_prompt(text))[0]
 
 
 def validate_context_guardrails() -> Dict[str, Any]:
@@ -442,7 +315,7 @@ def _sanitize_numeric_context(
     # -------------------------
     # margin
     # -------------------------
-    margin = _safe_float(raw_margin)
+    margin = safe_float(raw_margin)
     if margin is None:
         margin = _parse_margin_hint(raw_margin)
 
@@ -453,7 +326,7 @@ def _sanitize_numeric_context(
     else:
         if float(margin) < -50.0 or float(margin) > 50.0:
             guardrails.append(f"margin {margin} was out of range and clamped into [-50, 50].")
-        margin = float(_clamp(float(margin), -50.0, 50.0))
+        margin = float(clamp(float(margin), -50.0, 50.0))
 
     # -------------------------
     # period
@@ -476,7 +349,7 @@ def _sanitize_numeric_context(
         max_clock = 300.0 if period == 5 else 720.0
         if float(time_remaining) < 0.0 or float(time_remaining) > max_clock:
             guardrails.append(f"time_remaining {time_remaining} was out of range and clamped into [0, {max_clock:g}].")
-        time_remaining = float(_clamp(float(time_remaining), 0.0, max_clock))
+        time_remaining = float(clamp(float(time_remaining), 0.0, max_clock))
 
     return float(margin), int(period), float(time_remaining), defaults_used, guardrails
 
@@ -525,9 +398,9 @@ def _normalize_context(
         "_validation_ok": len(defaults_used) == 0,
     }
 
-    shot_clock = _safe_float(raw.get("shot_clock"))
+    shot_clock = safe_float(raw.get("shot_clock"))
     if shot_clock is not None:
-        out["shot_clock"] = _clamp(float(shot_clock), 0.0, 24.0)
+        out["shot_clock"] = clamp(float(shot_clock), 0.0, 24.0)
 
     bool_keys = [
         "after_timeout",
@@ -588,9 +461,9 @@ def _normalize_context(
                 out["need"] = need
                 break
 
-    out["needs"] = _dedupe_keep_order(out["needs"])
-    out["special_situations"] = _dedupe_keep_order(out["special_situations"])
-    out["preferred_play_families"] = _dedupe_keep_order(out["preferred_play_families"])
+    out["needs"] = dedupe_keep_order(out["needs"])
+    out["special_situations"] = dedupe_keep_order(out["special_situations"])
+    out["preferred_play_families"] = dedupe_keep_order(out["preferred_play_families"])
 
     if _safe_str(raw.get("parser_version")):
         out["parser_version"] = str(raw["parser_version"]).strip()
@@ -875,7 +748,7 @@ def apply_context_adjustments(
     for flag in ("protect_lead", "after_timeout", "slob", "blob", "late_clock", "vs_switching"):
         if ctx.get(flag):
             noted.append(flag)
-    noted = _dedupe_keep_order(noted)
+    noted = dedupe_keep_order(noted)
 
     label = _situation_label(period, time_remaining, margin)
     out["CONTEXT_LABEL"] = label
@@ -914,8 +787,8 @@ def apply_context_adjustments(
 
 def _edge_text(row: pd.Series) -> str:
     """Rationale prefix for the edge, or nothing when the league reference is unknown."""
-    edge = _safe_float(row.get("EDGE"))
-    ref = _safe_float(row.get("PPP_LEAGUE_REF"))
+    edge = safe_float(row.get("EDGE"))
+    ref = safe_float(row.get("PPP_LEAGUE_REF"))
     if edge is None or ref is None:
         return ""
     return f"Edge {edge:+.3f} vs the league average of {ref:.3f}. "
