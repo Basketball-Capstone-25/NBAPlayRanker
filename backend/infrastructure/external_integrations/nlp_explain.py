@@ -12,7 +12,6 @@ Purpose:
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-import math
 from typing import Any, Dict, List, Optional, Sequence
 
 try:
@@ -27,6 +26,7 @@ try:
         special_situation_labels,
     )
     from .nlp_taxonomy import family_label  # type: ignore
+    from .nlp_text_utils import clamp, dedupe_keep_order, safe_float  # type: ignore
 except Exception:  # pragma: no cover
     from nlp_reasoning import (
         context_objective_sentence,
@@ -39,6 +39,7 @@ except Exception:  # pragma: no cover
         special_situation_labels,
     )
     from nlp_taxonomy import family_label
+    from nlp_text_utils import clamp, dedupe_keep_order, safe_float
 
 
 EXPLAINER_VERSION = "3.0.0"
@@ -113,40 +114,8 @@ _DEF_PPP_KEYS = ("PPP_DEF", "ppp_def", "their_ppp_allowed", "defense_ppp")
 _RAW_RANK_KEYS = ("rank", "RANK", "position", "idx")
 
 
-def _is_number(x: Any) -> bool:
-    try:
-        v = float(x)
-        return not (math.isnan(v) or math.isinf(v))
-    except Exception:
-        return False
-
-
-def _to_float(x: Any) -> Optional[float]:
-    if _is_number(x):
-        return float(x)
-    return None
-
-
-def _clamp(x: float, lo: float, hi: float) -> float:
-    return float(max(lo, min(hi, x)))
-
-
-def _dedupe_keep_order(items: Sequence[str]) -> List[str]:
-    out: List[str] = []
-    seen = set()
-    for item in items:
-        if not isinstance(item, str):
-            continue
-        item = item.strip()
-        if not item or item in seen:
-            continue
-        out.append(item)
-        seen.add(item)
-    return out
-
-
 def _fmt_clock(seconds: Optional[float]) -> Optional[str]:
-    if seconds is None or not _is_number(seconds):
+    if seconds is None or safe_float(seconds) is None:
         return None
     s = max(0, int(round(float(seconds))))
     return f"{s // 60}:{s % 60:02d}"
@@ -158,7 +127,7 @@ def _fmt_pct(x: Optional[float]) -> Optional[str]:
     v = float(x)
     if v > 1.0:
         v = v / 100.0
-    v = _clamp(v, 0.0, 1.0)
+    v = clamp(v, 0.0, 1.0)
     return f"{v * 100:.0f}%"
 
 
@@ -237,54 +206,54 @@ def _play_name(play: Dict[str, Any]) -> str:
 def _extract_metrics(play: Dict[str, Any]) -> Dict[str, Any]:
     raw = play.get("raw") if isinstance(play.get("raw"), dict) else None
 
-    eff = _to_float(_first_present(play, _EFF_KEYS))
+    eff = safe_float(_first_present(play, _EFF_KEYS))
     if eff is None and raw is not None:
-        eff = _to_float(_first_present(raw, _EFF_KEYS))
+        eff = safe_float(_first_present(raw, _EFF_KEYS))
 
-    context_ppp = _to_float(_first_present(play, _CONTEXT_PPP_KEYS))
+    context_ppp = safe_float(_first_present(play, _CONTEXT_PPP_KEYS))
     if context_ppp is None and raw is not None:
-        context_ppp = _to_float(_first_present(raw, _CONTEXT_PPP_KEYS))
+        context_ppp = safe_float(_first_present(raw, _CONTEXT_PPP_KEYS))
 
-    ml_ppp = _to_float(_first_present(play, _ML_PPP_KEYS))
+    ml_ppp = safe_float(_first_present(play, _ML_PPP_KEYS))
     if ml_ppp is None and raw is not None:
-        ml_ppp = _to_float(_first_present(raw, _ML_PPP_KEYS))
+        ml_ppp = safe_float(_first_present(raw, _ML_PPP_KEYS))
 
-    baseline_ppp = _to_float(_first_present(play, _BASELINE_PPP_KEYS))
+    baseline_ppp = safe_float(_first_present(play, _BASELINE_PPP_KEYS))
     if baseline_ppp is None and raw is not None:
-        baseline_ppp = _to_float(_first_present(raw, _BASELINE_PPP_KEYS))
+        baseline_ppp = safe_float(_first_present(raw, _BASELINE_PPP_KEYS))
 
-    delta = _to_float(_first_present(play, _DELTA_KEYS))
+    delta = safe_float(_first_present(play, _DELTA_KEYS))
     if delta is None and raw is not None:
-        delta = _to_float(_first_present(raw, _DELTA_KEYS))
+        delta = safe_float(_first_present(raw, _DELTA_KEYS))
 
-    context_adj = _to_float(_first_present(play, _CTX_ADJ_KEYS))
+    context_adj = safe_float(_first_present(play, _CTX_ADJ_KEYS))
     if context_adj is None and raw is not None:
-        context_adj = _to_float(_first_present(raw, _CTX_ADJ_KEYS))
+        context_adj = safe_float(_first_present(raw, _CTX_ADJ_KEYS))
 
-    freq = _to_float(_first_present(play, _FREQ_KEYS))
+    freq = safe_float(_first_present(play, _FREQ_KEYS))
     if freq is None and raw is not None:
-        freq = _to_float(_first_present(raw, _FREQ_KEYS))
+        freq = safe_float(_first_present(raw, _FREQ_KEYS))
 
     count_raw = _first_present(play, _COUNT_KEYS)
     if count_raw is None and raw is not None:
         count_raw = _first_present(raw, _COUNT_KEYS)
-    count = int(float(count_raw)) if _is_number(count_raw) else None
+    count = int(float(count_raw)) if safe_float(count_raw) is not None else None
 
-    tov = _to_float(_first_present(play, _TOV_KEYS))
+    tov = safe_float(_first_present(play, _TOV_KEYS))
     if tov is None and raw is not None:
-        tov = _to_float(_first_present(raw, _TOV_KEYS))
+        tov = safe_float(_first_present(raw, _TOV_KEYS))
 
-    foul = _to_float(_first_present(play, _FOUL_KEYS))
+    foul = safe_float(_first_present(play, _FOUL_KEYS))
     if foul is None and raw is not None:
-        foul = _to_float(_first_present(raw, _FOUL_KEYS))
+        foul = safe_float(_first_present(raw, _FOUL_KEYS))
 
-    off_ppp = _to_float(_first_present(play, _OFF_PPP_KEYS))
+    off_ppp = safe_float(_first_present(play, _OFF_PPP_KEYS))
     if off_ppp is None and raw is not None:
-        off_ppp = _to_float(_first_present(raw, _OFF_PPP_KEYS))
+        off_ppp = safe_float(_first_present(raw, _OFF_PPP_KEYS))
 
-    def_ppp = _to_float(_first_present(play, _DEF_PPP_KEYS))
+    def_ppp = safe_float(_first_present(play, _DEF_PPP_KEYS))
     if def_ppp is None and raw is not None:
-        def_ppp = _to_float(_first_present(raw, _DEF_PPP_KEYS))
+        def_ppp = safe_float(_first_present(raw, _DEF_PPP_KEYS))
 
     ctx_label = _first_present(play, _CTX_LABEL_KEYS)
     if ctx_label is None and raw is not None:
@@ -349,15 +318,15 @@ def summarize_context(context: Dict[str, Any]) -> str:
     if isinstance(period, int):
         parts.append("OT" if period == 5 else f"Q{period}")
 
-    clock = _fmt_clock(_to_float(context.get("time_remaining")))
+    clock = _fmt_clock(safe_float(context.get("time_remaining")))
     if clock:
         parts.append(clock)
 
-    shot_clock = _to_float(context.get("shot_clock"))
+    shot_clock = safe_float(context.get("shot_clock"))
     if shot_clock is not None:
         parts.append(f"{int(round(shot_clock))} on shot clock")
 
-    margin = _to_float(context.get("margin"))
+    margin = safe_float(context.get("margin"))
     if margin is not None:
         if abs(margin) < 0.001:
             parts.append("tied")
@@ -380,7 +349,7 @@ def summarize_context(context: Dict[str, Any]) -> str:
 
     parts.extend(special_situation_labels(context))
 
-    return " • ".join(_dedupe_keep_order(parts)) if parts else "Game context"
+    return " • ".join(dedupe_keep_order(parts)) if parts else "Game context"
 
 
 def _format_top_factors(tf: Any, max_items: int = 3) -> Optional[str]:
@@ -446,7 +415,7 @@ def _context_fit_tags(context: Dict[str, Any], play_name: str) -> List[str]:
     if context.get("late_clock"):
         tags.append("late clock")
 
-    return _dedupe_keep_order(tags)
+    return dedupe_keep_order(tags)
 
 
 def _choose_caution(
@@ -457,8 +426,8 @@ def _choose_caution(
     need = context.get("need")
     defense_style = context.get("defense_style")
     play_family = infer_play_family_from_name(play_name)
-    turnover_rate = _to_float(play_metrics.get("turnover_rate"))
-    foul_rate = _to_float(play_metrics.get("foul_rate"))
+    turnover_rate = safe_float(play_metrics.get("turnover_rate"))
+    foul_rate = safe_float(play_metrics.get("foul_rate"))
 
     if turnover_rate is not None and turnover_rate >= 0.18:
         return "Caution: turnover risk is relatively high here, so spacing and entry timing matter."
@@ -488,9 +457,9 @@ def _build_extracted_context_notes(context: Dict[str, Any]) -> List[str]:
     notes: List[str] = []
 
     period = context.get("period")
-    time_remaining = _to_float(context.get("time_remaining"))
-    shot_clock = _to_float(context.get("shot_clock"))
-    margin = _to_float(context.get("margin"))
+    time_remaining = safe_float(context.get("time_remaining"))
+    shot_clock = safe_float(context.get("shot_clock"))
+    margin = safe_float(context.get("margin"))
     need = context.get("need")
     needs = list(context.get("needs") or [])
     defense_style = context.get("defense_style")
@@ -542,7 +511,7 @@ def _build_extracted_context_notes(context: Dict[str, Any]) -> List[str]:
 
     if play_families:
         labels = [family_label(x) for x in play_families]
-        notes.append("Extracted play-family cues: " + ", ".join(_dedupe_keep_order(labels)) + ".")
+        notes.append("Extracted play-family cues: " + ", ".join(dedupe_keep_order(labels)) + ".")
 
     if pipeline_version:
         if parser_version:
@@ -550,20 +519,20 @@ def _build_extracted_context_notes(context: Dict[str, Any]) -> List[str]:
         else:
             notes.append(f"Explanation used NLP pipeline {pipeline_version}.")
 
-    return _dedupe_keep_order(notes)
+    return dedupe_keep_order(notes)
 
 
 def _evidence_bullets(context: Dict[str, Any], play_name: str, metrics: Dict[str, Any]) -> List[str]:
     bullets: List[str] = []
 
-    context_ppp = _to_float(metrics.get("context_ppp"))
-    ppp = _to_float(metrics.get("ppp")) or context_ppp
-    ml_ppp = _to_float(metrics.get("ml_ppp"))
-    baseline_ppp = _to_float(metrics.get("baseline_ppp"))
-    delta = _to_float(metrics.get("delta_vs_baseline"))
-    context_adj = _to_float(metrics.get("context_adj"))
-    off_ppp = _to_float(metrics.get("off_ppp"))
-    def_ppp = _to_float(metrics.get("def_ppp"))
+    context_ppp = safe_float(metrics.get("context_ppp"))
+    ppp = safe_float(metrics.get("ppp")) or context_ppp
+    ml_ppp = safe_float(metrics.get("ml_ppp"))
+    baseline_ppp = safe_float(metrics.get("baseline_ppp"))
+    delta = safe_float(metrics.get("delta_vs_baseline"))
+    context_adj = safe_float(metrics.get("context_adj"))
+    off_ppp = safe_float(metrics.get("off_ppp"))
+    def_ppp = safe_float(metrics.get("def_ppp"))
 
     if context_ppp is not None:
         bullets.append(f"Context-adjusted efficiency: {_fmt_ppp(context_ppp)}.")
@@ -585,7 +554,7 @@ def _evidence_bullets(context: Dict[str, Any], play_name: str, metrics: Dict[str
     if off_ppp is not None and def_ppp is not None:
         bullets.append(f"Matchup profile: our side {_fmt_ppp(off_ppp)} vs their allowance {_fmt_ppp(def_ppp)}.")
 
-    freq = _to_float(metrics.get("freq"))
+    freq = safe_float(metrics.get("freq"))
     if freq is not None:
         pct = _fmt_pct(freq)
         if pct:
@@ -619,9 +588,9 @@ def explain_play(play: Dict[str, Any], context: Dict[str, Any], rank: int) -> Pl
     metrics = _extract_metrics(play)
     play_family = infer_play_family_from_name(name)
 
-    context_ppp = _to_float(metrics.get("context_ppp"))
-    ppp = context_ppp or _to_float(metrics.get("ppp"))
-    delta = _to_float(metrics.get("delta_vs_baseline"))
+    context_ppp = safe_float(metrics.get("context_ppp"))
+    ppp = context_ppp or safe_float(metrics.get("ppp"))
+    delta = safe_float(metrics.get("delta_vs_baseline"))
     need = need_label(context.get("need"))
     defense = defense_style_label(context.get("defense_style"))
     requested_families = list(context.get("preferred_play_families") or [])
@@ -685,15 +654,15 @@ def explain_recommendations(
 
     for i, play in enumerate(context_list[:limit], start=1):
         rank_raw = _first_present(play, _RAW_RANK_KEYS)
-        rank = int(float(rank_raw)) if _is_number(rank_raw) else i
+        rank = int(float(rank_raw)) if safe_float(rank_raw) is not None else i
 
         explained = explain_play(play, context, rank=rank)
 
         baseline_play = baseline_by_name.get(explained.play_name)
         if baseline_play is not None:
             baseline_metrics = _extract_metrics(baseline_play)
-            baseline_ppp = _to_float(baseline_metrics.get("context_ppp")) or _to_float(baseline_metrics.get("ppp"))
-            current_ppp = _to_float(explained.metrics_used.get("context_ppp")) or _to_float(explained.metrics_used.get("ppp"))
+            baseline_ppp = safe_float(baseline_metrics.get("context_ppp")) or safe_float(baseline_metrics.get("ppp"))
+            current_ppp = safe_float(explained.metrics_used.get("context_ppp")) or safe_float(explained.metrics_used.get("ppp"))
 
             if (
                 baseline_ppp is not None
@@ -710,9 +679,9 @@ def explain_recommendations(
                 play_type=explained.play_type,
                 rank=explained.rank,
                 summary=explained.summary,
-                evidence=_dedupe_keep_order(explained.evidence),
+                evidence=dedupe_keep_order(explained.evidence),
                 caution=explained.caution,
-                matched_context=_dedupe_keep_order(explained.matched_context),
+                matched_context=dedupe_keep_order(explained.matched_context),
                 metrics_used=explained.metrics_used,
             )
         )
@@ -762,16 +731,16 @@ def explain_recommendations(
     if not context_list:
         notes.append("No ranked context plays were provided, so there was nothing to explain.")
 
-    merged_parser_warnings = _dedupe_keep_order(
+    merged_parser_warnings = dedupe_keep_order(
         list(parser_warnings or []) + list(context.get("warnings") or [])
     )
-    merged_clarifying_questions = _dedupe_keep_order(list(clarifying_questions or []))
+    merged_clarifying_questions = dedupe_keep_order(list(clarifying_questions or []))
 
     return ExplanationResult(
         context_summary=context_summary,
         overall_summary=str(overall_summary),
         plays=plays_out,
-        notes=_dedupe_keep_order(notes),
+        notes=dedupe_keep_order(notes),
         parser_warnings=merged_parser_warnings,
         clarifying_questions=merged_clarifying_questions,
     )
@@ -808,7 +777,7 @@ def explain_shotplan(context: Dict[str, Any], shotplan: Dict[str, Any]) -> Dict[
     if parts:
         out["summary"] = "Best shot-plan direction: " + " • ".join(parts)
 
-    expected_ppp = _to_float(
+    expected_ppp = safe_float(
         shotplan.get("expected_ppp")
         or shotplan.get("expected_value")
         or shotplan.get("expected_points")
@@ -825,8 +794,8 @@ def explain_shotplan(context: Dict[str, Any], shotplan: Dict[str, Any]) -> Dict[
             evidence.append(formatted)
 
     period = context.get("period")
-    time_remaining = _to_float(context.get("time_remaining"))
-    margin = _to_float(context.get("margin"))
+    time_remaining = safe_float(context.get("time_remaining"))
+    margin = safe_float(context.get("margin"))
     if period is not None or time_remaining is not None or margin is not None:
         context_bits: List[str] = []
         if isinstance(period, int):
