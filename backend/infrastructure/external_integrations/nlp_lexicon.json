@@ -483,8 +483,7 @@
       ["late_clock", "late clock"]
     ],
     "high_turnover_rate": 0.18,
-    "protect_lead_turnover_rate": 0.14,
-    "low_foul_rate": 0.05
+    "protect_lead_turnover_rate": 0.14
   },
   "messages": {
     "parser": {
@@ -536,8 +535,7 @@
       "protect_lead": "Caution: protecting the lead raises the cost of a live-ball turnover here.",
       "switch_ball_screen": "Caution: if they switch cleanly, have the slip or mismatch counter ready immediately.",
       "drop_ball_screen": "Caution: if the pull-up is not there, get off it early rather than dribbling into the drop.",
-      "zone": "Caution: versus zone, weakside timing and gap occupation matter more than holding the ball.",
-      "low_foul_quick2": "Caution: this option does not project much foul pressure, so finishing cleanly matters."
+      "zone": "Caution: versus zone, weakside timing and gap occupation matter more than holding the ball."
     }
   }
 }

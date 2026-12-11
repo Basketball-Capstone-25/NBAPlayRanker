@@ -26,6 +26,7 @@ try:
         special_situation_labels,
     )
     from .nlp_taxonomy import family_label  # type: ignore
+    from .nlp_lexicon import message, section  # type: ignore
     from .nlp_text_utils import clamp, dedupe_keep_order, safe_float  # type: ignore
 except Exception:  # pragma: no cover
     from nlp_reasoning import (
@@ -39,10 +40,14 @@ except Exception:  # pragma: no cover
         special_situation_labels,
     )
     from nlp_taxonomy import family_label
+    from nlp_lexicon import message, section
     from nlp_text_utils import clamp, dedupe_keep_order, safe_float
 
 
 EXPLAINER_VERSION = "3.0.0"
+
+# Context tags and caution thresholds come from nlp_lexicon.json.
+_EXPLAIN = section("explain")
 
 
 @dataclass(frozen=True)
@@ -390,30 +395,9 @@ def _context_fit_tags(context: Dict[str, Any], play_name: str) -> List[str]:
     if play_family and play_family in requested_families:
         tags.append(family_label(play_family))
 
-    if context.get("after_timeout"):
-        tags.append("after-timeout")
-    if context.get("slob"):
-        tags.append("SLOB")
-    if context.get("blob"):
-        tags.append("BLOB")
-    if context.get("advance_ball"):
-        tags.append("advanced-ball")
-    if context.get("vs_switching"):
-        tags.append("switch coverage")
-    if context.get("need3"):
-        tags.append("need-3 urgency")
-    if context.get("quick2"):
-        tags.append("quick-2 urgency")
-    if context.get("two_for_one"):
-        tags.append("2-for-1")
-    if context.get("hold_for_last"):
-        tags.append("last-shot")
-    if context.get("must_stop"):
-        tags.append("stop need")
-    if context.get("protect_lead"):
-        tags.append("protect lead")
-    if context.get("late_clock"):
-        tags.append("late clock")
+    for flag, tag in _EXPLAIN["fit_tags"]:
+        if context.get(flag):
+            tags.append(tag)
 
     return dedupe_keep_order(tags)
 
@@ -427,28 +411,21 @@ def _choose_caution(
     defense_style = context.get("defense_style")
     play_family = infer_play_family_from_name(play_name)
     turnover_rate = safe_float(play_metrics.get("turnover_rate"))
-    foul_rate = safe_float(play_metrics.get("foul_rate"))
 
-    if turnover_rate is not None and turnover_rate >= 0.18:
-        return "Caution: turnover risk is relatively high here, so spacing and entry timing matter."
+    if turnover_rate is not None and turnover_rate >= _EXPLAIN["high_turnover_rate"]:
+        return message("cautions", "high_turnover")
     if context.get("two_for_one"):
-        return "Caution: keep the first action quick enough to preserve the final-possession window."
-    if need == "need3":
-        return "Caution: do not settle for a heavily contested 3 just because the clock is low."
-    if need == "quick2":
-        return "Caution: do not burn extra time searching for a perfect look—take the first clean advantage."
-    if need == "foul_game":
-        return "Caution: the score state points to foul-game management, so clock and free-throw math matter as much as shot quality."
-    if context.get("protect_lead") and turnover_rate is not None and turnover_rate >= 0.14:
-        return "Caution: protecting the lead raises the cost of a live-ball turnover here."
+        return message("cautions", "two_for_one")
+    if need in ("need3", "quick2", "foul_game"):
+        return message("cautions", need)
+    if context.get("protect_lead") and turnover_rate is not None and turnover_rate >= _EXPLAIN["protect_lead_turnover_rate"]:
+        return message("cautions", "protect_lead")
     if defense_style == "switch" and play_family == "ball_screen":
-        return "Caution: if they switch cleanly, have the slip or mismatch counter ready immediately."
+        return message("cautions", "switch_ball_screen")
     if defense_style == "drop" and play_family == "ball_screen":
-        return "Caution: if the pull-up is not there, get off it early rather than dribbling into the drop."
+        return message("cautions", "drop_ball_screen")
     if isinstance(defense_style, str) and defense_style.startswith("zone"):
-        return "Caution: versus zone, weakside timing and gap occupation matter more than holding the ball."
-    if foul_rate is not None and foul_rate < 0.05 and need == "quick2":
-        return "Caution: this option does not project much foul pressure, so finishing cleanly matters."
+        return message("cautions", "zone")
 
     return None
 
