@@ -149,7 +149,7 @@
     },
     "push": {
       "label": "PACE_INTENT",
-      "synonyms": ["push", "run", "run out", "early offense", "pace up", "play fast", "get out and run"]
+      "synonyms": ["push", "run", "pace up", "play fast", "get out and run"]
     },
     "slow": {
       "label": "PACE_INTENT",
