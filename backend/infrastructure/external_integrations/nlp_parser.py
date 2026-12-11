@@ -21,7 +21,6 @@ Design goals:
 from __future__ import annotations
 
 from dataclasses import asdict, dataclass, field
-import math
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
@@ -44,6 +43,7 @@ try:
         derive_context_flags,
         describe_context_brief,
     )
+    from .nlp_text_utils import clamp, dedupe_keep_order, normalize_prompt, safe_float  # type: ignore
 except Exception:  # pragma: no cover
     from nlp_pipeline import analyze_basketball_text
     from nlp_synonyms import canonicalize_term
@@ -63,6 +63,7 @@ except Exception:  # pragma: no cover
         derive_context_flags,
         describe_context_brief,
     )
+    from nlp_text_utils import clamp, dedupe_keep_order, normalize_prompt, safe_float
 
 
 PARSER_VERSION = "3.0.0"
@@ -83,51 +84,6 @@ class NLPParseResult:
         return asdict(self)
 
 
-_WS_RE = re.compile(r"\s+")
-_PUNCT_RE = re.compile(r"[,;]+")
-
-
-def _basic_norm(text: str) -> str:
-    """
-    Light normalization for deterministic fallback regex parsing.
-    This intentionally does NOT do basketball synonym replacement.
-    """
-    t = (text or "").strip().lower()
-    t = t.replace("—", "-").replace("–", "-")
-    t = t.replace("’", "'").replace("“", '"').replace("”", '"')
-    t = _PUNCT_RE.sub(" ", t)
-    t = _WS_RE.sub(" ", t).strip()
-    return t
-
-
-def _clamp(x: float, lo: float, hi: float) -> float:
-    return float(max(lo, min(hi, x)))
-
-
-def _safe_float(x: Any) -> Optional[float]:
-    try:
-        v = float(x)
-        if math.isnan(v) or math.isinf(v):
-            return None
-        return v
-    except Exception:
-        return None
-
-
-def _dedupe_keep_order(items: Sequence[str]) -> List[str]:
-    out: List[str] = []
-    seen = set()
-    for item in items:
-        if not item:
-            continue
-        s = str(item).strip()
-        if not s or s in seen:
-            continue
-        out.append(s)
-        seen.add(s)
-    return out
-
-
 def _coerce_int(value: Any, lo: Optional[int] = None, hi: Optional[int] = None) -> Optional[int]:
     try:
         n = int(value)
@@ -142,7 +98,7 @@ def _coerce_int(value: Any, lo: Optional[int] = None, hi: Optional[int] = None) 
 
 def _merge_unique_strings(base: Sequence[str], extra: Sequence[str]) -> List[str]:
     merged = [str(x) for x in [*base, *extra] if str(x).strip()]
-    return _dedupe_keep_order(merged)
+    return dedupe_keep_order(merged)
 
 
 def _pick_first_match(strings: Sequence[str]) -> Optional[str]:
@@ -176,7 +132,7 @@ def _entity_texts(result: Any, label: str, canonical: Optional[str] = None) -> L
         ent_text = getattr(ent, "text", None)
         if ent_text:
             texts.append(str(ent_text))
-    return _dedupe_keep_order(texts)
+    return dedupe_keep_order(texts)
 
 
 def _entity_text_map_by_canonical(result: Any, label: str) -> Dict[str, str]:
@@ -542,7 +498,7 @@ def _build_clarifying_questions(
     if defense_style is None and not preferred_play_families:
         questions.append("What is the defensive look or action family? (e.g., switching, drop, zone, ball-screen, handoff)")
 
-    return _dedupe_keep_order(questions)
+    return dedupe_keep_order(questions)
 
 
 def _score_confidence(
@@ -558,7 +514,7 @@ def _score_confidence(
     base -= defaults_used * 0.05
     base -= ambiguity_penalty
     base -= vague_zone_penalty
-    return _clamp(base, 0.0, 0.99)
+    return clamp(base, 0.0, 0.99)
 
 
 def parse_game_context(text: str, defaults: Optional[Dict[str, Any]] = None) -> NLPParseResult:
@@ -566,7 +522,7 @@ def parse_game_context(text: str, defaults: Optional[Dict[str, Any]] = None) -> 
     raw = text or ""
     defaults = defaults or {}
 
-    basic_text = _basic_norm(raw)
+    basic_text = normalize_prompt(raw)
 
     pipeline_result = None
     pipeline_warning: Optional[str] = None
@@ -586,9 +542,9 @@ def parse_game_context(text: str, defaults: Optional[Dict[str, Any]] = None) -> 
     # Primary extraction: spaCy/NLTK pipeline outputs
     # ------------------------------------------------------------------
     period = _coerce_int(pipeline_hints.get("period"), 1, 5)
-    time_remaining = _safe_float(pipeline_hints.get("time_remaining"))
-    shot_clock = _safe_float(pipeline_hints.get("shot_clock"))
-    margin = _safe_float(pipeline_hints.get("score_margin"))
+    time_remaining = safe_float(pipeline_hints.get("time_remaining"))
+    shot_clock = safe_float(pipeline_hints.get("shot_clock"))
+    margin = safe_float(pipeline_hints.get("score_margin"))
     if margin is None:
         margin = _parse_score_state_margin(pipeline_hints.get("score_state"))
 
@@ -665,19 +621,19 @@ def parse_game_context(text: str, defaults: Optional[Dict[str, Any]] = None) -> 
             used_defaults.append("period")
 
     if time_remaining is None and "time_remaining" in defaults:
-        maybe_time = _safe_float(defaults.get("time_remaining"))
+        maybe_time = safe_float(defaults.get("time_remaining"))
         if maybe_time is not None:
             time_remaining = maybe_time
             used_defaults.append("time_remaining")
 
     if margin is None and "margin" in defaults:
-        maybe_margin = _safe_float(defaults.get("margin"))
+        maybe_margin = safe_float(defaults.get("margin"))
         if maybe_margin is not None:
             margin = maybe_margin
             used_defaults.append("margin")
 
     if shot_clock is None and "shot_clock" in defaults:
-        maybe_sc = _safe_float(defaults.get("shot_clock"))
+        maybe_sc = safe_float(defaults.get("shot_clock"))
         if maybe_sc is not None:
             shot_clock = maybe_sc
             used_defaults.append("shot_clock")
@@ -713,22 +669,22 @@ def parse_game_context(text: str, defaults: Optional[Dict[str, Any]] = None) -> 
     # Final cleanup / clamping
     # ------------------------------------------------------------------
     if period is not None:
-        period = int(_clamp(float(period), 1, 5))
+        period = int(clamp(float(period), 1, 5))
     if time_remaining is not None:
         max_clock = 300.0 if period == 5 else 720.0
         if float(time_remaining) > max_clock:
             warnings.append(f"Clock was limited to {int(max_clock)} seconds for the parsed period.")
-        time_remaining = _clamp(float(time_remaining), 0.0, max_clock)
+        time_remaining = clamp(float(time_remaining), 0.0, max_clock)
     if shot_clock is not None:
-        shot_clock = _clamp(float(shot_clock), 0.0, 24.0)
+        shot_clock = clamp(float(shot_clock), 0.0, 24.0)
     if margin is not None:
-        margin = float(_clamp(float(margin), -50.0, 50.0))
+        margin = float(clamp(float(margin), -50.0, 50.0))
 
     if pipeline_warning:
         warnings.append(pipeline_warning)
 
     if used_defaults:
-        warnings.append("Used current UI defaults for: " + ", ".join(_dedupe_keep_order(used_defaults)) + ".")
+        warnings.append("Used current UI defaults for: " + ", ".join(dedupe_keep_order(used_defaults)) + ".")
 
     # ------------------------------------------------------------------
     # Match strings for explainability / frontend continuity
@@ -874,7 +830,7 @@ def parse_game_context(text: str, defaults: Optional[Dict[str, Any]] = None) -> 
         confidence=confidence,
         clarifying_questions=clarifying,
         matches=matches,
-        warnings=_dedupe_keep_order(warnings),
+        warnings=dedupe_keep_order(warnings),
     )
 
 
@@ -973,7 +929,7 @@ class ContextGuardResult:
 
 
 def _in_bounds(name: str, value: Any) -> bool:
-    number = _safe_float(value)
+    number = safe_float(value)
     if number is None:
         return False
     lo, hi = CONTEXT_FIELD_BOUNDS[name]
@@ -999,7 +955,7 @@ def resolve_context_ml_params(context: Dict[str, Any]) -> ContextGuardResult:
             rejected.append(name)
             safe[name] = None
 
-    shot_clock = _safe_float(safe.get("shot_clock"))
+    shot_clock = safe_float(safe.get("shot_clock"))
     if safe.get("shot_clock") is not None and (shot_clock is None or not 0.0 <= shot_clock <= 24.0):
         rejected.append("shot_clock")
         safe["shot_clock"] = None
