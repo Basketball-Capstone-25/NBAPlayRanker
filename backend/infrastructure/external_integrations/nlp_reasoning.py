@@ -12,185 +12,37 @@ signals that the parser, explainer, and Gameplan flow can all reuse.
 
 from __future__ import annotations
 
-import math
-from typing import Any, Dict, Iterable, List, Optional, Sequence
+from typing import Any, Dict, List, Optional
 
 try:
+    from .nlp_lexicon import (  # type: ignore
+        DEFENSE_STYLE_LABELS,
+        NEED_KEYS,
+        NEED_LABELS,
+        PACE_LABELS,
+        PLAY_FAMILY_ALIASES,
+        SPECIAL_SITUATION_KEYS,
+        SPECIAL_SITUATION_LABELS,
+    )
     from .nlp_taxonomy import family_label  # type: ignore
+    from .nlp_text_utils import clean_space, dedupe_keep_order, safe_float  # type: ignore
 except Exception:  # pragma: no cover
+    from nlp_lexicon import (
+        DEFENSE_STYLE_LABELS,
+        NEED_KEYS,
+        NEED_LABELS,
+        PACE_LABELS,
+        PLAY_FAMILY_ALIASES,
+        SPECIAL_SITUATION_KEYS,
+        SPECIAL_SITUATION_LABELS,
+    )
     from nlp_taxonomy import family_label
-
-
-PLAY_FAMILY_ALIASES: Dict[str, Sequence[str]] = {
-    "ball_screen": (
-        "pick",
-        "pick and roll",
-        "pick-and-roll",
-        "screen and roll",
-        "screen-and-roll",
-        "ball screen",
-        "ball-screen",
-        "p&r",
-        "pnr",
-        "drag",
-        "ghost",
-        "slip",
-        "high screen",
-        "middle pick",
-    ),
-    "handoff": (
-        "handoff",
-        "hand off",
-        "dho",
-        "zoom",
-        "pistol",
-        "chase handoff",
-    ),
-    "post_up": (
-        "post",
-        "post up",
-        "post-up",
-        "duck in",
-        "duck-in",
-        "seal",
-        "seal inside",
-        "touch inside",
-    ),
-    "isolation": (
-        "iso",
-        "isolation",
-        "clear out",
-        "clear-out",
-        "empty side iso",
-    ),
-    "spot_up": (
-        "spot up",
-        "spot-up",
-        "catch and shoot",
-        "catch-and-shoot",
-        "corner three",
-        "slot three",
-        "kick out",
-        "kick-out",
-    ),
-    "off_screen": (
-        "off screen",
-        "off-screen",
-        "stagger",
-        "flare",
-        "pin down",
-        "pin-down",
-        "elevator",
-        "hammer",
-        "wide pin",
-    ),
-    "cut": (
-        "cut",
-        "back cut",
-        "back-cut",
-        "45 cut",
-        "45-cut",
-        "dive",
-        "slip",
-        "slip cut",
-    ),
-    "transition": (
-        "transition",
-        "early offense",
-        "early-offense",
-        "run out",
-        "run-out",
-        "hit ahead",
-        "push",
-        "run",
-    ),
-}
-
-
-_SPECIAL_LABELS = {
-    "after_timeout": "after timeout",
-    "slob": "sideline out of bounds",
-    "blob": "baseline out of bounds",
-    "advance_ball": "advanced-ball situation",
-}
-
-
-NEED_LABELS = {
-    "two_for_one": "2-for-1",
-    "quick2": "quick 2",
-    "need3": "need a 3",
-    "stop": "need a stop",
-    "safe": "protect the ball",
-    "last_shot": "hold for last shot",
-    "must_score": "must score",
-    "no_three": "take away the 3",
-    "foul_game": "foul game",
-}
-
-
-DEFENSE_STYLE_LABELS = {
-    "switch": "switching",
-    "drop": "drop coverage",
-    "hedge": "hedge/show coverage",
-    "blitz": "blitz/trap coverage",
-    "ice": "ice/down coverage",
-    "under": "under coverage",
-    "top_lock": "top-lock denial",
-    "zone_2_3": "2-3 zone",
-    "zone_3_2": "3-2 zone",
-    "zone_1_3_1": "1-3-1 zone",
-    "box_and_1": "box-and-1",
-    "matchup_zone": "matchup zone",
-}
-
-
-PACE_LABELS = {
-    "push": "push pace",
-    "slow": "slow it down",
-}
-
-
-TRUE_NEED_KEYS = {
-    "two_for_one",
-    "quick2",
-    "need3",
-    "stop",
-    "safe",
-    "last_shot",
-    "must_score",
-    "no_three",
-    "foul_game",
-}
-
-
-SPECIAL_KEYS = {"after_timeout", "slob", "blob", "advance_ball"}
-
-
-def _to_float(x: Any) -> Optional[float]:
-    try:
-        v = float(x)
-        if math.isnan(v) or math.isinf(v):
-            return None
-        return v
-    except Exception:
-        return None
+    from nlp_text_utils import clean_space, dedupe_keep_order, safe_float
 
 
 def _clean_text(text: str) -> str:
-    return " ".join((text or "").strip().lower().replace("_", " ").replace("-", " ").split())
-
-
-def _dedupe_keep_order(values: Iterable[str]) -> List[str]:
-    out: List[str] = []
-    seen = set()
-    for value in values:
-        if not value:
-            continue
-        if value in seen:
-            continue
-        out.append(value)
-        seen.add(value)
-    return out
+    """Lowercase a play name and treat underscores and hyphens as spaces."""
+    return clean_space((text or "").lower().replace("_", " ").replace("-", " "))
 
 
 def infer_play_family_from_name(play_name: str) -> Optional[str]:
@@ -199,19 +51,7 @@ def infer_play_family_from_name(play_name: str) -> Optional[str]:
     if not name:
         return None
 
-    ordered_families: List[str] = [
-        "ball_screen",
-        "handoff",
-        "post_up",
-        "isolation",
-        "spot_up",
-        "off_screen",
-        "cut",
-        "transition",
-    ]
-
-    for family in ordered_families:
-        aliases = PLAY_FAMILY_ALIASES.get(family, ())
+    for family, aliases in PLAY_FAMILY_ALIASES.items():
         for alias in aliases:
             if _clean_text(alias) in name:
                 return family
@@ -243,15 +83,15 @@ def special_situation_labels(context: Dict[str, Any]) -> List[str]:
     """List distinct situations in prompt order, such as an after-timeout or inbounds play."""
     labels: List[str] = []
     for code in list(context.get("special_situations") or []):
-        labels.append(_SPECIAL_LABELS.get(code, str(code).replace("_", " ")))
-    return _dedupe_keep_order(labels)
+        labels.append(SPECIAL_SITUATION_LABELS.get(code, str(code).replace("_", " ")))
+    return dedupe_keep_order(labels)
 
 
 def family_fit_sentences(requested_families: List[str], play_name: str) -> List[str]:
     """Explain whether the ranked play belongs to a family the coach requested."""
     out: List[str] = []
     play_family = infer_play_family_from_name(play_name)
-    requested = _dedupe_keep_order([str(x) for x in requested_families or [] if x])
+    requested = dedupe_keep_order([str(x) for x in requested_families or [] if x])
     if not play_family or not requested:
         return out
 
@@ -273,27 +113,27 @@ def _normalized_needs(context: Dict[str, Any]) -> List[str]:
     if isinstance(single_need, str) and single_need:
         raw_needs.append(single_need)
 
-    for key in TRUE_NEED_KEYS:
+    for key in NEED_KEYS:
         if bool(context.get(key)):
             raw_needs.append(key)
 
-    return _dedupe_keep_order([str(x) for x in raw_needs if isinstance(x, str) and x])
+    return dedupe_keep_order([str(x) for x in raw_needs if isinstance(x, str) and x])
 
 
 def _normalized_specials(context: Dict[str, Any]) -> List[str]:
     raw_specials = list(context.get("special_situations") or [])
-    for key in SPECIAL_KEYS:
+    for key in SPECIAL_SITUATION_KEYS:
         if bool(context.get(key)):
             raw_specials.append(key)
-    return _dedupe_keep_order([str(x) for x in raw_specials if isinstance(x, str) and x])
+    return dedupe_keep_order([str(x) for x in raw_specials if isinstance(x, str) and x])
 
 
 def derive_context_flags(context: Dict[str, Any]) -> Dict[str, Any]:
     """Derive situation flags, intent tags and emphasis weights from the parsed score, clock and requests."""
     period = context.get("period")
-    time_remaining = _to_float(context.get("time_remaining"))
-    margin = _to_float(context.get("margin"))
-    shot_clock = _to_float(context.get("shot_clock"))
+    time_remaining = safe_float(context.get("time_remaining"))
+    margin = safe_float(context.get("margin"))
+    shot_clock = safe_float(context.get("shot_clock"))
 
     needs = set(_normalized_needs(context))
     specials = set(_normalized_specials(context))
@@ -352,7 +192,7 @@ def derive_context_flags(context: Dict[str, Any]) -> Dict[str, Any]:
         offense_bias = 0.45
         defense_bias = 0.55
 
-    preferred_families = _dedupe_keep_order(
+    preferred_families = dedupe_keep_order(
         [str(x) for x in list(context.get("preferred_play_families") or []) if x]
     )
 
@@ -392,7 +232,7 @@ def derive_context_flags(context: Dict[str, Any]) -> Dict[str, Any]:
         "needs": sorted(needs),
         "special_situations": sorted(specials),
         "preferred_play_families": preferred_families,
-        "intent_tags": _dedupe_keep_order(intent_tags),
+        "intent_tags": dedupe_keep_order(intent_tags),
     }
 
     if shot_clock is not None:
@@ -417,9 +257,9 @@ def build_context_warning(context: Dict[str, Any]) -> List[str]:
     warnings: List[str] = []
 
     period = context.get("period")
-    margin = _to_float(context.get("margin"))
-    time_remaining = _to_float(context.get("time_remaining"))
-    shot_clock = _to_float(context.get("shot_clock"))
+    margin = safe_float(context.get("margin"))
+    time_remaining = safe_float(context.get("time_remaining"))
+    shot_clock = safe_float(context.get("shot_clock"))
     defense_style = context.get("defense_style")
 
     if period == 5:
@@ -461,8 +301,8 @@ def build_context_warning(context: Dict[str, Any]) -> List[str]:
 def context_objective_sentence(context: Dict[str, Any]) -> str:
     """State the main tactical priority implied by the coach’s need and the score."""
     need = context.get("need")
-    margin = _to_float(context.get("margin"))
-    time_remaining = _to_float(context.get("time_remaining"))
+    margin = safe_float(context.get("margin"))
+    time_remaining = safe_float(context.get("time_remaining"))
     defense_style = context.get("defense_style")
 
     if need == "need3":
@@ -500,13 +340,13 @@ def describe_context_brief(context: Dict[str, Any]) -> str:
     elif isinstance(period, int) and 1 <= period <= 4:
         bits.append(f"Q{period}")
 
-    time_remaining = _to_float(context.get("time_remaining"))
+    time_remaining = safe_float(context.get("time_remaining"))
     if time_remaining is not None:
         minutes = int(time_remaining // 60)
         seconds = int(round(time_remaining % 60))
         bits.append(f"{minutes}:{seconds:02d} left")
 
-    margin = _to_float(context.get("margin"))
+    margin = safe_float(context.get("margin"))
     if margin is not None:
         if margin > 0:
             bits.append(f"up {int(margin) if float(margin).is_integer() else margin:g}")
@@ -530,7 +370,7 @@ def describe_context_brief(context: Dict[str, Any]) -> str:
     specials = special_situation_labels(context)
     bits.extend(specials[:2])
 
-    return " • ".join(_dedupe_keep_order(bits))
+    return " • ".join(dedupe_keep_order(bits))
 
 
 __all__ = [
