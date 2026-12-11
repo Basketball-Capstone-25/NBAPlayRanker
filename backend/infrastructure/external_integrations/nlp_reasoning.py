@@ -23,6 +23,8 @@ try:
         PLAY_FAMILY_ALIASES,
         SPECIAL_SITUATION_KEYS,
         SPECIAL_SITUATION_LABELS,
+        message,
+        section,
     )
     from .nlp_taxonomy import family_label  # type: ignore
     from .nlp_text_utils import clean_space, dedupe_keep_order, safe_float  # type: ignore
@@ -35,9 +37,17 @@ except Exception:  # pragma: no cover
         PLAY_FAMILY_ALIASES,
         SPECIAL_SITUATION_KEYS,
         SPECIAL_SITUATION_LABELS,
+        message,
+        section,
     )
     from nlp_taxonomy import family_label
     from nlp_text_utils import clean_space, dedupe_keep_order, safe_float
+
+
+# Clock and score thresholds come from nlp_lexicon.json.
+_SITUATION = section("situation")
+# Needs that have their own objective sentence in the lexicon.
+_OBJECTIVE_NEEDS = frozenset(NEED_KEYS) & frozenset(section("messages")["objectives"])
 
 
 def _clean_text(text: str) -> str:
@@ -158,39 +168,36 @@ def derive_context_flags(context: Dict[str, Any]) -> Dict[str, Any]:
 
     protect_lead = bool(context.get("protect_lead"))
     if not protect_lead and margin is not None and margin > 0:
-        if time_remaining is not None and time_remaining <= 90:
+        if time_remaining is not None and time_remaining <= _SITUATION["protect_lead_seconds"]:
             protect_lead = True
         if no_three or foul_game:
             protect_lead = True
 
     end_of_quarter = bool(context.get("end_of_quarter"))
     if not end_of_quarter:
-        if time_remaining is not None and time_remaining <= 45:
+        if time_remaining is not None and time_remaining <= _SITUATION["end_of_quarter_seconds"]:
             end_of_quarter = True
         if hold_for_last:
             end_of_quarter = True
 
     late_clock = bool(context.get("late_clock"))
     if not late_clock:
-        if time_remaining is not None and time_remaining <= 30:
+        if time_remaining is not None and time_remaining <= _SITUATION["late_clock_seconds"]:
             late_clock = True
-        if shot_clock is not None and shot_clock <= 8:
+        if shot_clock is not None and shot_clock <= _SITUATION["late_shot_clock"]:
             late_clock = True
 
     vs_switching = bool(context.get("vs_switching")) or defense_style == "switch"
 
-    offense_bias = 0.50
-    defense_bias = 0.50
-
     if must_stop or no_three:
-        offense_bias = 0.20
-        defense_bias = 0.80
+        bias = "defense_first"
     elif need3 or quick2 or two_for_one or must_score or (margin is not None and margin < 0):
-        offense_bias = 0.75
-        defense_bias = 0.25
+        bias = "offense_first"
     elif protect_lead or safe:
-        offense_bias = 0.45
-        defense_bias = 0.55
+        bias = "protect"
+    else:
+        bias = "neutral"
+    offense_bias, defense_bias = _SITUATION["bias"][bias]
 
     preferred_families = dedupe_keep_order(
         [str(x) for x in list(context.get("preferred_play_families") or []) if x]
@@ -263,37 +270,27 @@ def build_context_warning(context: Dict[str, Any]) -> List[str]:
     defense_style = context.get("defense_style")
 
     if period == 5:
-        warnings.append(
-            "Parsed overtime as period 5. Make sure your UI and ranking flow preserve OT instead of forcing quarter 4."
-        )
+        warnings.append(message("warnings", "overtime"))
 
-    if time_remaining is not None and time_remaining <= 45 and shot_clock is None:
-        warnings.append(
-            "Late-game clock was parsed, but no explicit shot-clock value was found. The urgency is usable, but a real shot clock would sharpen the recommendation."
-        )
+    if time_remaining is not None and time_remaining <= _SITUATION["warn_no_shot_clock_seconds"] and shot_clock is None:
+        warnings.append(message("warnings", "no_shot_clock"))
 
     if (
         margin is not None
-        and abs(float(margin)) >= 15
+        and abs(float(margin)) >= _SITUATION["unusual_margin"]
         and time_remaining is not None
-        and time_remaining <= 30
+        and time_remaining <= _SITUATION["unusual_margin_seconds"]
     ):
-        warnings.append(
-            "The margin/time combination is unusual for a late-game special-situation prompt. Double-check the score margin."
-        )
+        warnings.append(message("warnings", "unusual_margin"))
 
     if defense_style and not isinstance(defense_style, str):
-        warnings.append("Defense style was parsed in a non-text shape and may not explain cleanly downstream.")
+        warnings.append(message("warnings", "defense_shape"))
 
-    if context.get("need") == "two_for_one" and time_remaining is not None and time_remaining > 40:
-        warnings.append(
-            "2-for-1 was requested, but the parsed time remaining is longer than a typical true 2-for-1 window."
-        )
+    if context.get("need") == "two_for_one" and time_remaining is not None and time_remaining > _SITUATION["two_for_one_max_seconds"]:
+        warnings.append(message("warnings", "two_for_one_window"))
 
     if context.get("need") == "need3" and margin is not None and margin >= 0:
-        warnings.append(
-            "The prompt suggests needing a 3, but the parsed margin is not negative. Verify whether the score state was interpreted correctly."
-        )
+        warnings.append(message("warnings", "need3_not_trailing"))
 
     return warnings
 
@@ -305,29 +302,18 @@ def context_objective_sentence(context: Dict[str, Any]) -> str:
     time_remaining = safe_float(context.get("time_remaining"))
     defense_style = context.get("defense_style")
 
-    if need == "need3":
-        return "Priority is generating a clean 3-point shot without wasting clock."
-    if need == "quick2":
-        return "Priority is generating a fast, efficient 2-point look and staying ahead of the clock."
-    if need == "two_for_one":
-        return "Priority is getting the first shot up early enough to preserve the final-possession window."
-    if need == "stop":
-        return "Priority is the defensive possession: protect the paint, finish the stop, and avoid bailout fouls."
-    if need == "safe":
-        return "Priority is possession security: value the ball and avoid a dead possession."
-    if need == "last_shot":
-        return "Priority is controlling the last shot timing while still creating a clean look."
-    if need == "foul_game":
-        return "Priority is managing the foul-game decision and protecting against a tying 3."
-    if margin is not None and time_remaining is not None and margin < 0 and time_remaining <= 45:
-        return "Priority is urgency with control: attack quickly, but do not settle for a forced shot."
-    if margin is not None and time_remaining is not None and margin > 0 and time_remaining <= 45:
-        return "Priority is score-and-clock management: get a quality look without opening the door to a quick runout."
+    if isinstance(need, str) and need in _OBJECTIVE_NEEDS:
+        return message("objectives", need)
+    urgent = _SITUATION["urgent_seconds"]
+    if margin is not None and time_remaining is not None and margin < 0 and time_remaining <= urgent:
+        return message("objectives", "trailing_late")
+    if margin is not None and time_remaining is not None and margin > 0 and time_remaining <= urgent:
+        return message("objectives", "leading_late")
     if defense_style == "switch":
-        return "Priority is creating a clean advantage against switching without letting the possession stall."
+        return message("objectives", "switch")
     if isinstance(defense_style, str) and defense_style.startswith("zone"):
-        return "Priority is stressing the gaps, shifting the zone, and finishing before it resets."
-    return "Priority is selecting the highest-efficiency option for the current game state."
+        return message("objectives", "zone")
+    return message("objectives", "default")
 
 
 def describe_context_brief(context: Dict[str, Any]) -> str:
