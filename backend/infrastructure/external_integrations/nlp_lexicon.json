@@ -1,0 +1,543 @@
+{
+  "version": "1.0.0",
+  "description": "Basketball vocabulary, extraction rules and tuning values for the NLP layer. Code reads every term, pattern, threshold and message from this file.",
+  "spacy_model": "en_core_web_sm",
+  "word_numbers": {
+    "zero": 0,
+    "one": 1,
+    "two": 2,
+    "three": 3,
+    "four": 4,
+    "five": 5,
+    "six": 6,
+    "seven": 7,
+    "eight": 8,
+    "nine": 9,
+    "ten": 10,
+    "eleven": 11,
+    "twelve": 12,
+    "twenty": 20,
+    "thirty": 30,
+    "forty": 40
+  },
+  "vocabulary": {
+    "after_timeout": {
+      "label": "SPECIAL_SITUATION",
+      "synonyms": ["after timeout", "out of timeout", "after the timeout", "ato"]
+    },
+    "slob": {
+      "label": "SPECIAL_SITUATION",
+      "synonyms": ["slob", "sideline out of bounds", "sideline oob"]
+    },
+    "blob": {
+      "label": "SPECIAL_SITUATION",
+      "synonyms": ["blob", "baseline out of bounds", "baseline oob", "under our basket"]
+    },
+    "advance_ball": {
+      "label": "SPECIAL_SITUATION",
+      "synonyms": ["advance the ball", "advanced it", "frontcourt advance"]
+    },
+    "quick2": {
+      "label": "NEED",
+      "synonyms": [
+        "quick 2",
+        "quick two",
+        "fast 2",
+        "fast two",
+        "get a quick 2",
+        "get a quick two",
+        "need a quick 2",
+        "need a quick two",
+        "quick look at the rim",
+        "quick look"
+      ]
+    },
+    "need3": {
+      "label": "NEED",
+      "synonyms": [
+        "need a 3",
+        "need 3",
+        "need three",
+        "need a three",
+        "need one three",
+        "hunt a 3",
+        "hunt three",
+        "look for a 3",
+        "look for three",
+        "clean 3",
+        "clean three",
+        "create a 3",
+        "get a 3",
+        "need a clean 3"
+      ]
+    },
+    "must_score": {
+      "label": "NEED",
+      "synonyms": ["must score", "have to score", "need a bucket", "need points"]
+    },
+    "last_shot": {
+      "label": "NEED",
+      "synonyms": ["last shot", "hold for one", "hold for the last shot", "play for the last shot"]
+    },
+    "safe": {
+      "label": "NEED",
+      "synonyms": ["protect the ball", "take care of it", "no turnovers", "safe possession", "value the ball"]
+    },
+    "stop": {
+      "label": "NEED",
+      "synonyms": ["need a stop", "get a stop", "must get a stop", "defensive stop"]
+    },
+    "no_three": {
+      "label": "NEED",
+      "synonyms": ["no three", "take away the three", "take away the 3", "run them off the line", "dont give up a 3", "don't give up a 3"]
+    },
+    "foul_game": {
+      "label": "NEED",
+      "synonyms": ["foul game", "give foul", "foul up 3", "up 3 foul", "take the foul"]
+    },
+    "two_for_one": {
+      "label": "NEED",
+      "synonyms": ["2 for 1", "2-for-1", "two for one"]
+    },
+    "switch": {
+      "label": "DEFENSE_STYLE",
+      "synonyms": ["switch", "switching", "switch everything", "switching everything", "switch-heavy"]
+    },
+    "drop": {
+      "label": "DEFENSE_STYLE",
+      "synonyms": ["drop", "drop coverage"]
+    },
+    "hedge": {
+      "label": "DEFENSE_STYLE",
+      "synonyms": ["hedge", "hard hedge", "show"]
+    },
+    "blitz": {
+      "label": "DEFENSE_STYLE",
+      "synonyms": ["blitz", "trap the ball", "trapping the ball", "send two"]
+    },
+    "ice": {
+      "label": "DEFENSE_STYLE",
+      "synonyms": ["ice", "down the side pick and roll"]
+    },
+    "under": {
+      "label": "DEFENSE_STYLE",
+      "synonyms": ["go under", "under the screen", "duck under"]
+    },
+    "top_lock": {
+      "label": "DEFENSE_STYLE",
+      "synonyms": ["top lock", "top-lock", "deny the handoff", "deny the catch"]
+    },
+    "zone_2_3": {
+      "label": "DEFENSE_STYLE",
+      "synonyms": ["2-3 zone", "2 3 zone", "2-3"]
+    },
+    "zone_3_2": {
+      "label": "DEFENSE_STYLE",
+      "synonyms": ["3-2 zone", "3 2 zone", "3-2"]
+    },
+    "zone_1_3_1": {
+      "label": "DEFENSE_STYLE",
+      "synonyms": ["1-3-1", "1 3 1", "1-3-1 zone"]
+    },
+    "box_and_1": {
+      "label": "DEFENSE_STYLE",
+      "synonyms": ["box and 1", "box-and-1", "box and one"]
+    },
+    "matchup_zone": {
+      "label": "DEFENSE_STYLE",
+      "synonyms": ["matchup zone", "match up zone"]
+    },
+    "push": {
+      "label": "PACE_INTENT",
+      "synonyms": ["push", "run", "run out", "early offense", "pace up", "play fast", "get out and run"]
+    },
+    "slow": {
+      "label": "PACE_INTENT",
+      "synonyms": ["slow", "slow it down", "burn clock", "milk clock", "walk it up", "use clock"]
+    },
+    "ball_screen": {
+      "label": "PLAY_FAMILY",
+      "synonyms": [
+        "pick and roll",
+        "pick-and-roll",
+        "pick & roll",
+        "pnr",
+        "p&r",
+        "ball screen",
+        "high screen",
+        "drag screen",
+        "ghost screen",
+        "slip screen",
+        "screen and roll"
+      ]
+    },
+    "handoff": {
+      "label": "PLAY_FAMILY",
+      "synonyms": ["handoff", "hand off", "dho", "zoom action", "pistol"]
+    },
+    "post_up": {
+      "label": "PLAY_FAMILY",
+      "synonyms": ["post up", "post-up", "post touch", "throw it inside", "seal inside", "duck in"]
+    },
+    "isolation": {
+      "label": "PLAY_FAMILY",
+      "synonyms": ["iso", "isolation", "clear out", "empty side iso"]
+    },
+    "spot_up": {
+      "label": "PLAY_FAMILY",
+      "synonyms": ["spot up", "spot-up", "catch and shoot", "corner three", "slot three", "kick out three"]
+    },
+    "off_screen": {
+      "label": "PLAY_FAMILY",
+      "synonyms": ["off screen", "off-screen", "stagger", "flare", "pin down", "elevator", "hammer"]
+    },
+    "cut": {
+      "label": "PLAY_FAMILY",
+      "synonyms": ["cut", "back cut", "45 cut", "dive", "slip cut"]
+    },
+    "transition": {
+      "label": "PLAY_FAMILY",
+      "synonyms": ["transition", "early offense", "run out", "hit ahead"]
+    }
+  },
+  "labels": {
+    "need": {
+      "two_for_one": "2-for-1",
+      "quick2": "quick 2",
+      "need3": "need a 3",
+      "stop": "need a stop",
+      "safe": "protect the ball",
+      "last_shot": "hold for last shot",
+      "must_score": "must score",
+      "no_three": "take away the 3",
+      "foul_game": "foul game"
+    },
+    "special_situation": {
+      "after_timeout": "after timeout",
+      "slob": "sideline out of bounds",
+      "blob": "baseline out of bounds",
+      "advance_ball": "advanced-ball situation"
+    },
+    "defense_style": {
+      "switch": "switching",
+      "drop": "drop coverage",
+      "hedge": "hedge/show coverage",
+      "blitz": "blitz/trap coverage",
+      "ice": "ice/down coverage",
+      "under": "under coverage",
+      "top_lock": "top-lock denial",
+      "zone_2_3": "2-3 zone",
+      "zone_3_2": "3-2 zone",
+      "zone_1_3_1": "1-3-1 zone",
+      "box_and_1": "box-and-1",
+      "matchup_zone": "matchup zone"
+    },
+    "pace": {
+      "push": "push pace",
+      "slow": "slow it down"
+    },
+    "play_family": {
+      "ball_screen": "ball-screen action",
+      "handoff": "handoff action",
+      "post_up": "post touch",
+      "isolation": "isolation",
+      "spot_up": "spot-up shooting",
+      "off_screen": "off-screen action",
+      "cut": "cutting action",
+      "transition": "transition push"
+    }
+  },
+  "need_priority": ["foul_game", "no_three", "need3", "quick2", "two_for_one", "last_shot", "stop", "safe", "must_score"],
+  "rules": {
+    "need": [
+      ["two_for_one", "\\b(?:2\\s*for\\s*1|2-for-1|two\\s*for\\s*one)\\b"],
+      ["quick2", "\\b(?:need|want|looking\\s+for)?\\s*(?:a\\s+)?(?:quick|fast|early)\\s+2\\b|\\bquick\\s+two\\b"],
+      ["need3", "\\b(?:need|want|get|create|hunt|looking\\s+for)\\s+(?:a\\s+)?3(?:pt|\\s*pointer)?\\b|\\bneed\\s+three\\b|\\bneed\\s+(?:a\\s+)?three\\b|\\bneed\\s+(?:one\\s+)?three\\b"],
+      ["stop", "\\b(?:need|get|must\\s+get)\\s+(?:a\\s+)?stop\\b|\\bdefensive\\s+stop\\b"],
+      ["safe", "\\b(?:protect\\s+the\\s+ball|take\\s+care\\s+of\\s+it|no\\s+turnovers|safe\\s+possession|value\\s+the\\s+ball)\\b"],
+      ["last_shot", "\\b(?:last\\s+shot|hold\\s+for\\s+one|hold\\s+for\\s+the\\s+last\\s+shot|play\\s+for\\s+the\\s+last\\s+shot)\\b"],
+      ["must_score", "\\b(?:must\\s+score|have\\s+to\\s+score|need\\s+a\\s+bucket|need\\s+points)\\b"],
+      ["no_three", "\\b(?:no\\s+three|take\\s+away\\s+the\\s+three|run\\s+them\\s+off\\s+the\\s+line|don['’]t\\s+give\\s+up\\s+a\\s+3)\\b"],
+      ["foul_game", "\\b(?:foul\\s+game|give\\s+foul|foul\\s+up\\s+3|up\\s+3\\s+foul|take\\s+the\\s+foul)\\b"],
+      ["must_score", "\\bneed\\s+(?:a\\s+)?good\\s+look\\b"],
+      ["quick2", "\\bmust\\s+get\\s+something\\s+at\\s+the\\s+rim\\b"],
+      ["safe", "\\bprotect\\s+the\\s+lead\\b"],
+      ["safe", "\\bmust\\s+not\\s+turn\\s+it\\s+over\\b"]
+    ],
+    "special_situation": [
+      ["after_timeout", "\\b(?:after\\s+timeout|out\\s+of\\s+timeout|after\\s+the\\s+timeout|ato)\\b"],
+      ["slob", "\\b(?:slob|sideline\\s+out\\s+of\\s+bounds|sideline\\s+oob)\\b"],
+      ["blob", "\\b(?:blob|baseline\\s+out\\s+of\\s+bounds|baseline\\s+oob|under\\s+our\\s+basket)\\b"],
+      ["advance_ball", "\\b(?:advance\\s+the\\s+ball|advanced\\s+it|frontcourt\\s+advance)\\b"]
+    ],
+    "defense_style": [
+      ["switch", "\\b(?:switch(?:ing)?|switch\\s+everything)\\b"],
+      ["drop", "\\b(?:drop|drop\\s+coverage)\\b"],
+      ["hedge", "\\b(?:hedge|hard\\s+hedge|show)\\b"],
+      ["blitz", "\\b(?:blitz|trap(?:ping)?\\s+the\\s+ball|send\\s+two)\\b"],
+      ["ice", "\\b(?:ice|down\\s+the\\s+side\\s+pick\\s+and\\s+roll)\\b"],
+      ["under", "\\b(?:go\\s+under|under\\s+the\\s+screen|duck\\s+under)\\b"],
+      ["top_lock", "\\b(?:top\\s*lock|deny\\s+the\\s+handoff|deny\\s+the\\s+catch)\\b"],
+      ["zone_2_3", "\\b(?:2\\s*-\\s*3\\s*zone|2\\s*3\\s*zone|2\\s*-\\s*3)\\b"],
+      ["zone_3_2", "\\b(?:3\\s*-\\s*2\\s*zone|3\\s*2\\s*zone|3\\s*-\\s*2)\\b"],
+      ["zone_1_3_1", "\\b(?:1\\s*-\\s*3\\s*-\\s*1|1\\s*3\\s*1)\\b"],
+      ["box_and_1", "\\b(?:box\\s*(?:-|\\s*)and\\s*(?:-|\\s*)1|box\\s+and\\s+one)\\b"],
+      ["matchup_zone", "\\b(?:match\\s*up\\s*zone|matchup\\s*zone)\\b"],
+      ["gap_help", "\\bpack\\s+line\\b"],
+      ["generic_zone", "\\bzone\\b"]
+    ],
+    "pace": [
+      ["push", "\\b(?:push|run|fast|early\\s+offense|transition|pace\\s+up|play\\s+fast|get\\s+out\\s+and\\s+run)\\b"],
+      ["slow", "\\b(?:slow|walk\\s+it\\s+up|burn\\s+clock|milk\\s+clock|use\\s+clock|slow\\s+it\\s+down)\\b"],
+      ["slow", "\\bplay\\s+through\\s+the\\s+clock\\b"],
+      ["push", "\\bget\\s+it\\s+up\\s+quick\\b"]
+    ],
+    "play_family": [
+      ["ball_screen", "\\b(?:pick\\s*(?:and|&)\\s*roll|pnr|p&r|ball\\s*screen|high\\s*screen|drag\\s*screen|ghost\\s*screen|slip\\s*screen|screen\\s*and\\s*roll)\\b"],
+      ["handoff", "\\b(?:handoff|hand\\s*off|dho|zoom\\s*action|pistol)\\b"],
+      ["post_up", "\\b(?:post\\s*up|post\\s*touch|throw\\s+it\\s+inside|seal\\s+inside|duck\\s*in)\\b"],
+      ["isolation", "\\b(?:iso|isolation|clear\\s*out|empty\\s+side\\s+iso)\\b"],
+      ["spot_up", "\\b(?:spot\\s*up|catch\\s*and\\s*shoot|kick\\s*out\\s+three|corner\\s+three|slot\\s+three)\\b"],
+      ["off_screen", "\\b(?:off\\s*screen|stagger|flare|pin\\s*down|elevator|wide\\s*pin|hammer)\\b"],
+      ["cut", "\\b(?:cut|back\\s*cut|45\\s*cut|dive|slip)\\b"],
+      ["transition", "\\b(?:transition|early\\s+offense|run\\s+out|hit\\s+ahead)\\b"]
+    ]
+  },
+  "broad_defense_styles": ["generic_zone", "gap_help"],
+  "period": {
+    "patterns": [
+      [5, "\\b(?:ot|overtime|extra\\s+time)\\b"],
+      [4, "\\b(?:q\\s*4|4(?:th)?\\s*(?:q|quarter)|fourth\\s+quarter|in\\s+the\\s+fourth|late\\s+fourth|end\\s+of\\s+game|late\\s+game)\\b"],
+      [3, "\\b(?:q\\s*3|3(?:rd)?\\s*(?:q|quarter)|third\\s+quarter|in\\s+the\\s+third)\\b"],
+      [2, "\\b(?:q\\s*2|2(?:nd)?\\s*(?:q|quarter)|second\\s+quarter|in\\s+the\\s+second)\\b"],
+      [1, "\\b(?:q\\s*1|1(?:st)?\\s*(?:q|quarter)|first\\s+quarter|in\\s+the\\s+first)\\b"]
+    ],
+    "ordinals": {
+      "1st": 1,
+      "2nd": 2,
+      "3rd": 3,
+      "4th": 4
+    },
+    "overtime": 5
+  },
+  "game_clock": {
+    "mm_ss": "\\b(?P<mm>\\d{1,2})\\s*:\\s*(?P<ss>\\d{2})\\b",
+    "minutes_and_seconds": "\\b(?P<m>\\d{1,2})\\s*(?:m|min|mins|minute|minutes)\\s*(?P<s>\\d{1,2})\\s*(?:s|sec|secs|second|seconds)\\b",
+    "seconds": "\\b(?P<s>\\d{1,3})\\s*(?:s|sec|secs|second|seconds)\\b",
+    "minutes": "\\b(?P<m>\\d{1,2})\\s*(?:m|min|mins|minute|minutes)\\b",
+    "under_minutes": "\\bunder\\s+(?P<m>\\d{1,2}|one|two|three|four|five)\\s+minute",
+    "last_seconds": "\\b(?:last|final)\\s+(?P<s>\\d{1,2}|ten|twenty|thirty|forty)\\s+seconds\\b",
+    "less_than_seconds": "\\b(?:under|less\\s+than)\\s+(?P<s>\\d{1,2}|ten|twenty|thirty|forty)\\s+seconds\\b",
+    "phrases": [
+      ["\\b(?:half\\s+a\\s+minute|thirty\\s+seconds)\\b", 30],
+      ["\\bfinal\\s+minute\\b", 60],
+      ["\\bclosing\\s+seconds\\b", 15]
+    ],
+    "max_seconds_text": 720,
+    "max_minutes_text": 12
+  },
+  "shot_clock": {
+    "patterns": [
+      "\\b(?P<s>\\d{1,2})\\s*(?:on|left\\s+on)?\\s+the\\s+shot\\s+clock\\b",
+      "\\bshot\\s+clock\\s+(?:at|is|under)?\\s*(?P<s>\\d{1,2})\\b",
+      "\\b(?P<s>\\d{1,2})\\s+to\\s+shoot\\b",
+      "\\bwith\\s+(?P<s>\\d{1,2})\\s+(?:seconds?\\s+)?on\\s+the\\s+clock\\b"
+    ],
+    "phrases": [
+      ["\\blate\\s+clock\\b", 6],
+      ["\\bshort\\s+clock\\b", 8]
+    ],
+    "max": 24
+  },
+  "score_margin": {
+    "tied": "\\b(?:tie|tied|even)\\s*(?:game|score)?\\b",
+    "down": "\\b(?:down|trailing|behind)\\s*(?:by\\s*)?(?P<n>\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\\b",
+    "up": "\\b(?:up|leading|ahead)\\s*(?:by\\s*)?(?P<n>\\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\\b",
+    "down_bucket": "\\b(?:down|trailing)\\s+(?:a\\s+)?bucket\\b",
+    "up_bucket": "\\b(?:up|leading)\\s+(?:a\\s+)?bucket\\b",
+    "down_one_score": "\\b(?:down|trailing)\\s+(?:one\\s+)?score\\b",
+    "up_one_score": "\\b(?:up|leading)\\s+(?:one\\s+)?score\\b",
+    "score_pair": "\\b(?P<our>\\d{2,3})\\s*(?:-|/|to)\\s*(?P<opp>\\d{2,3})\\b",
+    "score_pair_perspective": "\\b(?:we[' ]?re|we\\s+are|we|our|us|score)\\b",
+    "possession_game": "\\b(one|two|three)\\s+possession(?:s)?\\s+game\\b",
+    "bucket_points": 2,
+    "one_score_points": 2
+  },
+  "parser": {
+    "max_clock_regulation": 720,
+    "max_clock_overtime": 300,
+    "max_shot_clock": 24,
+    "max_abs_margin": 50,
+    "late_clock_question_seconds": 30,
+    "confidence": {
+      "per_core_field": 0.26,
+      "per_extra": 0.05,
+      "base": 0.14,
+      "base_cap": 0.97,
+      "pipeline_bonus": 0.06,
+      "per_default": 0.05,
+      "ambiguity_penalty": 0.12,
+      "broad_defense_penalty": 0.08,
+      "max": 0.99
+    }
+  },
+  "situation": {
+    "protect_lead_seconds": 90,
+    "end_of_quarter_seconds": 45,
+    "late_clock_seconds": 30,
+    "late_shot_clock": 8,
+    "bias": {
+      "defense_first": [0.2, 0.8],
+      "offense_first": [0.75, 0.25],
+      "protect": [0.45, 0.55],
+      "neutral": [0.5, 0.5]
+    },
+    "urgent_seconds": 45,
+    "warn_no_shot_clock_seconds": 45,
+    "unusual_margin": 15,
+    "unusual_margin_seconds": 30,
+    "two_for_one_max_seconds": 40
+  },
+  "context_guard": {
+    "neutral_defaults": {
+      "period": 1,
+      "margin": 0.0,
+      "time_remaining": 720.0
+    },
+    "bounds": {
+      "period": [1.0, 5.0],
+      "margin": [-60.0, 60.0],
+      "time_remaining": [0.0, 720.0]
+    },
+    "shot_clock_bounds": [0.0, 24.0]
+  },
+  "ranker_passthrough_keys": [
+    "need",
+    "needs",
+    "defense_style",
+    "pace",
+    "after_timeout",
+    "slob",
+    "blob",
+    "advance_ball",
+    "late_clock",
+    "need3",
+    "protect_lead",
+    "end_of_quarter",
+    "vs_switching",
+    "must_stop",
+    "quick2",
+    "two_for_one",
+    "hold_for_last",
+    "foul_game",
+    "no_three",
+    "must_score",
+    "safe",
+    "special_situations",
+    "preferred_play_families",
+    "intent_tags",
+    "offense_bias",
+    "defense_bias",
+    "context_brief",
+    "objective_summary",
+    "nlp_pipeline_version"
+  ],
+  "play_family_aliases": {
+    "ball_screen": [
+      "pick",
+      "pick and roll",
+      "pick-and-roll",
+      "screen and roll",
+      "screen-and-roll",
+      "ball screen",
+      "ball-screen",
+      "p&r",
+      "pnr",
+      "drag",
+      "ghost",
+      "slip",
+      "high screen",
+      "middle pick"
+    ],
+    "handoff": ["handoff", "hand off", "dho", "zoom", "pistol", "chase handoff"],
+    "post_up": ["post", "post up", "post-up", "duck in", "duck-in", "seal", "seal inside", "touch inside"],
+    "isolation": ["iso", "isolation", "clear out", "clear-out", "empty side iso"],
+    "spot_up": ["spot up", "spot-up", "catch and shoot", "catch-and-shoot", "corner three", "slot three", "kick out", "kick-out"],
+    "off_screen": ["off screen", "off-screen", "stagger", "flare", "pin down", "pin-down", "elevator", "hammer", "wide pin"],
+    "cut": ["cut", "back cut", "back-cut", "45 cut", "45-cut", "dive", "slip", "slip cut"],
+    "transition": ["transition", "early offense", "early-offense", "run out", "run-out", "hit ahead", "push", "run"]
+  },
+  "explain": {
+    "fit_tags": [
+      ["after_timeout", "after-timeout"],
+      ["slob", "SLOB"],
+      ["blob", "BLOB"],
+      ["advance_ball", "advanced-ball"],
+      ["vs_switching", "switch coverage"],
+      ["need3", "need-3 urgency"],
+      ["quick2", "quick-2 urgency"],
+      ["two_for_one", "2-for-1"],
+      ["hold_for_last", "last-shot"],
+      ["must_stop", "stop need"],
+      ["protect_lead", "protect lead"],
+      ["late_clock", "late clock"]
+    ],
+    "high_turnover_rate": 0.18,
+    "protect_lead_turnover_rate": 0.14,
+    "low_foul_rate": 0.05
+  },
+  "messages": {
+    "parser": {
+      "clock_limited": "Clock was limited to {seconds} seconds for the parsed period.",
+      "pipeline_fallback": "NLP pipeline fallback activated: {error}",
+      "used_defaults": "Used current UI defaults for: {fields}.",
+      "broad_defense": "A broad defensive style was parsed. Specify the exact zone or coverage if possible for sharper recommendations.",
+      "zone_without_family": "Parsed {defense}. Consider describing the action family too (ball-screen, handoff, post, spot-up, etc.) for sharper guidance.",
+      "shot_clock_over_game_clock": "Shot clock appears larger than game clock remaining. That can happen late in periods, but double-check the timing.",
+      "three_while_slowing": "The prompt asks for a 3 while also slowing pace. That can still be valid, but the intent may be mixed.",
+      "one_score_note": "The phrase 'one score' was mapped conservatively to 2 points. Specify exact margin for cleaner late-game recommendations.",
+      "possession_game_note": "The phrase '{phrase}' is ambiguous. Please specify the exact score margin."
+    },
+    "questions": {
+      "period": "What quarter/period is it? (Q1–Q4 or OT)",
+      "time_remaining": "How much time is left in the period? (e.g., 0:28)",
+      "margin": "What is the exact score margin? (e.g., down 3 / up 5 / tied)",
+      "shot_clock": "If shot-clock timing matters, specify it explicitly (e.g., 7 on the shot clock).",
+      "defense_or_family": "What is the defensive look or action family? (e.g., switching, drop, zone, ball-screen, handoff)"
+    },
+    "warnings": {
+      "overtime": "Parsed overtime as period 5. Make sure your UI and ranking flow preserve OT instead of forcing quarter 4.",
+      "no_shot_clock": "Late-game clock was parsed, but no explicit shot-clock value was found. The urgency is usable, but a real shot clock would sharpen the recommendation.",
+      "unusual_margin": "The margin/time combination is unusual for a late-game special-situation prompt. Double-check the score margin.",
+      "defense_shape": "Defense style was parsed in a non-text shape and may not explain cleanly downstream.",
+      "two_for_one_window": "2-for-1 was requested, but the parsed time remaining is longer than a typical true 2-for-1 window.",
+      "need3_not_trailing": "The prompt suggests needing a 3, but the parsed margin is not negative. Verify whether the score state was interpreted correctly."
+    },
+    "objectives": {
+      "need3": "Priority is generating a clean 3-point shot without wasting clock.",
+      "quick2": "Priority is generating a fast, efficient 2-point look and staying ahead of the clock.",
+      "two_for_one": "Priority is getting the first shot up early enough to preserve the final-possession window.",
+      "stop": "Priority is the defensive possession: protect the paint, finish the stop, and avoid bailout fouls.",
+      "safe": "Priority is possession security: value the ball and avoid a dead possession.",
+      "last_shot": "Priority is controlling the last shot timing while still creating a clean look.",
+      "foul_game": "Priority is managing the foul-game decision and protecting against a tying 3.",
+      "trailing_late": "Priority is urgency with control: attack quickly, but do not settle for a forced shot.",
+      "leading_late": "Priority is score-and-clock management: get a quality look without opening the door to a quick runout.",
+      "switch": "Priority is creating a clean advantage against switching without letting the possession stall.",
+      "zone": "Priority is stressing the gaps, shifting the zone, and finishing before it resets.",
+      "default": "Priority is selecting the highest-efficiency option for the current game state."
+    },
+    "cautions": {
+      "high_turnover": "Caution: turnover risk is relatively high here, so spacing and entry timing matter.",
+      "two_for_one": "Caution: keep the first action quick enough to preserve the final-possession window.",
+      "need3": "Caution: do not settle for a heavily contested 3 just because the clock is low.",
+      "quick2": "Caution: do not burn extra time searching for a perfect look—take the first clean advantage.",
+      "foul_game": "Caution: the score state points to foul-game management, so clock and free-throw math matter as much as shot quality.",
+      "protect_lead": "Caution: protecting the lead raises the cost of a live-ball turnover here.",
+      "switch_ball_screen": "Caution: if they switch cleanly, have the slip or mismatch counter ready immediately.",
+      "drop_ball_screen": "Caution: if the pull-up is not there, get off it early rather than dribbling into the drop.",
+      "zone": "Caution: versus zone, weakside timing and gap occupation matter more than holding the ball.",
+      "low_foul_quick2": "Caution: this option does not project much foul pressure, so finishing cleanly matters."
+    }
+  }
+}
