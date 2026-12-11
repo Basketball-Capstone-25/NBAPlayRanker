@@ -43,7 +43,15 @@ try:
         derive_context_flags,
         describe_context_brief,
     )
-    from .nlp_text_utils import clamp, dedupe_keep_order, normalize_prompt, safe_float  # type: ignore
+    from .nlp_lexicon import (  # type: ignore
+        BROAD_DEFENSE_STYLES,
+        NEED_PRIORITY,
+        RANKER_PASSTHROUGH_KEYS,
+        compile_pattern,
+        message,
+        section,
+    )
+    from .nlp_text_utils import all_matches, clamp, dedupe_keep_order, normalize_prompt, safe_float  # type: ignore
 except Exception:  # pragma: no cover
     from nlp_pipeline import analyze_basketball_text
     from nlp_synonyms import canonicalize_term
@@ -63,10 +71,28 @@ except Exception:  # pragma: no cover
         derive_context_flags,
         describe_context_brief,
     )
-    from nlp_text_utils import clamp, dedupe_keep_order, normalize_prompt, safe_float
+    from nlp_lexicon import (
+        BROAD_DEFENSE_STYLES,
+        NEED_PRIORITY,
+        RANKER_PASSTHROUGH_KEYS,
+        compile_pattern,
+        message,
+        section,
+    )
+    from nlp_text_utils import all_matches, clamp, dedupe_keep_order, normalize_prompt, safe_float
 
 
 PARSER_VERSION = "3.0.0"
+
+# Patterns, limits and weights come from nlp_lexicon.json.
+_PERIOD = section("period")
+_CLOCK = section("game_clock")
+_SHOT_CLOCK = section("shot_clock")
+_MARGIN = section("score_margin")
+_LIMITS = section("parser")
+_CONFIDENCE = _LIMITS["confidence"]
+_OVERTIME = int(_PERIOD["overtime"])
+_ORDINAL_RE = compile_pattern(r"\b(" + "|".join(re.escape(o) for o in _PERIOD["ordinals"]) + r")\b")
 
 
 @dataclass(frozen=True)
@@ -150,294 +176,138 @@ def _entity_text_map_by_canonical(result: Any, label: str) -> Dict[str, str]:
     return out
 
 
-_PERIOD_PATTERNS: List[Tuple[int, re.Pattern[str]]] = [
-    (5, re.compile(r"\b(?:ot|overtime|extra\s+time)\b")),
-    (
-        4,
-        re.compile(
-            r"\b(?:q\s*4|4(?:th)?\s*(?:q|quarter)|fourth\s+quarter|in\s+the\s+fourth|late\s+fourth|end\s+of\s+game|late\s+game)\b"
-        ),
-    ),
-    (
-        3,
-        re.compile(
-            r"\b(?:q\s*3|3(?:rd)?\s*(?:q|quarter)|third\s+quarter|in\s+the\s+third)\b"
-        ),
-    ),
-    (
-        2,
-        re.compile(
-            r"\b(?:q\s*2|2(?:nd)?\s*(?:q|quarter)|second\s+quarter|in\s+the\s+second)\b"
-        ),
-    ),
-    (
-        1,
-        re.compile(
-            r"\b(?:q\s*1|1(?:st)?\s*(?:q|quarter)|first\s+quarter|in\s+the\s+first)\b"
-        ),
-    ),
-]
+def _search(pattern: str, text: str) -> Optional["re.Match[str]"]:
+    return compile_pattern(pattern).search(text)
+
+
+def _seconds_from_word(token: str) -> Optional[int]:
+    return num_from_token(token) or None
 
 
 def parse_period(text: str) -> Tuple[Optional[int], Optional[str]]:
     """Recognize regulation and overtime periods and return the phrase that identified the period."""
-    for period, pat in _PERIOD_PATTERNS:
-        m = pat.search(text)
+    for period, pattern in _PERIOD["patterns"]:
+        m = _search(pattern, text)
         if m:
-            return period, m.group(0)
+            return int(period), m.group(0)
 
-    m = re.search(r"\b(1st|2nd|3rd|4th)\b", text)
+    m = _ORDINAL_RE.search(text)
     if m:
-        mapping = {"1st": 1, "2nd": 2, "3rd": 3, "4th": 4}
-        return mapping.get(m.group(1)), m.group(0)
+        return int(_PERIOD["ordinals"][m.group(1)]), m.group(0)
 
     return None, None
-
-
-_TIME_MMSS_RE = re.compile(r"\b(?P<mm>\d{1,2})\s*:\s*(?P<ss>\d{2})\b")
-_TIME_SECONDS_RE = re.compile(
-    r"\b(?P<s>\d{1,3})\s*(?:s|sec|secs|second|seconds)\b"
-)
-_TIME_MINUTES_RE = re.compile(
-    r"\b(?P<m>\d{1,2})\s*(?:m|min|mins|minute|minutes)\b"
-)
-_TIME_MIN_SEC_COMBO_RE = re.compile(
-    r"\b(?P<m>\d{1,2})\s*(?:m|min|mins|minute|minutes)\s*(?P<s>\d{1,2})\s*(?:s|sec|secs|second|seconds)\b"
-)
-_UNDER_MINUTES_RE = re.compile(
-    r"\bunder\s+(?P<m>\d{1,2}|one|two|three|four|five)\s+minute"
-)
-_LAST_SECONDS_RE = re.compile(
-    r"\b(?:last|final)\s+(?P<s>\d{1,2}|ten|twenty|thirty|forty)\s+seconds\b"
-)
-_LESS_THAN_SECONDS_RE = re.compile(
-    r"\b(?:under|less\s+than)\s+(?P<s>\d{1,2}|ten|twenty|thirty|forty)\s+seconds\b"
-)
-_HALF_MINUTE_RE = re.compile(r"\b(?:half\s+a\s+minute|thirty\s+seconds)\b")
 
 
 def parse_time_remaining_seconds(text: str) -> Tuple[Optional[float], Optional[str]]:
     """Convert game-clock wording to seconds and retain the matched phrase for review."""
-    m = _TIME_MMSS_RE.search(text)
-    if m:
-        mm = int(m.group("mm"))
-        ss = int(m.group("ss"))
-        if 0 <= ss < 60:
-            return float(mm * 60 + ss), m.group(0)
+    for key in ("mm_ss", "minutes_and_seconds"):
+        m = _search(_CLOCK[key], text)
+        if m:
+            minutes, seconds = int(m.group(1)), int(m.group(2))
+            if 0 <= seconds < 60:
+                return float(minutes * 60 + seconds), m.group(0)
 
-    m = _TIME_MIN_SEC_COMBO_RE.search(text)
-    if m:
-        mm = int(m.group("m"))
-        ss = int(m.group("s"))
-        if 0 <= ss < 60:
-            return float(mm * 60 + ss), m.group(0)
+    m = _search(_CLOCK["seconds"], text)
+    if m and 0 <= int(m.group("s")) <= int(_CLOCK["max_seconds_text"]):
+        return float(int(m.group("s"))), m.group(0)
 
-    m = _TIME_SECONDS_RE.search(text)
-    if m:
-        s = int(m.group("s"))
-        if 0 <= s <= 720:
-            return float(s), m.group(0)
+    m = _search(_CLOCK["minutes"], text)
+    if m and 0 <= int(m.group("m")) <= int(_CLOCK["max_minutes_text"]):
+        return float(int(m.group("m")) * 60), m.group(0)
 
-    m = _TIME_MINUTES_RE.search(text)
+    m = _search(_CLOCK["under_minutes"], text)
     if m:
-        mm = int(m.group("m"))
-        if 0 <= mm <= 12:
-            return float(mm * 60), m.group(0)
+        minutes = num_from_token(m.group("m"))
+        if minutes is not None and 0 <= minutes <= int(_CLOCK["max_minutes_text"]):
+            return float(minutes * 60 - 1), m.group(0)
 
-    m = _UNDER_MINUTES_RE.search(text)
+    m = _search(_CLOCK["last_seconds"], text)
     if m:
-        v = num_from_token(m.group("m"))
-        if v is not None and 0 <= v <= 12:
-            return float(v * 60 - 1), m.group(0)
+        seconds = _seconds_from_word(m.group("s"))
+        if seconds is not None:
+            return float(seconds), m.group(0)
 
-    m = _LAST_SECONDS_RE.search(text)
+    m = _search(_CLOCK["less_than_seconds"], text)
     if m:
-        token = m.group("s")
-        mapping = {"ten": 10, "twenty": 20, "thirty": 30, "forty": 40}
-        s = mapping.get(token, num_from_token(token) or None)
-        if s is not None:
-            return float(s), m.group(0)
+        seconds = _seconds_from_word(m.group("s"))
+        if seconds is not None:
+            return float(max(1, seconds - 1)), m.group(0)
 
-    m = _LESS_THAN_SECONDS_RE.search(text)
-    if m:
-        token = m.group("s")
-        mapping = {"ten": 10, "twenty": 20, "thirty": 30, "forty": 40}
-        s = mapping.get(token, num_from_token(token) or None)
-        if s is not None:
-            return float(max(1, s - 1)), m.group(0)
-
-    m = _HALF_MINUTE_RE.search(text)
-    if m:
-        return 30.0, m.group(0)
-
-    if re.search(r"\bfinal\s+minute\b", text):
-        return 60.0, "final minute"
-    if re.search(r"\bclosing\s+seconds\b", text):
-        return 15.0, "closing seconds"
+    for pattern, seconds in _CLOCK["phrases"]:
+        m = _search(pattern, text)
+        if m:
+            return float(seconds), m.group(0)
 
     return None, None
-
-
-_SHOT_CLOCK_RE_1 = re.compile(
-    r"\b(?P<s>\d{1,2})\s*(?:on|left\s+on)?\s+the\s+shot\s+clock\b"
-)
-_SHOT_CLOCK_RE_2 = re.compile(
-    r"\bshot\s+clock\s+(?:at|is|under)?\s*(?P<s>\d{1,2})\b"
-)
-_SHOT_CLOCK_RE_3 = re.compile(
-    r"\b(?P<s>\d{1,2})\s+to\s+shoot\b"
-)
-_SHOT_CLOCK_RE_4 = re.compile(
-    r"\bwith\s+(?P<s>\d{1,2})\s+(?:seconds?\s+)?on\s+the\s+clock\b"
-)
 
 
 def parse_shot_clock_seconds(text: str) -> Tuple[Optional[float], Optional[str]]:
     """Read a shot-clock value separately from the time remaining in the period."""
-    for pat in (_SHOT_CLOCK_RE_1, _SHOT_CLOCK_RE_2, _SHOT_CLOCK_RE_3, _SHOT_CLOCK_RE_4):
-        m = pat.search(text)
+    for pattern in _SHOT_CLOCK["patterns"]:
+        m = _search(pattern, text)
         if m:
-            s = int(m.group("s"))
-            if 0 <= s <= 24:
-                return float(s), m.group(0)
+            seconds = int(m.group("s"))
+            if 0 <= seconds <= int(_SHOT_CLOCK["max"]):
+                return float(seconds), m.group(0)
 
-    if re.search(r"\blate\s+clock\b", text):
-        return 6.0, "late clock"
-    if re.search(r"\bshort\s+clock\b", text):
-        return 8.0, "short clock"
+    for pattern, seconds in _SHOT_CLOCK["phrases"]:
+        m = _search(pattern, text)
+        if m:
+            return float(seconds), m.group(0)
 
     return None, None
 
 
-_MARGIN_DOWN_RE = re.compile(
-    r"\b(?:down|trailing|behind)\s*(?:by\s*)?(?P<n>\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b"
-)
-_MARGIN_UP_RE = re.compile(
-    r"\b(?:up|leading|ahead)\s*(?:by\s*)?(?P<n>\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)\b"
-)
-_MARGIN_TIED_RE = re.compile(r"\b(?:tie|tied|even)\s*(?:game|score)?\b")
-_SCORE_PAIR_RE = re.compile(
-    r"\b(?P<our>\d{2,3})\s*(?:-|/|to)\s*(?P<opp>\d{2,3})\b"
-)
-_ONE_POSSESSION_RE = re.compile(r"\b(one|two|three)\s+possession(?:s)?\s+game\b")
-_DOWN_A_BUCKET_RE = re.compile(r"\b(?:down|trailing)\s+(?:a\s+)?bucket\b")
-_UP_A_BUCKET_RE = re.compile(r"\b(?:up|leading)\s+(?:a\s+)?bucket\b")
-_DOWN_ONE_SCORE_RE = re.compile(r"\b(?:down|trailing)\s+(?:one\s+)?score\b")
-_UP_ONE_SCORE_RE = re.compile(r"\b(?:up|leading)\s+(?:one\s+)?score\b")
-
-
 def parse_score_margin(text: str) -> Tuple[Optional[float], Optional[str], Optional[str]]:
     """Read the score from our team’s perspective and flag wording that leaves the margin uncertain."""
-    m = _MARGIN_TIED_RE.search(text)
+    m = _search(_MARGIN["tied"], text)
     if m:
         return 0.0, m.group(0), None
 
-    m = _MARGIN_DOWN_RE.search(text)
-    if m:
-        n = num_from_token(m.group("n"))
-        if n is not None:
-            return -abs(float(n)), m.group(0), None
+    for key, sign in (("down", -1.0), ("up", 1.0)):
+        m = _search(_MARGIN[key], text)
+        if m:
+            n = num_from_token(m.group("n"))
+            if n is not None:
+                return sign * abs(float(n)), m.group(0), None
 
-    m = _MARGIN_UP_RE.search(text)
-    if m:
-        n = num_from_token(m.group("n"))
-        if n is not None:
-            return abs(float(n)), m.group(0), None
+    bucket = float(_MARGIN["bucket_points"])
+    for key, sign in (("down_bucket", -1.0), ("up_bucket", 1.0)):
+        m = _search(_MARGIN[key], text)
+        if m:
+            return sign * bucket, m.group(0), None
 
-    m = _DOWN_A_BUCKET_RE.search(text)
-    if m:
-        return -2.0, m.group(0), None
+    one_score = float(_MARGIN["one_score_points"])
+    for key, sign in (("down_one_score", -1.0), ("up_one_score", 1.0)):
+        m = _search(_MARGIN[key], text)
+        if m:
+            return sign * one_score, m.group(0), message("parser", "one_score_note")
 
-    m = _UP_A_BUCKET_RE.search(text)
-    if m:
-        return 2.0, m.group(0), None
+    m = _search(_MARGIN["score_pair"], text)
+    if m and _search(_MARGIN["score_pair_perspective"], text):
+        return float(int(m.group("our")) - int(m.group("opp"))), m.group(0), None
 
-    m = _DOWN_ONE_SCORE_RE.search(text)
+    m = _search(_MARGIN["possession_game"], text)
     if m:
-        return -2.0, m.group(0), "The phrase 'one score' was mapped conservatively to 2 points. Specify exact margin for cleaner late-game recommendations."
-
-    m = _UP_ONE_SCORE_RE.search(text)
-    if m:
-        return 2.0, m.group(0), "The phrase 'one score' was mapped conservatively to 2 points. Specify exact margin for cleaner late-game recommendations."
-
-    m = _SCORE_PAIR_RE.search(text)
-    if m and re.search(r"\b(?:we[' ]?re|we\s+are|we|our|us|score)\b", text):
-        our = int(m.group("our"))
-        opp = int(m.group("opp"))
-        return float(our - opp), m.group(0), None
-
-    m = _ONE_POSSESSION_RE.search(text)
-    if m:
-        return None, m.group(0), f"The phrase '{m.group(0)}' is ambiguous. Please specify the exact score margin."
+        return None, m.group(0), message("parser", "possession_game_note", phrase=m.group(0))
 
     return None, None, None
 
 
 def _parse_special_situations(text: str) -> Tuple[List[str], Dict[str, str]]:
-    labels: List[str] = []
-    matches: Dict[str, str] = {}
-    for label, pattern in SPECIAL_SITUATION_PATTERNS:
-        m = re.search(pattern, text)
-        if m and label not in labels:
-            labels.append(label)
-            matches[label] = m.group(0)
-
-    if re.search(r"\bunder\s+our\s+basket\b", text) and "blob" not in labels:
-        labels.append("blob")
-        matches["blob"] = "under our basket"
-
-    return labels, matches
+    labels, wording = all_matches(text, SPECIAL_SITUATION_PATTERNS)
+    return labels, dict(zip(labels, wording))
 
 
 def _parse_need(text: str) -> Tuple[Optional[str], Optional[str], List[str], List[str]]:
-    labels: List[str] = []
-    matched_strings: List[str] = []
-
-    for label, pattern in NEED_PATTERNS:
-        m = re.search(pattern, text)
-        if m and label not in labels:
-            labels.append(label)
-            matched_strings.append(m.group(0))
-
-    manual_matches: List[Tuple[str, str]] = []
-
-    if re.search(r"\bneed\s+(?:a\s+)?good\s+look\b", text):
-        manual_matches.append(("must_score", "need a good look"))
-    if re.search(r"\bmust\s+get\s+something\s+at\s+the\s+rim\b", text):
-        manual_matches.append(("quick2", "something at the rim"))
-    if re.search(r"\bprotect\s+the\s+lead\b", text):
-        manual_matches.append(("safe", "protect the lead"))
-    if re.search(r"\bmust\s+not\s+turn\s+it\s+over\b", text):
-        manual_matches.append(("safe", "must not turn it over"))
-
-    for label, matched in manual_matches:
-        if label not in labels:
-            labels.append(label)
-            matched_strings.append(matched)
-
+    labels, matched_strings = all_matches(text, NEED_PATTERNS)
     primary = _select_primary_need(labels)
-
-    primary_match: Optional[str] = None
-    if primary is not None:
-        idx = labels.index(primary)
-        primary_match = matched_strings[idx]
-
+    primary_match = matched_strings[labels.index(primary)] if primary is not None else None
     return primary, primary_match, labels, matched_strings
 
 
 def _select_primary_need(labels: Sequence[str]) -> Optional[str]:
-    priority = [
-        "foul_game",
-        "no_three",
-        "need3",
-        "quick2",
-        "two_for_one",
-        "last_shot",
-        "stop",
-        "safe",
-        "must_score",
-    ]
-    for label in priority:
+    for label in NEED_PRIORITY:
         if label in labels:
             return label
     if labels:
@@ -446,27 +316,11 @@ def _select_primary_need(labels: Sequence[str]) -> Optional[str]:
 
 
 def _parse_defense_style(text: str) -> Tuple[Optional[str], Optional[str]]:
-    style, matched = first_match(text, DEFENSE_PATTERNS)
-
-    if style is None:
-        if re.search(r"\bpack\s+line\b", text):
-            return "gap_help", "pack line"
-        if re.search(r"\bzone\b", text):
-            return "generic_zone", "zone"
-
-    return style, matched
+    return first_match(text, DEFENSE_PATTERNS)
 
 
 def _parse_pace(text: str) -> Tuple[Optional[str], Optional[str]]:
-    pace, matched = first_match(text, PACE_PATTERNS)
-
-    if pace is None:
-        if re.search(r"\bplay\s+through\s+the\s+clock\b", text):
-            return "slow", "play through the clock"
-        if re.search(r"\bget\s+it\s+up\s+quick\b", text):
-            return "push", "get it up quick"
-
-    return pace, matched
+    return first_match(text, PACE_PATTERNS)
 
 
 def _build_clarifying_questions(
@@ -481,22 +335,22 @@ def _build_clarifying_questions(
     questions: List[str] = []
 
     if period is None:
-        questions.append("What quarter/period is it? (Q1–Q4 or OT)")
+        questions.append(message("questions", "period"))
 
     if time_remaining is None:
-        questions.append("How much time is left in the period? (e.g., 0:28)")
+        questions.append(message("questions", "time_remaining"))
 
     if margin is None:
-        questions.append("What is the exact score margin? (e.g., down 3 / up 5 / tied)")
+        questions.append(message("questions", "margin"))
 
     if ambiguity_note:
         questions.append(ambiguity_note)
 
-    if shot_clock is None and time_remaining is not None and time_remaining <= 30:
-        questions.append("If shot-clock timing matters, specify it explicitly (e.g., 7 on the shot clock).")
+    if shot_clock is None and time_remaining is not None and time_remaining <= _LIMITS["late_clock_question_seconds"]:
+        questions.append(message("questions", "shot_clock"))
 
     if defense_style is None and not preferred_play_families:
-        questions.append("What is the defensive look or action family? (e.g., switching, drop, zone, ball-screen, handoff)")
+        questions.append(message("questions", "defense_or_family"))
 
     return dedupe_keep_order(questions)
 
@@ -509,12 +363,13 @@ def _score_confidence(
     vague_zone_penalty: float,
     pipeline_bonus: float,
 ) -> float:
-    base = min(0.97, explicit_core_hits * 0.26 + extras_found * 0.05 + 0.14)
+    w = _CONFIDENCE
+    base = min(w["base_cap"], explicit_core_hits * w["per_core_field"] + extras_found * w["per_extra"] + w["base"])
     base += pipeline_bonus
-    base -= defaults_used * 0.05
+    base -= defaults_used * w["per_default"]
     base -= ambiguity_penalty
     base -= vague_zone_penalty
-    return clamp(base, 0.0, 0.99)
+    return clamp(base, 0.0, w["max"])
 
 
 def parse_game_context(text: str, defaults: Optional[Dict[str, Any]] = None) -> NLPParseResult:
@@ -529,7 +384,7 @@ def parse_game_context(text: str, defaults: Optional[Dict[str, Any]] = None) -> 
     try:
         pipeline_result = analyze_basketball_text(raw)
     except Exception as exc:
-        pipeline_warning = f"NLP pipeline fallback activated: {exc}"
+        pipeline_warning = message("parser", "pipeline_fallback", error=exc)
 
     pipeline_hints: Dict[str, Any] = {}
     normalized_text = basic_text
@@ -669,22 +524,23 @@ def parse_game_context(text: str, defaults: Optional[Dict[str, Any]] = None) -> 
     # Final cleanup / clamping
     # ------------------------------------------------------------------
     if period is not None:
-        period = int(clamp(float(period), 1, 5))
+        period = int(clamp(float(period), 1, _OVERTIME))
     if time_remaining is not None:
-        max_clock = 300.0 if period == 5 else 720.0
+        max_clock = float(_LIMITS["max_clock_overtime"] if period == _OVERTIME else _LIMITS["max_clock_regulation"])
         if float(time_remaining) > max_clock:
-            warnings.append(f"Clock was limited to {int(max_clock)} seconds for the parsed period.")
+            warnings.append(message("parser", "clock_limited", seconds=int(max_clock)))
         time_remaining = clamp(float(time_remaining), 0.0, max_clock)
     if shot_clock is not None:
-        shot_clock = clamp(float(shot_clock), 0.0, 24.0)
+        shot_clock = clamp(float(shot_clock), 0.0, float(_LIMITS["max_shot_clock"]))
     if margin is not None:
-        margin = float(clamp(float(margin), -50.0, 50.0))
+        margin_limit = float(_LIMITS["max_abs_margin"])
+        margin = float(clamp(float(margin), -margin_limit, margin_limit))
 
     if pipeline_warning:
         warnings.append(pipeline_warning)
 
     if used_defaults:
-        warnings.append("Used current UI defaults for: " + ", ".join(dedupe_keep_order(used_defaults)) + ".")
+        warnings.append(message("parser", "used_defaults", fields=", ".join(dedupe_keep_order(used_defaults))))
 
     # ------------------------------------------------------------------
     # Match strings for explainability / frontend continuity
@@ -773,25 +629,17 @@ def parse_game_context(text: str, defaults: Optional[Dict[str, Any]] = None) -> 
 
     warnings.extend(build_context_warning(context))
 
-    if defense_style in {"generic_zone", "gap_help"}:
-        warnings.append(
-            "A broad defensive style was parsed. Specify the exact zone or coverage if possible for sharper recommendations."
-        )
+    if defense_style in BROAD_DEFENSE_STYLES:
+        warnings.append(message("parser", "broad_defense"))
 
     if defense_style and isinstance(defense_style, str) and defense_style.startswith("zone") and not preferred_play_families:
-        warnings.append(
-            f"Parsed {defense_label(defense_style)}. Consider describing the action family too (ball-screen, handoff, post, spot-up, etc.) for sharper guidance."
-        )
+        warnings.append(message("parser", "zone_without_family", defense=defense_label(defense_style)))
 
     if time_remaining is not None and shot_clock is not None and shot_clock > time_remaining:
-        warnings.append(
-            "Shot clock appears larger than game clock remaining. That can happen late in periods, but double-check the timing."
-        )
+        warnings.append(message("parser", "shot_clock_over_game_clock"))
 
     if need == "need3" and pace == "slow":
-        warnings.append(
-            "The prompt asks for a 3 while also slowing pace. That can still be valid, but the intent may be mixed."
-        )
+        warnings.append(message("parser", "three_while_slowing"))
 
     explicit_core_hits = sum(1 for v in [period, time_remaining, margin] if v is not None)
     extras_found = (
@@ -801,9 +649,9 @@ def parse_game_context(text: str, defaults: Optional[Dict[str, Any]] = None) -> 
         + len(preferred_play_families)
     )
 
-    ambiguity_penalty = 0.12 if ambiguity_note else 0.0
-    vague_zone_penalty = 0.08 if defense_style in {"generic_zone", "gap_help"} else 0.0
-    pipeline_bonus = 0.06 if pipeline_result is not None else 0.0
+    ambiguity_penalty = _CONFIDENCE["ambiguity_penalty"] if ambiguity_note else 0.0
+    vague_zone_penalty = _CONFIDENCE["broad_defense_penalty"] if defense_style in BROAD_DEFENSE_STYLES else 0.0
+    pipeline_bonus = _CONFIDENCE["pipeline_bonus"] if pipeline_result is not None else 0.0
 
     confidence = _score_confidence(
         explicit_core_hits=explicit_core_hits,
@@ -854,41 +702,8 @@ def context_to_context_ml_params(context: Dict[str, Any]) -> Dict[str, Any]:
     if shot_clock is not None:
         out["shot_clock"] = float(shot_clock)
 
-    # Preserve existing richer passthrough fields so frontend/recommender logic
-    # remains backward compatible.
-    passthrough_keys = [
-        "need",
-        "needs",
-        "defense_style",
-        "pace",
-        "after_timeout",
-        "slob",
-        "blob",
-        "advance_ball",
-        "late_clock",
-        "need3",
-        "protect_lead",
-        "end_of_quarter",
-        "vs_switching",
-        "must_stop",
-        "quick2",
-        "two_for_one",
-        "hold_for_last",
-        "foul_game",
-        "no_three",
-        "must_score",
-        "safe",
-        "special_situations",
-        "preferred_play_families",
-        "intent_tags",
-        "offense_bias",
-        "defense_bias",
-        "context_brief",
-        "objective_summary",
-        "nlp_pipeline_version",
-    ]
-
-    for key in passthrough_keys:
+    # Pass through the richer fields the recommender and frontend read (see nlp_lexicon.json).
+    for key in RANKER_PASSTHROUGH_KEYS:
         if key in context and context[key] is not None:
             out[key] = context[key]
 
@@ -901,19 +716,14 @@ def context_to_context_ml_params(context: Dict[str, Any]) -> Dict[str, Any]:
 # Values passed to the recommender when a prompt cannot be parsed
 # (e.g. "Just win the game"): tied score at the start of the game, which the
 # context model treats as a neutral, baseline-equivalent situation.
-NEUTRAL_CONTEXT_DEFAULTS: Dict[str, Any] = {
-    "period": 1,
-    "margin": 0.0,
-    "time_remaining": 720.0,
-}
+NEUTRAL_CONTEXT_DEFAULTS: Dict[str, Any] = dict(section("context_guard")["neutral_defaults"])
 
 # Inclusive plausible bounds. Anything outside is rejected and replaced by the
 # neutral default so garbage never reaches the ranking logic.
 CONTEXT_FIELD_BOUNDS: Dict[str, Tuple[float, float]] = {
-    "period": (1.0, 5.0),
-    "margin": (-60.0, 60.0),
-    "time_remaining": (0.0, 720.0),
+    name: (float(lo), float(hi)) for name, (lo, hi) in section("context_guard")["bounds"].items()
 }
+_SHOT_CLOCK_BOUNDS: Tuple[float, float] = tuple(float(v) for v in section("context_guard")["shot_clock_bounds"])  # type: ignore[assignment]
 
 
 @dataclass(frozen=True)
@@ -956,7 +766,7 @@ def resolve_context_ml_params(context: Dict[str, Any]) -> ContextGuardResult:
             safe[name] = None
 
     shot_clock = safe_float(safe.get("shot_clock"))
-    if safe.get("shot_clock") is not None and (shot_clock is None or not 0.0 <= shot_clock <= 24.0):
+    if safe.get("shot_clock") is not None and (shot_clock is None or not _SHOT_CLOCK_BOUNDS[0] <= shot_clock <= _SHOT_CLOCK_BOUNDS[1]):
         rejected.append("shot_clock")
         safe["shot_clock"] = None
 
