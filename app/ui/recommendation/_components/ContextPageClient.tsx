@@ -10,9 +10,7 @@ import ReportExport from "../../_shared/components/ReportExport";
 import SeasonMultiSelect from "../../_shared/components/SeasonMultiSelect";
 import { linkedSeasons, seasonSelectionLabel } from "../../../domain/season-selection";
 import CoachPageHelp from "../../_shared/components/CoachPageHelp";
-import TopPickCall from "../../_shared/components/TopPickCall";
-import RankedPlayList, { shotLabel } from "./RankedPlayList";
-import PlaytypeAnimation from "./PlaytypeAnimation";
+import RankedPlayList from "./RankedPlayList";
 import VoiceSituationButton from "./VoiceSituationButton";
 import PlayerMadeShotsPanel from "./PlayerMadeShotsPanel";
 import type { SituationField, VoiceSituation } from "../../../domain/voice-situation";
@@ -34,7 +32,7 @@ type MetaOptions = {
 type DisplayRow = ContextRow & {
   finalPPP_display: number;
   deltaPPP_display: number;
-  /** Displayed PPP minus the league average; the list is ranked by this. */
+  /** Displayed PPP minus the league average for this play type. */
   edge_display: number;
 };
 
@@ -50,8 +48,7 @@ function linkedValue(value: string | null, allowed: string[]) {
   return value && allowed.includes(value) ? value : "";
 }
 
-/** Situation buttons. For TOR vs UTA (2024-25 + 2025-26) each one puts a different play
- *  at the top of the "Next best plays" list (Post-up, Spot-up, Off screen). */
+// Quick situations for comparing end-of-game decisions.
 const CLUTCH_PRESETS = [
   { label: "Down 9 • 0:30 • Q4", margin: -9, period: 4, time: 30, text: "Down 9 with 30 seconds left in the 4th." },
   { label: "Up 15 • 1:00 • OT", margin: 15, period: 5, time: 60, text: "Up 15 with 1:00 left in overtime." },
@@ -180,94 +177,30 @@ export function ContextRankCards({ rows, topPicks, current }: {
   topPicks: ReadonlySet<number>;
   current: boolean;
 }) {
-  const [first, ...alternatives] = rows;
-  if (!first) return null;
+  const first = rows[0];
+  if (!first || !current) return null;
 
-  const tiedAlternatives = new Set([...topPicks].filter((index) => index > 0).map((index) => index - 1));
-  const tied = tiedAlternatives.size > 0;
+  const tied = topPicks.size > 1;
   const situation = first.contextLabel.trim() || "the current situation";
   const reason = first.contextModelled === false
     ? "The estimate uses matchup data alone, so adjust for the clock and score."
     : `${tied ? "Tied for the highest" : "Highest"} expected scoring for ${situation}.`;
 
   return (
-    <div className="resultsLayout">
-      <style jsx>{`
-        .resultsLayout {
-          display: grid;
-          gap: 14px;
-        }
-        @media (min-width: 900px) {
-          .resultsLayout {
-            grid-template-columns: minmax(0, 1fr) 280px;
-            align-items: start;
-          }
-        }
-        .pinned {
-          border: 1px solid #e3def7;
-          background: #f8f6ff;
-          border-radius: 14px;
-          padding: 14px;
-          display: grid;
-          gap: 6px;
-        }
-        .pinnedShots {
-          display: grid;
-          gap: 4px;
-          margin: 4px 0;
-        }
-        .pinnedShot {
-          font-size: 13px;
-          padding: 4px 8px;
-          border-radius: 8px;
-          background: #fff;
-          border: 1px solid #e3def7;
-        }
-        .pinnedShotBest {
-          border-color: #6950d4;
-          font-weight: 700;
-        }
-        .pinnedName {
-          font-size: 20px;
-          font-weight: 800;
-        }
-      `}</style>
-      <div>
-        <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>Next best plays</h3>
-        <RankedPlayList
-          plays={alternatives.map((row) => ({
-            playType: row.playType,
-            ppp: row.finalPPP_display,
-            edge: row.edge_display,
-            leagueRef: row.leagueRef,
-            shotZone: row.shotZone,
-            shots: row.shotOptions,
-          }))}
-          current={current}
-          topPicks={tiedAlternatives}
-          tied={tied}
-          startRank={2}
-        />
-      </div>
-      <aside className="pinned" data-testid="pinned-top-pick">
-        <span className="muted" style={{ fontSize: 12, fontWeight: 700 }} data-testid={tied ? "top-pick-tie" : undefined}>
-          #1 · {tied ? "Tied top pick" : "Top pick"}
-        </span>
-        <span className="pinnedName"><TopPickCall rows={[first]} current={current} /></span>
-        <span>{fmt(first.finalPPP_display, 2)} expected PPP</span>
-        {first.shotZone ? <span>Shot zone · {first.shotZone}</span> : null}
-        <span className="muted" style={{ fontSize: 13 }}>{reason}</span>
-        {first.shotOptions?.length ? (
-          <div className="pinnedShots" data-testid="pinned-best-shots">
-            <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>Best shots</span>
-            {first.shotOptions.map((shot, index) => (
-              <span key={`${shot.shot_type}-${shot.points}`} className={index === 0 ? "pinnedShot pinnedShotBest" : "pinnedShot"}>{shotLabel(shot)}</span>
-            ))}
-          </div>
-        ) : null}
-        <PlaytypeAnimation playType={first.playType} compact />
-      </aside>
-    </div>
+    <RankedPlayList
+      plays={rows.map((row) => ({
+        playType: row.playType,
+        ppp: row.finalPPP_display,
+        edge: row.edge_display,
+        leagueRef: row.leagueRef,
+        shotZone: row.shotZone,
+        shots: row.shotOptions,
+      }))}
+      current={current}
+      topPicks={topPicks}
+      tied={tied}
+      topReason={reason}
+    />
   );
 }
 
@@ -289,8 +222,8 @@ function ContextInner() {
   const [season, setSeason] = useState("");
   const [our, setOur] = useState("");
   const [opp, setOpp] = useState("");
-  // Fixed for coaches: the top pick plus the next five, ranked by expected PPP.
-  const k = 6;
+  // The ranked list, breakdown and exports use the same five plays.
+  const k = 5;
   const rankBy = "ppp" as RankBy;
 
   // Game situation: blank until the coach sets it (SCRUM-824).

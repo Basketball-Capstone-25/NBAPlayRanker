@@ -49,7 +49,7 @@ export default function RankedPlayList({
   current,
   topPicks,
   tied = false,
-  startRank = 1,
+  topReason,
 }: {
   plays: readonly RankedPlay[];
   /** False while the situation has changed and new results are loading. */
@@ -57,8 +57,7 @@ export default function RankedPlayList({
   /** Indexes of the #1 play, or of every play tied for #1. */
   topPicks: ReadonlySet<number>;
   tied?: boolean;
-  /** Number shown on the first row, e.g. 2 when #1 is shown separately. */
-  startRank?: number;
+  topReason?: string;
 }) {
   if (plays.length === 0) return null;
   return (
@@ -67,16 +66,17 @@ export default function RankedPlayList({
         const top = topPicks.has(i);
         return (
           <li className={top ? `${styles.play} topPickRow` : styles.play} key={`${play.playType}-${i}`}>
-            <span className={styles.rank}>{i + startRank}</span>
+            <span className={styles.rank}>{i + 1}</span>
             <div>
-              {i === 0 && startRank === 1 ? (
-                <TopPickCall className={styles.call} rows={plays.map((p) => ({ playType: p.playType }))} current={current} />
+              {i === 0 ? (
+                <TopPickCall className={styles.call} rows={plays} current={current} />
               ) : null}
               <div className={styles.playName}>
                 {play.playType}
                 {top ? <TopPickBadge tied={tied} /> : null}
               </div>
               {play.shotZone ? <div className={styles.zone}>Shot zone: {play.shotZone}</div> : null}
+              {i === 0 && current && topReason ? <div className="muted">{topReason}</div> : null}
               {play.shots && play.shots.length ? (
                 <div className={styles.shots} data-testid="best-shots">
                   Best shots:{" "}
@@ -85,7 +85,7 @@ export default function RankedPlayList({
                   ))}
                 </div>
               ) : null}
-              <PlaytypeAnimation playType={play.playType} />
+              <PlaytypeAnimation playType={play.playType} compact={i === 0} />
             </div>
             <div className={styles.ppp}>
               {Number.isFinite(play.ppp) ? play.ppp.toFixed(2) : "—"}

@@ -58,8 +58,8 @@ const renderCards = (rows: RankedRow[]) => renderToStaticMarkup(
   <ContextRankCards rows={rows} topPicks={new Set(topPickIndexes(rows.map((row) => row.finalPPP_display)))} current />,
 );
 
-describe("Game Context pinned play and alternatives", () => {
-  it("preserves five alternatives and shows the first play's call, zone, contextual reason and make chance", () => {
+describe("Game Context ranked list", () => {
+  it("shows five plays together with a call, zone, reason and make chance on the first", () => {
     const html = renderCards([
       rankedRow("PRRollMan", 1.024, {
         shotZone: "At the rim",
@@ -69,12 +69,13 @@ describe("Game Context pinned play and alternatives", () => {
       rankedRow("Spotup", 0.847),
       rankedRow("OffScreen", 0.835),
       rankedRow("Isolation", 0.829),
-      rankedRow("Handoff", 0.824),
     ]);
+    expect(html.match(/<ol\b/g)).toHaveLength(1);
     expect(html.match(/<li\b/g)).toHaveLength(5);
+    expect(html.match(/expected PPP/g)).toHaveLength(5);
+    expect(html.split("</li>")[0]).toContain("Run Pick-and-Roll (Roll Man)");
     expect(html.match(/data-testid="top-pick-action"/g)).toHaveLength(1);
-    expect(html).toContain("Run Pick-and-Roll (Roll Man)");
-    expect(html).toContain("Shot zone · At the rim");
+    expect(html).toContain("Shot zone: At the rim");
     expect(html).toContain("Highest expected scoring for Q4 0:30, down 3.");
     expect(html).toContain("Layup 61%");
     expect(html).not.toContain("leads in most matchups");
@@ -82,12 +83,12 @@ describe("Game Context pinned play and alternatives", () => {
     expect(html).not.toContain("vs season baseline");
   });
 
-  it("labels only the alternative positions tied with the pinned result", () => {
+  it("labels both tied plays and keeps a single call at the top", () => {
     const html = renderCards([rankedRow("PRRollMan", 1.024), rankedRow("Spotup", 1.024), rankedRow("Handoff", 0.95)]);
-    expect(html).toContain("Tied top pick");
+    expect(html.match(/data-testid="top-pick-action"/g)).toHaveLength(1);
     expect(html).toContain("Tied for the highest expected scoring for Q4 0:30, down 3.");
     expect(html).toMatch(/Spotup<span[^>]*>Tied #1<\/span>/);
-    expect(html.match(/data-testid="top-pick-badge"/g)).toHaveLength(1);
+    expect(html.match(/data-testid="top-pick-badge"/g)).toHaveLength(2);
   });
 
   it("discloses the unadjusted fallback without fabricating a shot zone", () => {
