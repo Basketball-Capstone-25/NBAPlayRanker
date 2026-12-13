@@ -10,6 +10,7 @@ import ReportExport from "../../_shared/components/ReportExport";
 import SeasonMultiSelect from "../../_shared/components/SeasonMultiSelect";
 import { linkedSeasons, seasonSelectionLabel } from "../../../domain/season-selection";
 import CoachPageHelp from "../../_shared/components/CoachPageHelp";
+import TopPickCall from "../../_shared/components/TopPickCall";
 import RankedPlayList, { shotLabel } from "./RankedPlayList";
 import PlaytypeAnimation from "./PlaytypeAnimation";
 import VoiceSituationButton from "./VoiceSituationButton";
@@ -172,6 +173,102 @@ export function ContextResults({ current, loading, hasRows, matchupLabel, rankBy
       {children}
     </>}
   </div>;
+}
+
+export function ContextRankCards({ rows, topPicks, current }: {
+  rows: readonly DisplayRow[];
+  topPicks: ReadonlySet<number>;
+  current: boolean;
+}) {
+  const [first, ...alternatives] = rows;
+  if (!first) return null;
+
+  const tiedAlternatives = new Set([...topPicks].filter((index) => index > 0).map((index) => index - 1));
+  const tied = tiedAlternatives.size > 0;
+  const situation = first.contextLabel.trim() || "the current situation";
+  const reason = first.contextModelled === false
+    ? "The estimate uses matchup data alone, so adjust for the clock and score."
+    : `${tied ? "Tied for the highest" : "Highest"} expected scoring for ${situation}.`;
+
+  return (
+    <div className="resultsLayout">
+      <style jsx>{`
+        .resultsLayout {
+          display: grid;
+          gap: 14px;
+        }
+        @media (min-width: 900px) {
+          .resultsLayout {
+            grid-template-columns: minmax(0, 1fr) 280px;
+            align-items: start;
+          }
+        }
+        .pinned {
+          border: 1px solid #e3def7;
+          background: #f8f6ff;
+          border-radius: 14px;
+          padding: 14px;
+          display: grid;
+          gap: 6px;
+        }
+        .pinnedShots {
+          display: grid;
+          gap: 4px;
+          margin: 4px 0;
+        }
+        .pinnedShot {
+          font-size: 13px;
+          padding: 4px 8px;
+          border-radius: 8px;
+          background: #fff;
+          border: 1px solid #e3def7;
+        }
+        .pinnedShotBest {
+          border-color: #6950d4;
+          font-weight: 700;
+        }
+        .pinnedName {
+          font-size: 20px;
+          font-weight: 800;
+        }
+      `}</style>
+      <div>
+        <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>Next best plays</h3>
+        <RankedPlayList
+          plays={alternatives.map((row) => ({
+            playType: row.playType,
+            ppp: row.finalPPP_display,
+            edge: row.edge_display,
+            leagueRef: row.leagueRef,
+            shotZone: row.shotZone,
+            shots: row.shotOptions,
+          }))}
+          current={current}
+          topPicks={tiedAlternatives}
+          tied={tied}
+          startRank={2}
+        />
+      </div>
+      <aside className="pinned" data-testid="pinned-top-pick">
+        <span className="muted" style={{ fontSize: 12, fontWeight: 700 }} data-testid={tied ? "top-pick-tie" : undefined}>
+          #1 · {tied ? "Tied top pick" : "Top pick"}
+        </span>
+        <span className="pinnedName"><TopPickCall rows={[first]} current={current} /></span>
+        <span>{fmt(first.finalPPP_display, 2)} expected PPP</span>
+        {first.shotZone ? <span>Shot zone · {first.shotZone}</span> : null}
+        <span className="muted" style={{ fontSize: 13 }}>{reason}</span>
+        {first.shotOptions?.length ? (
+          <div className="pinnedShots" data-testid="pinned-best-shots">
+            <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>Best shots</span>
+            {first.shotOptions.map((shot, index) => (
+              <span key={`${shot.shot_type}-${shot.points}`} className={index === 0 ? "pinnedShot pinnedShotBest" : "pinnedShot"}>{shotLabel(shot)}</span>
+            ))}
+          </div>
+        ) : null}
+        <PlaytypeAnimation playType={first.playType} compact />
+      </aside>
+    </div>
+  );
 }
 
 // ✅ Inner component uses useSearchParams()
@@ -415,7 +512,6 @@ function ContextInner() {
     () => new Set(topPickIndexes(displayRows.map((r) => (rankBy === "edge" ? r.edge_display : r.finalPPP_display)))),
     [displayRows, rankBy]
   );
-  const topTied = topPicks.size > 1;
 
   // SCRUM-626: a spoken situation fills what was understood and clears the rest,
   // so an old value never mixes with a new phrase. The coach still clicks Run.
@@ -546,44 +642,6 @@ function ContextInner() {
           margin: 8px 0 0;
           font-size: 13px;
           color: #8a5a00;
-        }
-        .resultsLayout {
-          display: grid;
-          gap: 14px;
-        }
-        @media (min-width: 900px) {
-          .resultsLayout {
-            grid-template-columns: minmax(0, 1fr) 280px;
-            align-items: start;
-          }
-        }
-        .pinned {
-          border: 1px solid #e3def7;
-          background: #f8f6ff;
-          border-radius: 14px;
-          padding: 14px;
-          display: grid;
-          gap: 6px;
-        }
-        .pinnedShots {
-          display: grid;
-          gap: 4px;
-          margin: 4px 0;
-        }
-        .pinnedShot {
-          font-size: 13px;
-          padding: 4px 8px;
-          border-radius: 8px;
-          background: #fff;
-          border: 1px solid #e3def7;
-        }
-        .pinnedShotBest {
-          border-color: #6950d4;
-          font-weight: 700;
-        }
-        .pinnedName {
-          font-size: 20px;
-          font-weight: 800;
         }
         .clockNote {
           border-left: 3px solid #f59e0b;
@@ -1022,49 +1080,7 @@ function ContextInner() {
                 off-screen actions, handoffs), even when their expected PPP is a little higher.
               </p>
             ) : null}
-            <div className="resultsLayout">
-              <div>
-                <h3 style={{ margin: "0 0 8px", fontSize: 16 }}>Next best plays</h3>
-                {/* SCRUM-795: one large list, same style the Quick-Call screen used. */}
-                <RankedPlayList
-                  plays={displayRows.slice(1).map((r) => ({
-                    playType: r.playType,
-                    ppp: Number(r.finalPPP_display),
-                    edge: r.edge_display,
-                    leagueRef: r.leagueRef,
-                    shotZone: r.shotZone,
-                    shots: r.shotOptions,
-                  }))}
-                  current={resultsCurrent}
-                  topPicks={new Set<number>()}
-                  startRank={2}
-                />
-              </div>
-              {displayRows[0] ? (
-                <aside className="pinned" data-testid="pinned-top-pick">
-                  <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>#1 · Usual top pick</span>
-                  <span className="pinnedName">{displayRows[0].playType}</span>
-                  <span>{Number(displayRows[0].finalPPP_display).toFixed(2)} expected PPP</span>
-                  {displayRows[0].shotOptions?.length ? (
-                    <div className="pinnedShots" data-testid="pinned-best-shots">
-                      <span className="muted" style={{ fontSize: 12, fontWeight: 700 }}>Best shots</span>
-                      {displayRows[0].shotOptions.map((shot, j) => (
-                        <span key={`${shot.shot_type}-${shot.points}`} className={j === 0 ? "pinnedShot pinnedShotBest" : "pinnedShot"}>{shotLabel(shot)}</span>
-                      ))}
-                    </div>
-                  ) : null}
-                  <span className="muted" style={{ fontSize: 13 }}>
-                    This play leads in most matchups, so it stays here and the list focuses on the next best options.
-                  </span>
-                  <PlaytypeAnimation playType={displayRows[0].playType} compact />
-                  {topTied ? (
-                    <span className="muted" style={{ fontSize: 12 }} data-testid="top-pick-tie">
-                      Tied with {[...topPicks].slice(1).map((i) => displayRows[i].playType).join(", ")} on expected PPP.
-                    </span>
-                  ) : null}
-                </aside>
-              ) : null}
-            </div>
+            <ContextRankCards rows={displayRows} topPicks={topPicks} current={resultsCurrent} />
 
             {/* Optional breakdown table */}
             {showBreakdown ? (
