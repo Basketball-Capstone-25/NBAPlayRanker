@@ -1,9 +1,13 @@
 """Runtime shot data must work from the distributed clean dataset alone."""
 
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+from unittest.mock import Mock
+
 import pandas as pd
 import pytest
 
-from infrastructure.data_access import pbp_clean
+from infrastructure.data_access import pbp_clean, pbp_loader
 
 
 @pytest.fixture
@@ -37,6 +41,25 @@ def test_canonical_build_and_cache_work_without_raw_download(clean_dataset):
     assert pbp_clean.ensure_canonical_parquet() == path
     assert path.stat().st_mtime_ns == original_mtime
     assert not pbp_clean.SOURCE_PARQUET.exists()
+
+
+def test_first_shot_preview_and_heatmap_share_one_build(clean_dataset, monkeypatch):
+    monkeypatch.setattr(pbp_loader, "_CANONICAL_DF", None)
+    monkeypatch.setattr(pbp_loader, "_CANONICAL_ID", None)
+    monkeypatch.setattr(pbp_loader, "CANONICAL_PARQUET", pbp_clean.CANONICAL_PARQUET)
+    ensure = Mock(wraps=pbp_clean.ensure_canonical_parquet)
+    monkeypatch.setattr(pbp_loader, "ensure_canonical_parquet", ensure)
+    start = Barrier(2, timeout=5)
+
+    def load():
+        start.wait()
+        return pbp_loader.get_pbp_canonical_df()
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        preview, heatmap = [pool.submit(load) for _ in range(2)]
+        assert preview.result() is heatmap.result()
+    ensure.assert_called_once_with(force_rebuild=False)
+    assert preview.result().loc[0, "team"] == "TOR"
 
 
 def test_canonical_refreshes_when_clean_input_changes(clean_dataset):

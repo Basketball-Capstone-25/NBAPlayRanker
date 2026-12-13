@@ -39,23 +39,24 @@ def get_pbp_canonical_df(*, ensure: bool = True, force_rebuild: bool = False) ->
         if _CANONICAL_DF is not None and not force_rebuild:
             return _CANONICAL_DF
 
-    if ensure:
-        ensure_canonical_parquet(force_rebuild=force_rebuild)
+        # The heatmap and shot preview can arrive together on the first run.
+        # Keep construction and reading under the same lock as publication.
+        if ensure:
+            ensure_canonical_parquet(force_rebuild=force_rebuild)
 
-    if not CANONICAL_PARQUET.exists():
-        raise FileNotFoundError(
-            "Canonical shots parquet not found. Run:\n"
-            "  python backend/data/etl/build_pbp_pipeline.py"
-        )
+        if not CANONICAL_PARQUET.exists():
+            raise FileNotFoundError(
+                "Canonical shots parquet not found. Run:\n"
+                "  python backend/data/etl/build_pbp_pipeline.py"
+            )
 
-    cache_id = source_version(CANONICAL_PARQUET)
+        cache_id = source_version(CANONICAL_PARQUET)
 
-    with _LOAD_LOCK:
         if _CANONICAL_DF is None or _CANONICAL_ID != cache_id:
             _CANONICAL_DF = read_versioned_parquet(CANONICAL_PARQUET)
             _CANONICAL_ID = cache_id
 
-    return _CANONICAL_DF
+        return _CANONICAL_DF
 
 def loaded_pbp_canonical() -> Optional[pd.DataFrame]:
     """The snapshot currently served, or None before the first load."""
@@ -73,5 +74,6 @@ def swap_pbp_canonical(frame: pd.DataFrame) -> None:
 def clear_pbp_canonical_cache() -> None:
     """Clear the in-memory canonical dataframe cache (useful for tests/dev)."""
     global _CANONICAL_DF, _CANONICAL_ID
-    _CANONICAL_DF = None
-    _CANONICAL_ID = None
+    with _LOAD_LOCK:
+        _CANONICAL_DF = None
+        _CANONICAL_ID = None

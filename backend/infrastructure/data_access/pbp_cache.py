@@ -76,9 +76,13 @@ def write_parquet_atomic(df: Any, path: Path) -> None:
     """Write Parquet through a temporary file, then swap it in."""
     p = Path(path)
     ensure_dir(p.parent)
-    tmp_path = p.with_suffix(p.suffix + ".tmp")
-    df.to_parquet(tmp_path, index=False)
-    os.replace(tmp_path, p)
+    with tempfile.NamedTemporaryFile(dir=p.parent, prefix=p.name + ".", suffix=".tmp", delete=False) as tmp:
+        tmp_path = Path(tmp.name)
+    try:
+        df.to_parquet(tmp_path, index=False)
+        os.replace(tmp_path, p)
+    finally:
+        tmp_path.unlink(missing_ok=True)
 
 
 def cache_valid(meta_path: Path, expected: FileFingerprint) -> bool:
