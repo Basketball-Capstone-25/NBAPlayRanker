@@ -46,6 +46,19 @@ describe("shot page result and export guards", () => {
     expect(html).toContain("Unavailable");
     expect(html).toContain("season-long offense");
     expect(html).not.toContain("opponent-specific weaknesses");
+    expect(html).not.toContain("Past meetings");
+  });
+
+  it("shows a qualifying head-to-head percentage separately from the season ranking", () => {
+    mocks.query.inputs = { ...saved, our: "TOR", opp: "BOS" };
+    mocks.query.result = {
+      rank: { season: saved.season, our_team: "TOR", opp_team: "BOS", k: 3, w_off: .4, w_def: .6,
+        top_shot_types: [{ SHOT_TYPE: "Dunk", EPA_PRED: 1.6 }], top_zones: [] },
+      pattern: { shotType: "Layup", zone: "rim", makes: 51, attempts: 84, confidence: 51 / 84, total: 356, overallRate: 164 / 356 },
+    };
+    const html = renderToStaticMarkup(<ShotPlan />);
+    expect(html).toContain("Dunk");
+    expect(html).toContain("TOR made 51 of 84 layups at the rim against BOS (60.7%), compared with 46.1% across all 356 attempts in this matchup.");
   });
 
   it.each([true, false])("retains season rankings when the map cannot render (empty=%s)", empty => {

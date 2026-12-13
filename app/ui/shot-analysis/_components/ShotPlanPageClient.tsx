@@ -2,9 +2,7 @@
 
 // Shot Analysis (Baseline)
 // This page is Dataset2-focused (NBA play-by-play shot data).
-// It does two things:
-//   1) Calls the backend baseline shot-plan ranker to recommend *what* to shoot.
-//   2) Calls the backend heatmap renderer to visualize *where* those shots happen.
+// The ranking uses season-wide data. The shot pattern and heatmap use past meetings.
 
 import ExportIcon from "../../_shared/components/ExportIcon";
 import React, { useEffect, useMemo, useState } from "react";
@@ -14,9 +12,11 @@ import { useAccountTeam } from "../../_shared/useAccountTeam";
 import { loadShotOptions } from "./shotOptions";
 import { heatmapPresetFilters, type HeatmapPreset } from "./heatmapPresets";
 import { shotHeatmapExportUrl } from "../../../domain/shot-heatmap-export";
+import { describeShotPattern, strongestShotPattern, type ShotPattern } from "../../../domain/shot-pattern";
 import ClutchReportPanel from "../../data-explorer/ClutchReportPanel";
 import {
   fetchShotHeatmap,
+  fetchPbpShotsPreview,
   NoMatchingShotsError,
   fetchShotPlanRank,
   getShotPlanPdfUrl,
@@ -106,8 +106,6 @@ export default function ShotPlanPage() {
   // Dataset2 heatmap endpoint supports downsampling via maxShots (speed vs fidelity).
   const [maxShots, setMaxShots] = useState<number>(35000);
 
-  // Toggle to show reason text for the top pick.
-
   const [inputError, setInputError] = useState<string | null>(null);
   const [metadataError, setMetadataError] = useState<string | null>(null);
   const [metadataAttempt, setMetadataAttempt] = useState(0);
@@ -116,6 +114,7 @@ export default function ShotPlanPage() {
   const inputs = { season, our, opp, k, wOff, shotType, zone, maxShots };
   const query = useShotResult<typeof inputs, {
     rank: ShotPlanRankResponse;
+    pattern: ShotPattern | null;
     heatmap: ShotHeatmapResponse | null;
     mapIssue?: { empty: boolean; message: string };
   }>(inputs);
@@ -215,7 +214,7 @@ export default function ShotPlanPage() {
       return;
     }
     await query.run(async ({ season, our, opp, k, wOff, shotType, zone, maxShots }) => {
-      const [rank, map] = await Promise.all([
+      const [rank, map, sample] = await Promise.all([
         fetchShotPlanRank({ season, our, opp, k, wOff }),
         fetchShotHeatmap({
           season,
@@ -234,9 +233,11 @@ export default function ShotPlanPage() {
             },
           }),
         ),
+        // Map filters and sampling must not change the historical shooting percentages.
+        fetchPbpShotsPreview({ season, team: our, opp, limit: 5000 }).catch(() => null),
       ]);
 
-      return { rank, ...map };
+      return { rank, ...map, pattern: strongestShotPattern(sample, rank) };
     });
   }
 
@@ -399,6 +400,13 @@ export default function ShotPlanPage() {
                 <div className="muted">Estimated points/attempt {fmt(bestZone?.EPA_PRED)}</div>
               </div>
             </div>
+
+            {query.result.pattern && (
+              <p>
+                <strong>Past meetings</strong>{" "}
+                {describeShotPattern(query.result.pattern, rank)}
+              </p>
+            )}
 
             {/* Top shot types table */}
             <h3 style={{ marginTop: 18 }}>Top Shot Types</h3>
